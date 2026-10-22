@@ -194,6 +194,58 @@ create table if not exists follows (
 );
 create index if not exists follows_by_followee on follows (followee_id);
 
+-- ── Attribution: whose sentence produced whose trade ────────────────────────
+--
+-- THE LEADERBOARD'S ONLY SOURCE, and the reason it can exist at all.
+--
+-- cipher ranks a trader on what they made OTHER people, never on their own
+-- P&L. fomo ranks on public P&L and win rate; Axiom's Trader Scan ranks on a
+-- wallet's own realised PnL. Both do it because that number is lying around
+-- already. This one is not: influence is only observable at the instant a
+-- stranger lifts your words into their own bar, and if nobody writes it down
+-- then it is gone and the ranking is unbuildable forever after.
+--
+-- A row is written when someone presses "use this order". The sentence goes
+-- into THEIR prompt bar and stops (lib/social/say.ts) — nothing executes
+-- here, and most rows will never produce a fill. That is fine. The ones that
+-- do are the entire differentiator.
+create table if not exists says (
+  id             bigserial primary key,
+  author_id      text not null references users(id) on delete cascade,
+  taker_id       text not null references users(id) on delete cascade,
+  at             bigint not null,
+  mint           text not null,
+  -- The sentence as it was handed over, so the leaderboard can show what was
+  -- actually said rather than a reconstruction of it.
+  sentence       text not null,
+  -- The author's own fill that carried the sentence into the feed.
+  source_fill_id text references fills(id) on delete set null,
+  -- Lifting your own sentence is not influence.
+  check (author_id <> taker_id)
+);
+create index if not exists says_by_author on says (author_id, at desc);
+create index if not exists says_by_taker on says (taker_id, at desc);
+
+-- WHOSE SENTENCE THIS POSITION CAME FROM.
+--
+-- It lives on the POSITION, not on the fill, because what gets attributed is
+-- an episode rather than a trade. You take someone's order, you buy, you add
+-- twice, you sell in three pieces — the profit lands on the last sell and has
+-- to find its way back to the sentence that started the whole thing.
+--
+-- The position row exists for exactly as long as the episode does, and
+-- saveFill DELETES it when the position goes flat. So attribution ends by
+-- itself, and buying the same coin again next week on your own judgement is
+-- yours. Re-entries fall out for free, the same way they do everywhere else
+-- in this engine.
+alter table positions add column if not exists say_id bigint references says(id) on delete set null;
+
+-- The episode this fill belonged to, copied down from the position as it is
+-- written — because the position row is gone by the time anyone counts, and
+-- the realised number on a closing sell is the whole point.
+alter table fills add column if not exists say_id bigint references says(id) on delete set null;
+create index if not exists fills_attributed on fills (say_id) where say_id is not null;
+
 -- ── Markets and prices ──────────────────────────────────────────────────────
 --
 -- The mint is the identity, not the symbol. Anyone can mint a token called BONK

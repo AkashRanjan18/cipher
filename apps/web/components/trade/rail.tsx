@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePrivy } from "@privy-io/react-auth";
 import { useLiveToken } from "@/lib/auth/use-live-token";
-import { fetchFeed } from "@/lib/social/client";
+import Link from "next/link";
+import { fetchFeed, fetchLeaders } from "@/lib/social/client";
+import type { Leader } from "@/lib/social/leaders";
+import { usd, pct } from "@/lib/format";
 import type { PublicTrade } from "@/lib/social/profiles";
 import { TradeRow } from "@/components/social/trade-row";
 import { useTokenMeta } from "./use-token-meta";
@@ -13,7 +16,7 @@ import { useNow } from "./use-now";
 /**
  * The social contents of the left panel: the feed, and the leaderboard.
  *
- * BOTH ARE EMPTY, deliberately. They were rendering invented people with
+ * NEITHER INVENTS ANYTHING. They were rendering made-up people with
  * invented P&L — six squawk cards and five leaders with figures like
  * "+$16.7M". Placeholder social proof is the one kind of fixture that is
  * actively harmful to ship: it is indistinguishable from the real thing to
@@ -25,7 +28,7 @@ import { useNow } from "./use-now";
  * rows and is honest about where the product actually is.
  *
  * Both live in one file because they are the same thing rendered two ways:
- * people. When the social backend exists, both get their query in one edit.
+ * people — one ordered by time, one ordered by what they did for others.
  */
 
 function Empty({ children }: { children: React.ReactNode }) {
@@ -153,16 +156,119 @@ export function FeedList() {
 /**
  * The leaderboard.
  *
- * When this fills, it ranks on aggregate COPIER profit — how much a leader
- * made other people — not on the leader's own P&L. That is the second
- * differentiator, and it is the reason this list cannot be populated early:
- * the number does not exist until copy trading does.
+ * IT RANKS ON WHAT A TRADER MADE OTHER PEOPLE, never on their own P&L. fomo
+ * ranks on public P&L and win rate; Axiom's Trader Scan ranks a wallet's own
+ * realised PnL. Both do it because that number is already lying around, and
+ * both therefore rank the lucky alongside the good and cannot tell a leader
+ * from someone distributing to their followers. You can fake your own P&L.
+ * You cannot fake other people's without paying them real money.
+ *
+ * THIS SAID "fills once copy trading is live" FOR A MONTH, and that was wrong
+ * by one step. Copy trading is one way to observe influence; "use this order"
+ * is another, and it already ships. The number is the same shape either way —
+ * profit booked by people who acted on your sentence — so phase 4 feeds this
+ * rather than replacing it. What was actually missing was that say.ts threw
+ * the author away at the handover (lib/social/leaders.ts).
+ *
+ * NEGATIVE RANKS ARE SHOWN. A leader whose takers lost money sits at the
+ * bottom in red rather than being filtered out, because that is the entire
+ * claim this board makes and hiding it would make it another vanity list.
  */
 export function LeaderList() {
+  const [rows, setRows] = useState<Leader[] | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void fetchLeaders().then((r) => live && setRows(r ?? []));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (rows === null) return <Empty>Loading…</Empty>;
+  if (rows.length === 0) {
+    return (
+      <Empty>
+        No leaders yet. This ranks on how much a trader made <b>other people</b>, not on their
+        own P&amp;L — so it fills the first time someone takes a sentence from the feed and
+        closes a trade on it.
+      </Empty>
+    );
+  }
+
+  /* The bar is scaled to the largest ABSOLUTE number on the board, so a big
+     loss reads as big. Scaling to the top profit alone would draw every
+     negative leader as a hairline and quietly undersell the warning. */
+  const widest = Math.max(...rows.map((r) => Math.abs(r.profitUsd)), 1);
+
   return (
-    <Empty>
-      No leaders yet. This ranks on how much a trader made <b>other people</b>,
-      not on their own P&amp;L — so it fills once copy trading is live.
-    </Empty>
+    <div className="flex flex-col">
+      {/* The ranking rule stays on screen, not only in the empty state. It is
+          the one thing about this list that is not obvious from looking at
+          it, and it is the reason the list exists. */}
+      <p className="border-b border-hairline px-3 py-2 font-sans text-[10.5px] leading-relaxed text-mute">
+        Ranked by what each trader made <span className="text-ash">other people</span> — profit
+        booked by anyone who took their order.
+      </p>
+      {rows.map((l) => (
+        <LeaderRow key={l.handle} l={l} widest={widest} />
+      ))}
+    </div>
+  );
+}
+
+function LeaderRow({ l, widest }: { l: Leader; widest: number }) {
+  const up = l.profitUsd >= 0;
+  const share = Math.min(100, (Math.abs(l.profitUsd) / widest) * 100);
+  return (
+    <Link
+      href={`/u/${l.handle}`}
+      className="group relative block border-b border-hairline px-3 py-2.5 transition-colors hover:bg-slate"
+    >
+      {/* The scale bar, behind the words. A ranking you can read at a glance
+          without reading a single number — and it fades out to the right so
+          it never competes with the text sitting on it. */}
+      <span
+        aria-hidden
+        style={{ width: `${share}%` }}
+        className={`pointer-events-none absolute inset-y-0 left-0 ${
+          up ? "bg-up/[0.07]" : "bg-down/[0.07]"
+        } [mask-image:linear-gradient(to_right,black,transparent)]`}
+      />
+      <div className="relative flex items-baseline gap-2">
+        <span
+          className={`w-4 shrink-0 font-mono text-[11px] tabular-nums ${
+            l.rank <= 3 ? "font-bold text-accent" : "text-mute"
+          }`}
+        >
+          {l.rank}
+        </span>
+        <span className="truncate font-sans text-[12.5px] font-semibold text-champagne group-hover:underline">
+          {l.displayName ?? `@${l.handle}`}
+        </span>
+        <span
+          className={`ml-auto shrink-0 font-mono text-[13px] font-bold tabular-nums ${
+            up ? "text-up" : "text-down"
+          }`}
+        >
+          {up ? "+" : "−"}
+          {usd(Math.abs(l.profitUsd))}
+        </span>
+      </div>
+      <div className="relative mt-0.5 flex items-baseline gap-1.5 pl-6 font-sans text-[10.5px] text-ash">
+        <span className="tabular-nums">{Math.round(l.winPct)}% won</span>
+        <span className="text-mute">·</span>
+        <span className={`tabular-nums ${up ? "text-up/80" : "text-down/80"}`}>
+          {pct(l.returnPct, false)}
+        </span>
+        <span className="text-mute">·</span>
+        {/* The sample size, because a 100% win rate over one trade is not a
+            record and the number that says so has to be next to it. */}
+        <span className="tabular-nums text-mute">
+          {l.takers} {l.takers === 1 ? "trader" : "traders"}, {l.closes}{" "}
+          {l.closes === 1 ? "close" : "closes"}
+        </span>
+      </div>
+    </Link>
   );
 }

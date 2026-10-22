@@ -1,6 +1,8 @@
 "use client";
 
 import type { Profile, PublicTrade, ReferralSummary, Stats } from "./profiles";
+import type { Leader } from "./leaders";
+import type { Say } from "./say";
 
 /**
  * The browser's half of the social layer: HTTP in, values out.
@@ -114,4 +116,42 @@ export async function redeemReferral(token: string | null, code: string): Promis
   } catch {
     return "Couldn't reach the server.";
   }
+}
+
+/* ──────────────────────────────── the board ─────────────────────────────── */
+
+export async function fetchLeaders(): Promise<Leader[] | null> {
+  try {
+    const res = await fetch("/api/social/leaders", { cache: "no-store" });
+    return res.ok ? ((await res.json()) as { leaders: Leader[] }).leaders : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Write down that a sentence changed hands.
+ *
+ * NEVER AWAITED BY A CALLER, and never allowed to throw. The handover is a
+ * local event that has already happened — the words are in the bar before
+ * this request leaves. If it fails the leaderboard loses one data point and
+ * the person loses nothing, so there is no error to show and nothing to
+ * retry: a second attempt would have to be timed against a trade that may
+ * already be placed.
+ */
+export function logSay(token: string | null, say: Say): void {
+  if (!token || !say.from) return;
+  void fetch("/api/social/say", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authed(token) },
+    body: JSON.stringify({
+      handle: say.from,
+      mint: say.mint,
+      sentence: say.sentence,
+      fillId: say.fillId ?? null,
+    }),
+    keepalive: true,
+  }).catch(() => {
+    /* See above: there is nothing useful to do, and nowhere to say it. */
+  });
 }

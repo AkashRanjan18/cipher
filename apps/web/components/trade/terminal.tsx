@@ -27,6 +27,8 @@ import { factor, scaleCandles, supplyOf, type Denom } from "@/lib/chain/denom";
 import { browserZone } from "@/lib/tz";
 import { Sana, SanaMark } from "./sana";
 import { SAY_EVENT, sayInSana, sayOf } from "@/lib/social/say";
+import { logSay } from "@/lib/social/client";
+import { useLiveToken } from "@/lib/auth/use-live-token";
 
 /**
  * The terminal shell.
@@ -168,6 +170,9 @@ function TerminalBody({
    */
   const [sanaFolded, setSanaFolded] = useState(false);
   const [pending, startTransition] = useTransition();
+  /* Stable by construction (use-live-token.ts), so the []-deps effect below
+     may hold it — CLAUDE.md's rule about callbacks on an empty dep list. */
+  const liveToken = useLiveToken();
 
   /*
    * "Use this order" (lib/social/say.ts). The terminal's half is the layout:
@@ -191,7 +196,17 @@ function TerminalBody({
     const mint = q.get("m");
     if (sentence && mint) {
       window.history.replaceState(null, "", window.location.pathname);
-      sayInSana({ sentence: sentence.slice(0, 300), mint });
+      /* `by` and `f` come from sayHref: a sentence lifted on a profile page
+         has to credit its author exactly as one lifted in the feed does, or
+         where you happened to be standing decides whether it counts. */
+      const say = {
+        sentence: sentence.slice(0, 300),
+        mint,
+        from: q.get("by"),
+        fillId: q.get("f"),
+      };
+      void liveToken().then((t) => logSay(t, say));
+      sayInSana(say);
     }
     return () => window.removeEventListener(SAY_EVENT, onSay);
   }, []);

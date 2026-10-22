@@ -151,6 +151,48 @@ export async function saveFill(
   const sql = db();
   const expected = expectedUsdc ?? null;
   const held = account.positions[fill.mint];
+
+  /*
+   * WHOSE SENTENCE THIS TRADE CAME FROM, if anyone's.
+   *
+   * Read before the write and deliberately OUTSIDE the atomic statement
+   * below. Attribution is not money: the worst a race here can do is credit
+   * the wrong author for one fill, where a race inside that statement could
+   * erase a position. It is not worth making the dangerous query harder to
+   * read in exchange for a guarantee nothing needs.
+   *
+   * AN OPEN POSITION DECIDES, NOT THE SENTENCE. If a position row exists,
+   * this fill inherits whatever that episode already carried — including
+   * null. That is the rule that stops over-crediting: buy a coin on your own
+   * judgement, then read someone's sentence about it and add to the position,
+   * and the part you bought yourself does not become theirs. A new episode is
+   * only opened by a fill into a FLAT position, which is the moment a
+   * sentence genuinely started something.
+   *
+   * ONE HOUR, AND ONCE. A say older than an hour is not what moved them. A
+   * say that has already opened an episode is SPENT — the fills carrying it
+   * are the record. Without that second clause one sentence re-attached to
+   * every subsequent round trip in the same coin for the rest of the hour,
+   * which a test caught and which would have quietly inflated every score on
+   * the board.
+   */
+  const open = (await sql`
+    select say_id from positions where user_id = ${userId} and mint = ${fill.mint}
+  `) as Row[];
+  const sayId = open.length
+    ? open[0].say_id == null
+      ? null
+      : num(open[0].say_id)
+    : ((
+        (await sql`
+          select id from says
+          where taker_id = ${userId} and mint = ${fill.mint}
+            and at > ${Date.now() - 3_600_000}::bigint
+            and not exists (select 1 from fills where fills.say_id = says.id)
+          order by at desc, id desc
+          limit 1
+        `) as Row[]
+      )[0]?.id ?? null);
   const rows = held
     ? await sql`
         with moved as (
@@ -164,18 +206,21 @@ export async function saveFill(
           returning user_id
         ),
         pos as (
-          insert into positions (user_id, mint, qty, cost_basis)
-          select user_id, ${fill.mint}::text, ${held.qty}::numeric, ${held.costBasis}::numeric from moved
+          insert into positions (user_id, mint, qty, cost_basis, say_id)
+          select user_id, ${fill.mint}::text, ${held.qty}::numeric, ${held.costBasis}::numeric,
+                 ${sayId}::bigint from moved
           on conflict (user_id, mint) do update set
             qty = excluded.qty,
             cost_basis = excluded.cost_basis,
+            say_id = excluded.say_id,
             updated_at = now()
         ),
         f as (
-          insert into fills (id, user_id, ts, mint, side, qty, price, fee_usd, realised_usd, squawk, source)
+          insert into fills (id, user_id, ts, mint, side, qty, price, fee_usd, realised_usd, squawk, source, say_id)
           select ${fill.id}::text, user_id, ${fill.ts}::bigint, ${fill.mint}::text, ${fill.side}::text,
                  ${fill.qty}::numeric, ${fill.price}::numeric, ${fill.feeUsd}::numeric,
-                 ${fill.realisedUsd}::numeric, ${fill.squawk}::text, ${fill.source}::text
+                 ${fill.realisedUsd}::numeric, ${fill.squawk}::text, ${fill.source}::text,
+                 ${sayId}::bigint
           from moved
           on conflict (id) do nothing
         )
@@ -199,10 +244,11 @@ export async function saveFill(
           where user_id = ${userId} and mint = ${fill.mint} and exists (select 1 from moved)
         ),
         f as (
-          insert into fills (id, user_id, ts, mint, side, qty, price, fee_usd, realised_usd, squawk, source)
+          insert into fills (id, user_id, ts, mint, side, qty, price, fee_usd, realised_usd, squawk, source, say_id)
           select ${fill.id}::text, user_id, ${fill.ts}::bigint, ${fill.mint}::text, ${fill.side}::text,
                  ${fill.qty}::numeric, ${fill.price}::numeric, ${fill.feeUsd}::numeric,
-                 ${fill.realisedUsd}::numeric, ${fill.squawk}::text, ${fill.source}::text
+                 ${fill.realisedUsd}::numeric, ${fill.squawk}::text, ${fill.source}::text,
+                 ${sayId}::bigint
           from moved
           on conflict (id) do nothing
         )

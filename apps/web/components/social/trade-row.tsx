@@ -7,6 +7,8 @@ import { shortMint } from "@/components/trade/use-token-meta";
 import { Avatar } from "@/components/trade/avatar";
 import { usd, units, pct, since } from "@/lib/format";
 import { sayHref, sayInSana } from "@/lib/social/say";
+import { logSay } from "@/lib/social/client";
+import { useLiveToken } from "@/lib/auth/use-live-token";
 import { explorerUrl } from "@/lib/social/receipt-link";
 
 /**
@@ -46,10 +48,16 @@ export function TradeRow({
   showWho?: boolean;
   use?: "here" | "link";
 }) {
+  const liveToken = useLiveToken();
   const coin = meta?.symbol ?? shortMint(t.mint);
   const up = (t.realisedPct ?? 0) >= 0;
   /* qty is null exactly when the trader hides amounts — see toPublicTrade. */
-  const say = t.sentence && t.qty !== null ? { sentence: t.sentence, mint: t.mint } : null;
+  /* The author rides along with the words. Without it the handover is
+     anonymous and the leaderboard has nothing to count — see say.ts. */
+  const say =
+    t.sentence && t.qty !== null
+      ? { sentence: t.sentence, mint: t.mint, from: t.handle, fillId: t.id }
+      : null;
   const action = "font-semibold text-action underline-offset-2 hover:underline";
   return (
     <div className="flex gap-2.5 border-b border-hairline px-3 py-2.5 last:border-b-0">
@@ -91,7 +99,16 @@ export function TradeRow({
           <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px]">
             {say &&
               (use === "here" ? (
-                <button onClick={() => sayInSana(say)} className={action}>
+                <button
+                  onClick={() => {
+                    /* Record first, then hand over. Both are instant and
+                       neither waits on the other: logSay does not return a
+                       promise anyone reads. */
+                    void liveToken().then((t2) => logSay(t2, say));
+                    sayInSana(say);
+                  }}
+                  className={action}
+                >
                   Use this order
                 </button>
               ) : (

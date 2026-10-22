@@ -31,6 +31,18 @@ export interface Say {
   sentence: string;
   /** The coin the sentence was said about, so "sell half" means the same coin. */
   mint: string;
+  /*
+   * WHOSE SENTENCE IT IS, and this is the field the leaderboard is built on.
+   *
+   * It was not here. The handover carried the words and the coin and threw
+   * away the author — so the one instant in the whole product where influence
+   * is directly observable passed without leaving a record, and the ranking
+   * that is half the product's thesis had nothing to count. A sentence you
+   * wrote yourself has no author to credit, so this is null for those.
+   */
+  from?: string | null;
+  /** The author's fill that carried it into the feed, for the audit trail. */
+  fillId?: string | null;
 }
 
 /*
@@ -58,11 +70,18 @@ export function takeSay(): Say | null {
 
 /** From another page: the terminal reads these on arrival and says it. */
 export function sayHref(say: Say): string {
-  return `/trade?m=${encodeURIComponent(say.mint)}&say=${encodeURIComponent(say.sentence)}`;
+  const q = new URLSearchParams({ m: say.mint, say: say.sentence });
+  // The author rides along, or a sentence taken from a profile page counts
+  // for nobody while the same sentence taken from the feed counts.
+  if (say.from) q.set("by", say.from);
+  if (say.fillId) q.set("f", say.fillId);
+  return `/trade?${q}`;
 }
 
 /** The event's payload, or null if it is not one of ours. */
 export function sayOf(e: Event): Say | null {
   const d = (e as CustomEvent<Partial<Say>>).detail;
-  return d && typeof d.sentence === "string" && d.sentence && typeof d.mint === "string" ? (d as Say) : null;
+  return d && typeof d.sentence === "string" && d.sentence && typeof d.mint === "string"
+    ? (d as Say)
+    : null;
 }
