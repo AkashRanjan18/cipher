@@ -26,11 +26,6 @@ import { fetchMe } from "@/lib/social/client";
  * trap; it cost a day once already.
  */
 
-/** Enough of an address to recognise, short enough for a header. */
-function short(address: string): string {
-  return address.length > 10 ? `${address.slice(0, 4)}…${address.slice(-4)}` : address;
-}
-
 /**
  * Two letters for the disc.
  *
@@ -159,7 +154,15 @@ export function AccountMenu() {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-40 mt-2 w-64 overflow-hidden rounded-xl border border-line bg-panel shadow-2xl"
+          /*
+           * bg-ink, NOT bg-panel, and this is the whole reason the menu was
+           * unreadable: `--color-panel` goes 55% translucent the moment a
+           * wallpaper is chosen (globals.css), so the ticket behind it showed
+           * straight through — "Sign out" sitting on top of the $100 button,
+           * both legible, neither readable. settings-menu.tsx next door
+           * already carries this note; the account menu never got it.
+           */
+          className="absolute right-0 top-full z-40 mt-2 w-[17.5rem] overflow-hidden rounded-xl border border-line bg-ink shadow-2xl"
         >
           <div className="border-b border-hairline px-3 py-2.5">
             <div className="truncate font-sans text-[12px] font-bold text-champagne">
@@ -175,17 +178,31 @@ export function AccountMenu() {
               Solana wallet
             </div>
             {wallet ? (
-              <button
-                onClick={copyAddress}
-                className="mt-1 flex w-full items-center justify-between gap-2 rounded-lg bg-slate px-2 py-1.5 text-left transition-colors hover:bg-raised"
-              >
-                <span className="truncate font-mono text-[11.5px] text-champagne">
-                  {short(wallet.address)}
-                </span>
-                <span className="shrink-0 font-sans text-[10px] text-ash">
-                  {copied ? "copied" : "copy"}
-                </span>
-              </button>
+              /*
+               * THE WHOLE ADDRESS, ON TWO LINES.
+               *
+               * It was truncated to ESAf…8QCF, which is enough to recognise a
+               * wallet you already know and useless for everything else: you
+               * cannot check it against an explorer, read it to someone, or
+               * see that funds went to the right place. A header disc has an
+               * excuse for four characters; the panel you opened to find the
+               * address does not.
+               *
+               * select-all so one click takes the whole string, for the
+               * contexts where the clipboard API is blocked and for anyone
+               * who would rather see what they are copying.
+               */
+              <div className="mt-1 rounded-lg bg-slate px-2 py-2">
+                <p className="select-all break-all font-mono text-[11px] leading-[1.5] text-champagne">
+                  {wallet.address}
+                </p>
+                <button
+                  onClick={copyAddress}
+                  className="mt-1.5 w-full rounded-md border border-line py-1 font-sans text-[10px] font-bold uppercase tracking-[0.1em] text-ash transition-colors hover:border-ash hover:text-champagne"
+                >
+                  {copied ? "Copied" : "Copy address"}
+                </button>
+              </div>
             ) : (
               /* Privy creates it on login for users without one, so this is
                  either a first render or a genuine failure. Saying which is

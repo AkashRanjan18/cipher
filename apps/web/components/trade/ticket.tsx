@@ -554,7 +554,10 @@ export function Ticket({
         </button>
 
         {settingsOpen && (
-          <div className="absolute right-0 top-full z-30 mt-1.5 w-full rounded-xl border border-line bg-panel p-3 shadow-2xl">
+          /* bg-ink, not bg-panel — see settings-menu.tsx: a panel goes
+             translucent over a wallpaper, and a menu you can read the ticket
+             through is not a menu. */
+          <div className="absolute right-0 top-full z-30 mt-1.5 w-full rounded-xl border border-line bg-ink p-3 shadow-2xl">
             <div className="flex items-baseline justify-between">
               <span className="font-sans text-[10px] font-bold uppercase tracking-[0.11em] text-ash">
                 Max slippage
