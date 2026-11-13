@@ -219,7 +219,9 @@ export function arm(
   insert(state.expiries, { ruleId: rule.id, at: rule.expiresAt }, true);
 
   const transitions: Transition[] = [
-    { ruleId: rule.id, from: "unbound", to: "unbound", at: input.at, reason: "armed" },
+    /* "placed", not the state's name: this text is read by the user in the
+       Alerts panel, and the word "arm" stays out of everything they read. */
+    { ruleId: rule.id, from: "unbound", to: "unbound", at: input.at, reason: "placed" },
   ];
 
   if (input.entryPrice === undefined) return { state, fire: [], transitions };

@@ -25,7 +25,7 @@ import { resolveQty, allInPrice, fillPrice, feeForAccount,
   positionOf,
   heldMints,
 } from "@/lib/account/paper";
-import { usd, compactUsd, pct, compactNumbers } from "@/lib/format";
+import { usd, money, compactUsd, pct, compactNumbers } from "@/lib/format";
 import { equity, unrealised } from "@/lib/account/paper";
 
 /**
@@ -966,7 +966,7 @@ export function Sana({
       }
       return (
         `Resting. I'll ${entry.side} when ${market} reaches ${at}` +
-        (spec.exits.length ? `, then arm the ${spec.exits.length === 1 ? "exit" : "exits"}.` : ".") +
+        (spec.exits.length ? `, then place the ${spec.exits.length === 1 ? "exit" : "exits"}.` : ".") +
         " Nothing has traded yet."
       );
     }
@@ -1039,7 +1039,7 @@ export function Sana({
     });
     return armedOk
       ? `${filled} ${armedLine(spec.exits.length, filledAt)}`
-      : `${filled} But I could NOT arm the ${spec.exits.length === 1 ? "exit" : "exits"} — you are holding this unprotected. Try setting them again.`;
+      : `${filled} But I could NOT place the ${spec.exits.length === 1 ? "exit" : "exits"} — you are holding this unprotected. Try setting them again.`;
   }
 
   /*
@@ -1090,7 +1090,7 @@ export function Sana({
     const price = livePrice;
     switch (subject) {
       case "cash":
-        return `${usd(account.usdc)} in cash.`;
+        return `${money(account.usdc)} in cash.`;
       case "position": {
         /*
          * ABOUT THE OPEN MARKET, and then about everything else.
@@ -1121,7 +1121,7 @@ export function Sana({
           unpriced.length === 0
             ? ""
             : ` ${unpriced.length} holding${unpriced.length === 1 ? "" : "s"} not marked — no live price here.`;
-        return `${usd(equity(account, marks))} all in, of which ${usd(account.usdc)} is cash.${caveat}`;
+        return `${money(equity(account, marks))} all in, of which ${money(account.usdc)} is cash.${caveat}`;
       }
       case "pnl": {
         const open = price && mint ? unrealised(account, mint, price) : null;
@@ -1224,14 +1224,14 @@ export function Sana({
    */
   function answerRules(action: "list" | "cancelAll"): string {
     if (action === "cancelAll") {
-      if (armed.length === 0) return "Nothing was armed.";
+      if (armed.length === 0) return "There were no orders to cancel.";
       const n = armed.length;
       for (const r of armed) cancelRule(r.id);
       return `Cancelled ${n} rule${n === 1 ? "" : "s"}. Nothing is watching the price now.`;
     }
-    if (armed.length === 0) return "Nothing armed. Nothing is watching the price.";
+    if (armed.length === 0) return "No orders are waiting. Nothing is watching the price.";
     return (
-      `${armed.length} armed: ` +
+      `${armed.length} waiting: ` +
       armed
         .map((r) => {
           const base = baseSymbol(r.market);
@@ -1269,7 +1269,7 @@ export function Sana({
   /** One sentence saying what is now watching, and the honest limit on it. */
   function armedLine(count: number, entryPrice: number): string {
     return (
-      `${count === 1 ? "One exit is" : `${count} exits are`} armed against ` +
+      `${count === 1 ? "One exit is" : `${count} exits are`} set against ` +
       `${usd(entryPrice)} and watching. ${watchedBy()} ` +
       `Say "cancel my stops" to take them back.`
     );

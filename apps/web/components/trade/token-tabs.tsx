@@ -2,8 +2,9 @@
 
 import { usePaperAccount } from "@/lib/account/store";
 import { positionOf } from "@/lib/account/paper";
+import { executionEntry } from "@/lib/account/entry";
 import type { TokenInfo } from "@/lib/chain/tokens";
-import { compact, compactUsd, since, units, usd } from "@/lib/format";
+import { compact, compactUsd, money, since, units, usd } from "@/lib/format";
 import { useMark } from "./sol-prices";
 import { useNow } from "./use-now";
 
@@ -161,7 +162,11 @@ function Holders({
      cached for a minute and the poll is five seconds old at worst. */
   const price = mark?.usd ?? token.priceUsd;
   const value = held ? pos.qty * price : 0;
-  const invested = held ? pos.qty * pos.costBasis : 0;
+  /* The same entry the Positions card shows: the price the market filled at,
+     fee outside it (lib/account/entry.ts). Cost basis is the fallback only
+     for a holding with no buy on record. */
+  const entry = executionEntry(account.fills, mint) ?? pos.costBasis;
+  const invested = held ? pos.qty * entry : 0;
   const pnl = value - invested;
   const pnlPct = invested > 0 ? (pnl / invested) * 100 : 0;
   const down = pnl < 0;
@@ -232,10 +237,10 @@ function Holders({
               </div>
             </td>
             <td className="num">
-              <div className="v">{usd(invested)}</div>
+              <div className="v">{money(invested)}</div>
             </td>
             <td className="num">
-              <div className="v">{usd(value)}</div>
+              <div className="v">{money(value)}</div>
               <div className="s">
                 {units(pos.qty)} {token.symbol || symbol}
               </div>
@@ -243,7 +248,7 @@ function Holders({
             <td className="num">
               <div className={`v ${down ? "down" : "up"}`}>
                 {down ? "−" : "+"}
-                {usd(Math.abs(pnl))}
+                {money(Math.abs(pnl))}
               </div>
               <div className={`s ${down ? "down" : "up"}`}>
                 <Caret />
@@ -251,10 +256,10 @@ function Holders({
               </div>
             </td>
             <td className="num">
-              <div className="v">{usd(pos.costBasis)}</div>
+              <div className="v">{usd(entry)}</div>
               {supply !== null && (
                 <div className="s">
-                  {compactUsd(pos.costBasis * supply)}{" "}
+                  {compactUsd(entry * supply)}{" "}
                   <span className="unit">MC</span>
                 </div>
               )}

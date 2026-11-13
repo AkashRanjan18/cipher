@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import type { Candle, Interval } from "@/lib/market";
 import { MARKETS, SYMBOL, intervalSeconds, subscribeCandles, marketOf, type MarketDef } from "@/lib/market";
-import { usd } from "@/lib/format";
+import { usd, money } from "@/lib/format";
 import { PaperAccountProvider, usePaperAccount, OPENING_DEPOSIT } from "@/lib/account/store";
 import { TriggerProvider, useTriggers } from "@/lib/triggers/store";
 import { mintFor, marketByMint } from "@/lib/chain/markets";
@@ -1225,7 +1225,7 @@ function Cash() {
           Cash
         </div>
         <div className="font-mono text-[13px] font-bold tabular-nums">
-          {hydrated ? usd(account.usdc) : "—"}
+          {hydrated ? money(account.usdc) : "—"}
         </div>
       </div>
 

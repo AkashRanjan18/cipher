@@ -250,5 +250,16 @@ export function mintFor(key: string): string | null {
  * it would quietly render as BTC — an alert claiming to watch the wrong coin.
  */
 export function baseSymbol(key: string): string {
-  return marketByMint(key)?.symbol ?? BY_PAIR.get(key)?.symbol ?? marketOf(key).base;
+  const known = marketByMint(key)?.symbol ?? BY_PAIR.get(key)?.symbol;
+  if (known) return known;
+  /*
+   * AN UNKNOWN MINT IS NOT SOL. marketOf() answers with the first market for
+   * any key it does not recognise, so a rule on a token outside the listed
+   * few was named after it: the Alerts panel read "all of your SOL, when SOL
+   * reaches $0.0048" for a PUMP order (13 Nov 2026). Naming the wrong coin on
+   * the record of what was sold is worse than naming none, so an address is
+   * shown as an address; callers that can look the symbol up do so first.
+   */
+  if (key.length > 20) return `${key.slice(0, 4)}…${key.slice(-4)}`;
+  return marketOf(key).base;
 }

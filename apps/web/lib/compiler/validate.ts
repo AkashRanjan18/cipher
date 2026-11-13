@@ -370,14 +370,18 @@ function checkPricesNearMarket(spec: OrderSpec, ctx: ValidationContext): Problem
    * rise. "Buy $100 of SOL at $130" with SOL at $112 used to rest as a
    * breakout buy; now it is refused, with the two things it could have meant.
    */
-  if (spec.entry?.side === "buy" && limit !== null && limit > market) {
+  const buyAbove = spec.entry?.side === "buy" && limit !== null && limit > market;
+  if (buyAbove) {
     out.push({
       severity: "error",
       at: "entry",
       message: `A buy limit has to be below the current price (${money(market)}), and ${money(limit)} is above it. Say a lower price, or buy now at the market.`,
     });
   }
-  if (limit !== null && far(limit)) {
+  /* Not on top of the refusal above: a buy at $130 with the market at $80
+     is one mistake, and it was being answered twice in one breath — "has to
+     be below the current price" and then "61% above the price". */
+  if (limit !== null && far(limit) && !buyAbove) {
     out.push({
       severity: "error",
       at: "entry",

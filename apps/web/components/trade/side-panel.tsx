@@ -43,7 +43,7 @@ const TABS: [Tab, string][] = [
 /**
  * THE FILTER ROW IS NOW THE WHOLE OF SOLANA, not fourteen hardcoded pairs.
  *
- * Every entry except Majors and Watchlist is a live query against
+ * Every entry except Majors is a live query against
  * /api/discover, which is Jupiter's token universe split by where each token
  * is in its life. This row is the answer to "why am I looking at fifteen
  * coins on a chain with hundreds of thousands".
@@ -55,7 +55,10 @@ const TABS: [Tab, string][] = [
  *   Majors      the Binance fourteen. Kept because they are the only markets
  *               with years of clean candles, and because SOL is the one asset
  *               the ledger can currently hold.
- *   Watchlist   still needs a per-user list. Honestly empty rather than hidden.
+ *
+ * A Watchlist chip stood at the end of this row and opened onto a sentence
+ * promising one after sign-in, which was not true — nothing stores a list.
+ * It comes back with the feature.
  */
 const FILTERS = [
   "Trending",
@@ -63,7 +66,6 @@ const FILTERS = [
   "New",
   "Graduated",
   "Majors",
-  "Watchlist",
 ] as const;
 type Filter = (typeof FILTERS)[number];
 
@@ -74,7 +76,6 @@ const QUERY: Record<Filter, { feed: Feed; stage: Lifecycle | null } | null> = {
   New: { feed: "new", stage: "bonding" },
   Graduated: { feed: "traded", stage: "graduated" },
   Majors: null,
-  Watchlist: null,
 };
 
 export function SidePanel({
@@ -172,11 +173,14 @@ export function SidePanel({
           {/* ---- the fee strip ----
               fomo runs a promo in this slot. Ours states the actual rate
               rather than claiming "lowest", which is a claim we would have to
-              keep true against every competitor, forever. */}
+              keep true against every competitor, forever. "From $190",
+              because 0.50% is the rate only from there up — below it the
+              bands apply ($0.95 on a $100 buy), and a bare "0.50%" was a
+              number most trades on this list do not pay. */}
           <div className="promo shrink-0">
             <span className="text-[13px]">🏷</span>
             <span>
-              <b>0.50% fees</b> · 10% off with a referral code
+              <b>0.50% fees from $190</b> · 10% off with a referral code
             </span>
           </div>
         </>
@@ -264,14 +268,6 @@ function TokenList({
 
   if (filter === "Majors") {
     return <MajorList majors={majors} symbol={symbol} onSelect={onSelect} />;
-  }
-
-  if (filter === "Watchlist") {
-    return (
-      <p className="p-4 text-center font-sans text-[11.5px] leading-relaxed text-ash">
-        A watchlist needs somewhere to keep it. Signing in gives you one.
-      </p>
-    );
   }
 
   if (universe.error) {

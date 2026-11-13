@@ -10,6 +10,8 @@ import {
   unrealised,
   resolveQty,
   maxBuyUsd,
+  maxSpendUsd,
+  qtyForBudget,
   allInPrice,
   positionOf,
   heldMints,
@@ -214,6 +216,22 @@ test("max buy is the largest order that is not refused", () => {
     if (usd <= 0) continue;
     const qty = usd / fillPrice(100, "buy");
     assert.equal(quote(a, MINT, "buy", qty, 100).refusal, null, `max buy refused at $${balance}`);
+  }
+});
+
+test("the amount you can type spends the balance, and is never refused", () => {
+  /* What the ticket's "available" line shows. Typed back into the box it is a
+     BUDGET — sized by qtyForBudget exactly as the ticket does — so it must
+     use nearly all the cash and still be accepted. */
+  for (const balance of [10_000, 500, 201, 150, 20, 1, 0.5]) {
+    const a = openAccount(balance);
+    const spend = maxSpendUsd(a);
+    if (spend <= 0) continue;
+    assert.ok(spend <= balance, `offered more than the balance at $${balance}`);
+    assert.ok(balance - spend < 0.03, `stranded $${(balance - spend).toFixed(2)} at $${balance}`);
+    const px = fillPrice(100, "buy");
+    const qty = qtyForBudget(spend, px);
+    assert.equal(quote(a, MINT, "buy", qty, 100).refusal, null, `refused at $${balance}`);
   }
 });
 

@@ -4,6 +4,7 @@ import { marketOf } from "@/lib/market";
 import { baseSymbol } from "@/lib/chain/markets";
 import { usd } from "@/lib/format";
 import { useTriggers } from "@/lib/triggers/store";
+import { useTokenMeta } from "./use-token-meta";
 import type { Amount, Rule } from "@cipher/shared";
 
 /**
@@ -32,12 +33,12 @@ function amountLabel(amount: Amount, base: string): string {
   }
 }
 
-function triggerLabel(rule: Rule): string {
+function triggerLabel(rule: Rule, base: string): string {
   switch (rule.trigger.kind) {
     case "priceMultiple":
       return `at ${rule.trigger.value}x`;
     case "priceAbsolute":
-      return `when ${baseSymbol(rule.market)} reaches ${usd(rule.trigger.value)}`;
+      return `when ${base} reaches ${usd(rule.trigger.value)}`;
     case "drawdownFromEntry":
       return `if it falls ${rule.trigger.percent}% from entry`;
     case "trailingStop":
@@ -49,9 +50,28 @@ function triggerLabel(rule: Rule): string {
   }
 }
 
+/**
+ * When it happened. The time alone while it is still today; the date as well
+ * once it is not — the history keeps rules that expired weeks ago, and
+ * "1:50:57 AM" on its own read as this morning.
+ */
+function when(at: number): string {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString();
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : `${d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}, ${time}`;
+}
+
 export function AlertsList() {
   const { armed, waiting, rulesById, transitions, hydrated, server, watching, cancelRule, thresholdOf } =
     useTriggers();
+
+  /* The coin's real symbol, looked up by mint — above the early return, as
+     every hook must be. baseSymbol() only knows the handful of listed
+     markets; most rules are on tokens outside them. */
+  const meta = useTokenMeta(Object.values(rulesById).map((r) => r.market));
+  const nameOf = (market: string) => meta[market]?.symbol ?? baseSymbol(market);
 
   if (!hydrated) {
     return <div className="p-4 font-sans text-[11.5px] text-mute">Reading your rules…</div>;
@@ -65,7 +85,7 @@ export function AlertsList() {
   if (armed.length === 0 && waiting.length === 0 && history.length === 0) {
     return (
       <p className="p-4 text-center font-sans text-[11.5px] leading-relaxed text-ash">
-        Nothing armed. Tell Sana something like{" "}
+        Nothing is waiting. Tell Sana something like{" "}
         <span className="text-champagne">&ldquo;sell half at 2x, stop the rest at -50%&rdquo;</span>{" "}
         and it will appear here, watching.
       </p>
@@ -97,7 +117,7 @@ export function AlertsList() {
         <>
           <Heading>Watching</Heading>
           {armed.map((rule) => {
-            const base = baseSymbol(rule.market);
+            const base = nameOf(rule.market);
             const at = thresholdOf(rule);
             return (
               <div
@@ -110,7 +130,7 @@ export function AlertsList() {
                       {rule.side === "buy" ? "Buy" : "Sell"} {amountLabel(rule.amount, base)}
                     </div>
                     <div className="font-sans text-[10.5px] leading-tight text-ash">
-                      {triggerLabel(rule)}
+                      {triggerLabel(rule, base ?? "")}
                       {at !== null && (
                         <span className="text-mute"> · {usd(at)}</span>
                       )}
@@ -153,7 +173,7 @@ export function AlertsList() {
         <>
           <Heading>Waiting on an order</Heading>
           {waiting.map((rule) => {
-            const base = baseSymbol(rule.market);
+            const base = nameOf(rule.market);
             return (
               <div key={rule.id} className="border-b border-hairline px-2.5 py-2 last:border-0">
                 <div className="flex items-start justify-between gap-2">
@@ -162,7 +182,7 @@ export function AlertsList() {
                       Sell {amountLabel(rule.amount, base)}
                     </div>
                     <div className="font-sans text-[10.5px] leading-tight text-mute">
-                      {triggerLabel(rule)} — arms when your {base} order fills
+                      {triggerLabel(rule, base)} — starts when your {base} order fills
                     </div>
                   </div>
                   <button
@@ -190,7 +210,7 @@ export function AlertsList() {
              * this panel cannot answer the only question it exists for.
              */
             const rule = rulesById[t.ruleId];
-            const base = rule ? baseSymbol(rule.market) : null;
+            const base = rule ? nameOf(rule.market) : null;
             return (
               <div
                 key={`${t.ruleId}-${t.at}-${i}`}
@@ -215,12 +235,12 @@ export function AlertsList() {
                       : t.reason}
                   </span>
                   <span className="shrink-0 font-mono text-[9.5px] text-mute">
-                    {new Date(t.at).toLocaleTimeString()}
+                    {when(t.at)}
                   </span>
                 </div>
                 {rule && (
                   <div className="font-sans text-[10px] leading-tight text-mute">
-                    {triggerLabel(rule)}
+                    {triggerLabel(rule, base ?? "")}
                     {t.price !== undefined && ` · filled at ${usd(t.price)}`}
                   </div>
                 )}

@@ -5,7 +5,8 @@ import { usePaperAccount } from "@/lib/account/store";
 import { roundTrips, type RoundTrip } from "@/lib/account/roundtrips";
 import { baseSymbol, marketByMint } from "@/lib/chain/markets";
 import { useTriggers } from "@/lib/triggers/store";
-import { compactUsd, since, units, usd } from "@/lib/format";
+import { compactUsd, money, since, units, usd } from "@/lib/format";
+import { executionEntry } from "@/lib/account/entry";
 import { resolve, type Rule } from "@cipher/shared";
 import type { Fill } from "@/lib/account/paper";
 import { CoinMark } from "./coin-mark";
@@ -132,38 +133,6 @@ export function Positions() {
   );
 }
 
-/**
- * THE PRICE THE MARKET FILLED AT, averaged over the buys of one position —
- * what fomo shows as "average entry". The user's call, 19 Sep 2026: the
- * entry is the execution price, with cipher's fee NOT blended in (it made a
- * 118M-cap buy read as a 122M entry). P&L and Invested still include the fee,
- * because that money really was paid.
- *
- * `from`/`to` (Unix seconds) bound one round trip; without them, the position
- * currently open — the buys since the holding was last empty.
- */
-function executionEntry(fills: Fill[], mint: string, from?: number, to?: number): number | null {
-  let qty = 0;
-  let boughtQty = 0;
-  let boughtUsd = 0;
-  for (const f of fills) {
-    if (f.mint !== mint) continue;
-    if (from !== undefined && (f.ts < from || f.ts > (to ?? Infinity))) continue;
-    if (f.side === "buy") {
-      if (from === undefined && qty <= 1e-9) {
-        boughtQty = 0;
-        boughtUsd = 0;
-      }
-      qty += f.qty;
-      boughtQty += f.qty;
-      boughtUsd += f.qty * f.price;
-    } else {
-      qty -= f.qty;
-    }
-  }
-  return boughtQty > 0 ? boughtUsd / boughtQty : null;
-}
-
 /* ---------------------------------------------------------------- open --- */
 
 /**
@@ -237,7 +206,7 @@ function PositionCard({
     <div className={`pnl ${down ? "is-down" : ""}`}>
       <div className="pnl__top">
         <div className="pnl__col min-w-0">
-          <div className="pnl__value">{value === null ? "—" : usd(value)}</div>
+          <div className="pnl__value">{value === null ? "—" : money(value)}</div>
           {/*
             * WHAT YOU HOLD, THEN WHAT IT IS WORTH AS A WHOLE.
             *
@@ -273,7 +242,7 @@ function PositionCard({
         </div>
         <div className="pnl__col pnl__col--right">
           <div className="pnl__value pnl__value--gain">
-            {pnl === null ? "—" : `${down ? "−" : "+"}${usd(Math.abs(pnl))}`}
+            {pnl === null ? "—" : `${down ? "−" : "+"}${money(Math.abs(pnl))}`}
           </div>
           <div className="pnl__sub pnl__sub--gain">
             {pnlPct !== null && (
@@ -302,7 +271,7 @@ function PositionCard({
         </div>
         <div className="pnl__pair">
           <span className="pnl__label">Invested</span>
-          <span className="pnl__stat">{usd(invested)}</span>
+          <span className="pnl__stat">{money(invested)}</span>
         </div>
       </div>
 
@@ -516,7 +485,10 @@ function Pending({ armed, waiting, ready }: { armed: Rule[]; waiting: Rule[]; re
     return (
       <Quiet>
         Nothing pending. A limit order rests here until its price arrives — try{" "}
-        <span className="text-champagne">&ldquo;buy $500 of SOL at $95&rdquo;</span>.
+        {/* No price in the example: "at $95" was written when SOL traded
+            above it. Below $95 the same sentence is a buy above the market,
+            which cipher refuses — the hint was teaching an order that fails. */}
+        <span className="text-champagne">&ldquo;buy $500 of SOL when it drops 10%&rdquo;</span>.
       </Quiet>
     );
   }
@@ -723,7 +695,7 @@ function Closed({ trips, ready, fills }: { trips: RoundTrip[]; ready: boolean; f
           <div key={`${t.mint}-${t.closedAt}`} className={`pnl ${down ? "is-down" : ""}`}>
             <div className="pnl__top">
               <div className="pnl__col min-w-0">
-                <div className="pnl__value">{usd(t.proceedsUsd)}</div>
+                <div className="pnl__value">{money(t.proceedsUsd)}</div>
                 <div className="pnl__sub flex items-center gap-1.5">
                   <CoinMark
                     symbol={symbol}
@@ -743,7 +715,7 @@ function Closed({ trips, ready, fills }: { trips: RoundTrip[]; ready: boolean; f
               <div className="pnl__col pnl__col--right">
                 <div className="pnl__value pnl__value--gain">
                   {down ? "−" : "+"}
-                  {usd(Math.abs(t.realisedUsd))}
+                  {money(Math.abs(t.realisedUsd))}
                 </div>
                 <div className="pnl__sub pnl__sub--gain">
                   {t.returnPct !== null && (
@@ -770,7 +742,7 @@ function Closed({ trips, ready, fills }: { trips: RoundTrip[]; ready: boolean; f
               </div>
               <div className="pnl__pair">
                 <span className="pnl__label">Invested</span>
-                <span className="pnl__stat">{usd(entry !== null ? entry * t.qtyBought : t.investedUsd)}</span>
+                <span className="pnl__stat">{money(entry !== null ? entry * t.qtyBought : t.investedUsd)}</span>
               </div>
             </div>
           </div>

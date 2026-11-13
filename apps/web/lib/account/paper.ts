@@ -605,3 +605,24 @@ export function maxBuyUsd(a: Account, mint?: string): number {
      hair over — refused, which is the case the rounding exists to prevent. */
   return Math.max(0, Math.floor(raw * 100 - 1e-6) / 100);
 }
+
+/**
+ * The largest amount you can TYPE into a buy — the whole budget, fee included.
+ *
+ * maxBuyUsd() is what reaches the pool; this is what leaves the cash. The box
+ * on the ticket takes the second one ("$500" spends $500, fee inside it), so
+ * the "available" line beside it has to be the second one too. It showed the
+ * first: $10,000 of cash read "$9,950.25 available", and tapping it typed
+ * $9,950.25 as a budget — which then took its own fee out again and stranded
+ * about fifty dollars the account could have spent.
+ *
+ * Built from maxBuyUsd rather than read straight off the balance, so it
+ * inherits that function's cent of headroom: the trade it leads to is the one
+ * a test already proves is never refused. Rounded down, for the same reason.
+ */
+export function maxSpendUsd(a: Account, mint?: string): number {
+  const into = maxBuyUsd(a, mint);
+  if (!(into > 0)) return 0;
+  const total = into + feeForAccount(a, into, mint);
+  return Math.max(0, Math.floor(Math.min(total, a.usdc) * 100 - 1e-6) / 100);
+}

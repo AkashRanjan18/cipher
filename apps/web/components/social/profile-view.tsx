@@ -31,8 +31,15 @@ export function ProfileView({ handle }: { handle: string }) {
   const [note, setNote] = useState<string | null>(null);
   const meta = useTokenMeta(data && data !== "missing" ? data.trades.map((t) => t.mint) : []);
 
+  /* Did the last load fail? A server error left this page on "Loading…" for
+     good; it now says so and offers the retry. */
+  const [failed, setFailed] = useState(false);
+
   const load = useCallback(async () => {
-    setData(await fetchProfile(handle, await liveToken()));
+    const next = await fetchProfile(handle, await liveToken());
+    setFailed(next === null);
+    /* Keep what is already on screen through a failed refresh. */
+    if (next !== null) setData(next);
   }, [handle, liveToken]);
 
   useEffect(() => {
@@ -48,7 +55,22 @@ export function ProfileView({ handle }: { handle: string }) {
     else void load();
   }
 
-  if (data === null) return <Shell><p className="text-ash">Loading…</p></Shell>;
+  if (data === null) {
+    return (
+      <Shell>
+        {failed ? (
+          <p className="text-ash">
+            This profile can&rsquo;t be reached right now.{" "}
+            <button onClick={() => void load()} className="text-action hover:underline">
+              Try again
+            </button>
+          </p>
+        ) : (
+          <p className="text-ash">Loading…</p>
+        )}
+      </Shell>
+    );
+  }
   if (data === "missing") {
     return (
       <Shell>

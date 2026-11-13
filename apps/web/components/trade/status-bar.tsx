@@ -19,8 +19,13 @@ import { usd, pct } from "@/lib/format";
  * 2026). What is left is prices.
  */
 
-/** Only the majors everyone watches. Fourteen rows down here is a list, not a strip. */
-const TICKER = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"];
+/**
+ * The majors, in the order people quote them. Looked up by BASE and not by a
+ * hardcoded id: this list held Binance pairs ("BTCUSDT") long after MARKETS
+ * became Solana mints, so every lookup missed and the strip rendered nothing
+ * at all — from 18 Sep to 13 Nov 2026, with no error to say so.
+ */
+const TICKER = ["BTC", "ETH", "SOL"];
 
 export function StatusBar({
   majors,
@@ -34,10 +39,11 @@ export function StatusBar({
   return (
     <div className="flex h-8 shrink-0 items-center gap-0 overflow-hidden rounded-xl border border-line bg-panel">
       <div className="no-scrollbar flex min-w-0 flex-1 items-center overflow-x-auto">
-        {TICKER.map((id) => {
-          const def = MARKETS.find((m) => m.symbol === id);
-          const live = byId.get(id);
+        {TICKER.map((base) => {
+          const def = MARKETS.find((m) => m.base === base);
           if (!def) return null;
+          const id = def.symbol;
+          const live = byId.get(id);
           const up = (live?.change24h ?? 0) >= 0;
 
           return (
@@ -73,18 +79,18 @@ export function StatusBar({
       <div className="flex shrink-0 items-center gap-3 border-l border-hairline px-3 font-sans text-[10.5px] text-mute">
         <span className="flex items-center gap-1.5">
           {/*
-            * cipher: hardcoded "Stable". It should read a health endpoint —
-            * the Binance socket's connection state is already known in
-            * subscribeCandles and is the honest source for it.
+            * MEASURED, not asserted. This read "Stable" in green whatever was
+            * happening, including the ten days the database was refusing
+            * every query. It now says what this page can actually vouch for:
+            * whether prices are arriving. `majors` is filled by the same poll
+            * that feeds the list, and stays empty until that poll answers.
             */}
-          <span className="h-1.5 w-1.5 rounded-full bg-up" />
-          <span className="text-ash">Stable</span>
+          <span className={`h-1.5 w-1.5 rounded-full ${majors.length > 0 ? "bg-up" : "bg-mute"}`} />
+          <span className="text-ash">{majors.length > 0 ? "Prices live" : "Connecting"}</span>
         </span>
-        {["Privacy", "Terms", "Help"].map((l) => (
-          <a key={l} href="#" className="transition-colors hover:text-champagne">
-            {l}
-          </a>
-        ))}
+        {/* Privacy / Terms / Help stood here pointing at "#". There are no
+            such pages yet, and a link that goes nowhere is a control that
+            does nothing (CLAUDE.md). They come back with their pages. */}
       </div>
     </div>
   );

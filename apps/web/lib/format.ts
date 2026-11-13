@@ -42,6 +42,21 @@ export function usd(n: number | null): string {
 }
 
 /**
+ * An AMOUNT of money — a balance, a profit, what was invested. Two decimals,
+ * always.
+ *
+ * Not usd(): that one formats a PRICE, and below a dollar it keeps
+ * significant digits because $0.0000030 and $0.0000003 are different tokens.
+ * Applied to an amount it printed a seventy-cent loss as "−$0.7065" — four
+ * decimals of a currency that has two. A price can need nine places; nobody
+ * is owed a ten-thousandth of a dollar.
+ */
+export function money(n: number | null): string {
+  if (n === null || !Number.isFinite(n)) return "—";
+  return `$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+/**
  * Abbreviated, for anything that has to fit a narrow column or an axis.
  *
  * Spans nine orders of magnitude on one screen, so it goes all the way to

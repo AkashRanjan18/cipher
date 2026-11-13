@@ -70,7 +70,6 @@ export function ChartHeader({
   onInterval: (i: Interval) => void;
   pending: boolean;
 }) {
-  const [starred, setStarred] = useState(false);
 
   return (
     <div className="chead shrink-0">
@@ -114,16 +113,11 @@ export function ChartHeader({
             <h1 className="chead__symbol max-w-[9rem] truncate font-sans leading-none">
               {market.base}
             </h1>
-            <button
-              onClick={() => setStarred((s) => !s)}
-              aria-pressed={starred}
-              aria-label="Watchlist"
-              className={`text-[15px] leading-none transition-colors ${
-                starred ? "text-accent" : "text-mute hover:text-champagne"
-              }`}
-            >
-              {starred ? "★" : "☆"}
-            </button>
+            {/* A star stood here. It flipped a boolean that was saved nowhere
+                and did not even belong to the token on screen — star SOL,
+                open PUMP, and PUMP was starred too. It returns when there is
+                a watchlist behind it (CLAUDE.md: a control that does nothing
+                is worse than no control). */}
           </div>
           <p className="chead__meta mt-1 max-w-[11rem] truncate font-sans leading-none">
             {/* A token whose name IS its ticker read "NTDA · NTDA · live".
@@ -229,28 +223,9 @@ export function ChartHeader({
           */}
         <TimeZoneBadge zone={zone} onZone={onZone} />
 
-        <div className="ml-auto flex items-center gap-2.5 font-mono text-[12px] text-mute">
-          {/* fomo's tool cluster. Labelled for screen readers even though the
-              glyphs are the whole control — an icon row with no names is the
-              most common accessibility failure on a trading screen. */}
-          {(
-            [
-              ["Indicators", "ƒx"],
-              ["Alert", "◔"],
-              ["Fullscreen", "⛶"],
-              ["Snapshot", "▣"],
-            ] as const
-          ).map(([label, glyph]) => (
-            <button
-              key={label}
-              aria-label={label}
-              title={label}
-              className="transition-colors hover:text-champagne"
-            >
-              {glyph}
-            </button>
-          ))}
-        </div>
+        {/* fomo's tool cluster — Indicators, Alert, Fullscreen, Snapshot —
+            was drawn here as four buttons with no handlers at all. Removed
+            until each one does something; the place for them is this spot. */}
       </div>
 
     </div>

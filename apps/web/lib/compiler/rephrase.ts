@@ -327,14 +327,14 @@ export function leftOpen(text: string): { question: string; template?: string; e
   }
   if (/\bbreak[\s-]*even\s+stop\b|\bstop\s+(?:at\s+)?break[\s-]*even\b/.test(text)) {
     return {
-      question: "Where should that stop sit? cipher doesn't arm a break-even stop yet — give it a level.",
+      question: "Where should that stop sit? cipher doesn't place a break-even stop yet — give it a level.",
       template: text.replace(/\bbreak[\s-]*even\s+stop\b|\bstop\s+(?:at\s+)?break[\s-]*even\b/, "stop at {}"),
       expects: "percent",
     };
   }
   if (/\bevery\s+\d+(?:\.\d+)?\s*%/.test(text)) {
     return {
-      question: 'cipher arms fixed levels, not a repeating one. Say each level — "sell 25% at +10%, 25% at +20% and the rest at +30%".',
+      question: 'cipher places fixed levels, not a repeating one. Say each level — "sell 25% at +10%, 25% at +20% and the rest at +30%".',
     };
   }
   if (/\d% gain\b/.test(text)) {

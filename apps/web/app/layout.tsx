@@ -51,7 +51,21 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${sans.variable} h-full`}>
+    /*
+     * suppressHydrationWarning, on this one element and for one reason: code
+     * that is not ours writes attributes onto <html> before React hydrates —
+     * Privy's dialog library sets data-headlessui-focus-visible on the first
+     * key press or click, and the wallpaper setting restores data-wallpaper.
+     * Neither is in the server's HTML, so a visitor who touched the page
+     * early got a hydration error in the console (and, in development, the
+     * red "1 Issue" badge). It silences attribute differences on <html>
+     * itself only; a mismatch anywhere beneath it is still reported.
+     */
+    <html
+      lang="en"
+      className={`${display.variable} ${sans.variable} h-full`}
+      suppressHydrationWarning
+    >
       <body className="min-h-full antialiased">
         <Privy>
           <LoginModalProvider>

@@ -113,7 +113,7 @@ export async function POST(request: Request) {
       from: "unbound" as const,
       to: r.state,
       at: now,
-      reason: r.state === "armed" ? `bound to entry at ${r.entryPrice}` : "armed",
+      reason: r.state === "armed" ? `bound to entry at ${r.entryPrice}` : "placed",
     })),
   );
 

@@ -7,10 +7,10 @@ import { useTriggers } from "@/lib/triggers/store";
 import {
   quote,
   fillPrice,
-  maxBuyUsd,
+  maxSpendUsd,
   allInPrice,
   positionOf, qtyForBudget, feeForAccount, MAJOR_MINTS } from "@/lib/account/paper";
-import { usd, compactWords } from "@/lib/format";
+import { usd, money, compactWords } from "@/lib/format";
 import { useTradePreview, COSTLY_PCT } from "./use-trade-preview";
 import { DEFAULTS, newId } from "@cipher/shared";
 import { parseRows, EMPTY_ROW, ROW_LABEL, type Row, type RowKind } from "@/lib/triggers/rows";
@@ -220,6 +220,23 @@ export function Ticket({
     : price
       ? feeForAccount(account, qty * price, feeMint)
       : 0;
+  /*
+   * THE FEE THIS TRADE PAYS, not the best rate on the schedule.
+   *
+   * The line read "0.50% fee" at every size. The ledger charges fomo's bands,
+   * so a $100 buy pays $0.95 — 0.95% — and a $20 buy pays 2%: the label was
+   * true only from $190 up, on the one screen where the money leaves. With an
+   * amount typed it now states that amount's own fee in dollars and as a
+   * share of the trade; with nothing typed it states the rate and where it
+   * starts, and the tooltip beside it carries every band.
+   */
+  const feeBase = buying ? intoPool : price ? qty * price : 0;
+  const feeLine =
+    cipherFee > 0 && feeBase > 0
+      ? `${money(cipherFee)} fee (${((cipherFee / feeBase) * 100).toFixed(2)}%)`
+      : mint && MAJOR_MINTS.has(mint)
+        ? "0.05% fee from $1,000"
+        : "0.50% fee from $190";
   const preview = useTradePreview(
     tradable && !resting && value > 0 ? mint : null,
     side,
@@ -253,7 +270,7 @@ export function Ticket({
     !hydrated || !price
       ? null
       : buying
-        ? maxBuyUsd(account, mint ?? undefined)
+        ? maxSpendUsd(account, mint ?? undefined)
         : held * fillPrice(price, "sell");
 
   function edit(v: string) {
@@ -376,7 +393,7 @@ export function Ticket({
       ok: true,
       text:
         `${buying ? "Bought" : "Sold"} ${r.fill.qty.toFixed(4)} ${market} at ` +
-        `${usd(allInPrice(r.fill))}. Cash is now ${usd(buying ? before - cash : before + cash)}.` +
+        `${usd(allInPrice(r.fill))}. Cash is now ${money(buying ? before - cash : before + cash)}.` +
         (buying
           ? ""
           : ` Booked ${r.fill.realisedUsd >= 0 ? "+" : "−"}${usd(Math.abs(r.fill.realisedUsd))}.`) +
@@ -630,7 +647,7 @@ export function Ticket({
         disabled={available === null || available <= 0}
         className="-mt-1 self-start pl-2 text-[14px] text-ash transition-colors hover:text-champagne disabled:text-mute"
       >
-        {available === null ? "—" : `${usd(available)} available`}
+        {available === null ? "—" : `${money(available)} available`}
       </button>
 
       {/* Only when it costs more than COSTLY_PCT (3%) to the pool — the
@@ -651,15 +668,15 @@ export function Ticket({
           {buying ? (
             <>
               Your {usd(value)} → ≈ {compactWords(preview.out)} {market}, worth{" "}
-              <b className="text-champagne">{usd(preview.worthNowUsd)}</b> right now. Where the{" "}
-              {usd(Math.max(0, value - preview.worthNowUsd))} goes: {usd(cipherFee)} cipher fee,{" "}
-              {usd(Math.max(0, preview.size - preview.worthNowUsd))} to the pool
+              <b className="text-champagne">{money(preview.worthNowUsd)}</b> right now. Where the{" "}
+              {money(Math.max(0, value - preview.worthNowUsd))} goes: {money(cipherFee)} cipher fee,{" "}
+              {money(Math.max(0, preview.size - preview.worthNowUsd))} to the pool
               {preview.costPct >= 0.05 ? ` (${preview.costPct.toFixed(1)}%)` : ""}.
             </>
           ) : (
             <>
-              Selling gets ≈ <b className="text-champagne">{usd(Math.max(0, preview.out - cipherFee))}</b>{" "}
-              into your cash, after {usd(cipherFee)} cipher fee
+              Selling gets ≈ <b className="text-champagne">{money(Math.max(0, preview.out - cipherFee))}</b>{" "}
+              into your cash, after {money(cipherFee)} cipher fee
               {preview.costPct >= 0.05 ? ` — the pool pays ${preview.costPct.toFixed(1)}% under the price right now` : ""}.
             </>
           )}
@@ -723,7 +740,18 @@ export function Ticket({
                       value={row.value}
                       onChange={(e) => setRow(i, { value: e.target.value.replace(/[^\d.,$]/g, "") })}
                       inputMode="decimal"
-                      placeholder={row.kind === "tp" ? "+50% or $120" : "10% or $90"}
+                      placeholder={
+                        /* The example level is taken from THIS market's price.
+                           "$120" and "$90" were SOL's neighbourhood once; on a
+                           coin at $0.003 they showed a stop at $90. */
+                        entryRef > 0
+                          ? row.kind === "tp"
+                            ? `+50% or ${usd(entryRef * 1.5)}`
+                            : `10% or ${usd(entryRef * 0.9)}`
+                          : row.kind === "tp"
+                            ? "+50%"
+                            : "10%"
+                      }
                       aria-label={`${ROW_LABEL[row.kind]} level`}
                       className="min-w-0 flex-1 bg-transparent font-sans text-[13px] font-bold text-champagne outline-none placeholder:text-[11.5px] placeholder:font-medium placeholder:text-mute"
                     />
@@ -815,8 +843,10 @@ export function Ticket({
       <div className="-mt-0.5 flex items-center gap-2 px-1.5">
         <span className="text-[13px]">🏷</span>
         <span className="text-[13px] font-semibold text-action">
-          {mint && MAJOR_MINTS.has(mint) ? "0.05% fee" : "0.50% fee"}{" "}
-          <span className="font-normal text-ash">· 10% off with a referral code</span>
+          {feeLine}{" "}
+          <span className="font-normal text-ash">
+            {account.feeDiscount ? "· referral discount applied" : "· 10% off with a referral code"}
+          </span>
         </span>
         <span
           className="ml-auto cursor-help font-mono text-[15px] text-ash"

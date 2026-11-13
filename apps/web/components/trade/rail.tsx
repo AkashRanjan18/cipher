@@ -70,6 +70,10 @@ export function FeedList() {
      "Loading…"), never the other view's rows under the wrong heading. */
   const [loaded, setLoaded] = useState<Partial<Record<Scope, PublicTrade[]>>>({});
   const [go, setGo] = useState("");
+  /* Which views last FAILED to load. Without it a server error and a slow
+     network looked the same: "Loading…", for as long as the page was open —
+     which is what this tab showed through the ten days the database was down. */
+  const [failed, setFailed] = useState<Partial<Record<Scope, boolean>>>({});
   const trades = loaded[scope] ?? null;
   const meta = useTokenMeta(trades?.map((t) => t.mint) ?? []);
   const locked = scope === "following" && !authenticated;
@@ -81,7 +85,9 @@ export function FeedList() {
       void liveToken()
         .then((token) => fetchFeed(token, scope))
         .then((t) => {
-          if (alive && t) setLoaded((was) => ({ ...was, [scope]: t }));
+          if (!alive) return;
+          if (t) setLoaded((was) => ({ ...was, [scope]: t }));
+          setFailed((was) => ({ ...was, [scope]: !t }));
         });
     pull();
     const id = window.setInterval(pull, 20_000);
@@ -134,7 +140,11 @@ export function FeedList() {
       {locked ? (
         <Empty>Sign in to follow traders. Their trades land here, with the sentence behind each one.</Empty>
       ) : trades === null ? (
-        <Empty>Loading…</Empty>
+        <Empty>
+          {failed[scope]
+            ? "The feed can't be reached right now. It retries by itself every 20 seconds."
+            : "Loading…"}
+        </Empty>
       ) : trades.length === 0 ? (
         scope === "everyone" ? (
           <Empty>
@@ -176,16 +186,39 @@ export function FeedList() {
  */
 export function LeaderList() {
   const [rows, setRows] = useState<Leader[] | null>(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
-    void fetchLeaders().then((r) => live && setRows(r ?? []));
+    /*
+     * A FAILED LOAD IS NOT AN EMPTY BOARD. This turned `null` (the request
+     * failed) into `[]`, so a database outage rendered as "No leaders yet" —
+     * a statement about other people's results that was simply not known.
+     * It now says it could not load, and asks again until it can.
+     */
+    const pull = () =>
+      void fetchLeaders().then((r) => {
+        if (!live) return;
+        if (r) setRows(r);
+        setFailed(!r);
+      });
+    pull();
+    const id = window.setInterval(pull, 30_000);
     return () => {
       live = false;
+      window.clearInterval(id);
     };
   }, []);
 
-  if (rows === null) return <Empty>Loading…</Empty>;
+  if (rows === null) {
+    return (
+      <Empty>
+        {failed
+          ? "The leaderboard can't be reached right now. It retries by itself every 30 seconds."
+          : "Loading…"}
+      </Empty>
+    );
+  }
   if (rows.length === 0) {
     return (
       <Empty>

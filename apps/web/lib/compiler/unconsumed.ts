@@ -42,17 +42,17 @@ const CHECKS: Check[] = [
   {
     asked: /\b(tip|tipping)\b/,
     honoured: (s) => s.entry?.tipSol != null,
-    say: "I didn't catch the tip size — this arms with the default tip.",
+    say: "I didn't catch the tip size — this goes in with the default tip.",
   },
   {
     asked: /\b(priority|turbo|urgent)\b/,
     honoured: (s) => (s.entry?.priority ?? "normal") !== "normal",
-    say: "I didn't catch the priority — this arms at normal speed.",
+    say: "I didn't catch the priority — this goes in at normal speed.",
   },
   {
     asked: /\bslippage\b/,
     honoured: (s) => s.entry != null && s.entry.slippageBps !== 300,
-    say: "I didn't catch the slippage — this arms at the default 3%.",
+    say: "I didn't catch the slippage — this goes in at the default 3%.",
   },
   {
     asked: /\b(private|public)\s+(?:submission|mempool)\b/,
@@ -70,7 +70,7 @@ const CHECKS: Check[] = [
       const rungs = s.exits.filter((e) => e.trigger.kind === "priceMultiple").length;
       return rungs > 0;
     },
-    say: "I read a multiple but armed no take-profit at it.",
+    say: "I read a multiple but placed no take-profit at it.",
   },
   {
     asked: /\b(stop|stop-?loss)\b/,
@@ -84,12 +84,12 @@ const CHECKS: Check[] = [
           e.trigger.kind === "trailingStop" ||
           e.trigger.kind === "priceAbsolute",
       ),
-    say: "You asked for a stop and I didn't arm one — say the level, like \"stop at -20%\".",
+    say: "You asked for a stop and I didn't place one — say the level, like \"stop at -20%\".",
   },
   {
     asked: /\btrail(?:ing)?\b/,
     honoured: (s) => s.exits.some((e) => e.trigger.kind === "trailingStop"),
-    say: "You asked for a trailing stop and I didn't arm one — say how far, like \"trail 30%\".",
+    say: "You asked for a trailing stop and I didn't place one — say how far, like \"trail 30%\".",
   },
 ];
 
@@ -127,7 +127,7 @@ export function unconsumed(text: string, spec: OrderSpec): string[] {
   const armed = spec.exits.filter((e) => e.trigger.kind === "priceMultiple").length;
   if (named > armed && armed > 0) {
     out.push(
-      `You named ${named} take-profit levels and I armed ${armed}. Say them separately if that's wrong.`,
+      `You named ${named} take-profit levels and I placed ${armed}. Say them separately if that's wrong.`,
     );
   }
 
