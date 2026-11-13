@@ -60,7 +60,9 @@ export async function placeTrade(
   let quoted: QuotedFill;
   let serverMark: number;
   try {
-    const priced = (await fetchPrices([mint], { revalidate: 5 })).get(mint);
+    /* revalidate 0: a person's trade is priced off the market as it is this
+       second, never off a copy. One request per trade is affordable. */
+    const priced = (await fetchPrices([mint], { revalidate: 0 })).get(mint);
     if (!priced || !(priced.usd > 0) || priced.decimals === undefined) {
       return { refusal: "cipher can't price that token right now, so nothing happened." };
     }

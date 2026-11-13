@@ -1,3 +1,4 @@
+import { fresh } from "@/lib/cache/fresh";
 import { NextResponse } from "next/server";
 import {
   QuoteError,
@@ -31,14 +32,22 @@ const SEARCH = "https://lite-api.jup.ag/tokens/v2/search";
 /** A sentence's default, from packages/shared. 3%. */
 const DEFAULT_SLIPPAGE_BPS = 300;
 
+/* Sixty seconds, and never older (lib/cache/fresh.ts). A failed search is
+   thrown so it is not kept, and comes back to the caller as null. */
 async function lookup(query: string) {
-  const res = await fetch(`${SEARCH}?query=${encodeURIComponent(query)}`, {
-    headers: { Accept: "application/json" },
-    next: { revalidate: 60 },
-  });
-  if (!res.ok) return null;
-  const raw = (await res.json()) as Record<string, unknown>[];
-  return Array.isArray(raw) ? raw.map(fromJupiter) : [];
+  try {
+    return await fresh(`search:${query.toLowerCase()}`, 60_000, async () => {
+      const res = await fetch(`${SEARCH}?query=${encodeURIComponent(query)}`, {
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`token search ${res.status}`);
+      const raw = (await res.json()) as Record<string, unknown>[];
+      return Array.isArray(raw) ? raw.map(fromJupiter) : [];
+    });
+  } catch {
+    return null;
+  }
 }
 
 export async function GET(request: Request) {

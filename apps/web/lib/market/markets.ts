@@ -1,4 +1,5 @@
 import type { Major } from "./types";
+import { fresh } from "../cache/fresh.ts";
 
 /**
  * The market list behind the left panel.
@@ -152,13 +153,18 @@ interface Ticker {
  * is fourteen round trips and fourteen chances to be rate limited, and the
  * rows would land at visibly different times.
  */
-export async function fetchMajors(): Promise<Major[]> {
+export function fetchMajors(): Promise<Major[]> {
+  // A list is glanced at, not traded off. Ten seconds is well inside the
+  // allowance and still moves while you watch it — and never older than
+  // that, which Next's fetch cache did not promise (lib/cache/fresh.ts).
+  return fresh("majors", 10_000, loadMajors);
+}
+
+async function loadMajors(): Promise<Major[]> {
   const ids = MARKETS.map((m) => m.symbol).join(",");
   const res = await fetch(`${TICKER}?query=${ids}`, {
     headers: { Accept: "application/json" },
-    // A list is glanced at, not traded off. Ten seconds is well inside the
-    // allowance and still moves while you watch it.
-    next: { revalidate: 10 },
+    cache: "no-store",
   });
   if (!res.ok) throw new Error(`Jupiter tokens ${res.status}`);
 

@@ -1,3 +1,4 @@
+import { fresh } from "../cache/fresh.ts";
 import type { WindowKey } from "./tokens.ts";
 
 /**
@@ -65,7 +66,17 @@ const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v)
  * that means something exactly; a sum of overlapping sets is a figure that
  * means nothing in particular and looks more authoritative for it.
  */
-export async function walletsBySide(
+export function walletsBySide(
+  mint: string,
+): Promise<Partial<Record<WindowKey, WalletsBySide>>> {
+  /* Five minutes, and never older. Wallet counts move slowly and this is a
+     second vendor on a path that already has one; the panel must not wait on
+     it twice. An empty answer is kept too — GeckoTerminal's free tier is 30
+     requests a minute and a miss asked again on every view would spend it. */
+  return fresh(`wallets:${mint}`, 300_000, () => loadWallets(mint));
+}
+
+async function loadWallets(
   mint: string,
 ): Promise<Partial<Record<WindowKey, WalletsBySide>>> {
   try {
@@ -73,9 +84,7 @@ export async function walletsBySide(
       `https://api.geckoterminal.com/api/v2/networks/solana/tokens/${mint}/pools?page=1`,
       {
         headers: { Accept: "application/json" },
-        /* Five minutes. Wallet counts move slowly and this is a second vendor
-           on a path that already has one; the panel must not wait on it twice. */
-        next: { revalidate: 300 },
+        cache: "no-store",
       },
     );
     if (!res.ok) return {};

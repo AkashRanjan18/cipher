@@ -1,5 +1,6 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { forget } from "../../cache/fresh.ts";
 import { candlesFor, RateLimited } from "../candles.ts";
 
 /**
@@ -24,6 +25,9 @@ import { candlesFor, RateLimited } from "../candles.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
+  /* The cache is module state: without this, one test's stubbed answer
+     would be served to the next. */
+  forget();
   globalThis.fetch = realFetch;
 });
 

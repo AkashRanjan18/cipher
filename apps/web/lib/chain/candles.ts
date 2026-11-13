@@ -1,5 +1,6 @@
 import type { Candle, Interval } from "../market/types.ts";
 import { looksLikeMint } from "./tokens.ts";
+import { fresh } from "../cache/fresh.ts";
 
 /**
  * Candles for a token no exchange has ever listed.
@@ -129,7 +130,21 @@ interface Row {
   volume: number;
 }
 
-async function rows(mint: string, jupInterval: string, count: number): Promise<Row[]> {
+/**
+ * Twenty seconds, and never older. A chart is a property of the market
+ * rather than of the viewer, so one answer serves everyone looking at that
+ * token — but it is fresh() and not Next's fetch cache, which served the
+ * first viewer after a quiet spell a series that ended days ago.
+ */
+const ROWS_WINDOW_MS = 20_000;
+
+function rows(mint: string, jupInterval: string, count: number): Promise<Row[]> {
+  return fresh(`rows:${mint}:${jupInterval}:${count}`, ROWS_WINDOW_MS, () =>
+    loadRows(mint, jupInterval, count),
+  );
+}
+
+async function loadRows(mint: string, jupInterval: string, count: number): Promise<Row[]> {
   const key = process.env.JUPITER_API_KEY;
   const params = new URLSearchParams({
     interval: jupInterval,
@@ -143,13 +158,7 @@ async function rows(mint: string, jupInterval: string, count: number): Promise<R
     headers: key
       ? { Accept: "application/json", "x-api-key": key }
       : { Accept: "application/json" },
-    /*
-     * Twenty seconds. A chart is a property of the market rather than of the
-     * viewer, so one cached response serves everyone looking at that token —
-     * which is what keeps a thousand open terminals inside an allowance
-     * measured per deployment.
-     */
-    next: { revalidate: 20 },
+    cache: "no-store",
   });
 
   if (!res.ok) {

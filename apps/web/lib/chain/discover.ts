@@ -1,4 +1,5 @@
 import { fromJupiter, type Lifecycle, type TokenInfo } from "./tokens.ts";
+import { fresh } from "../cache/fresh.ts";
 
 /**
  * The whole coin universe, at every stage of its life.
@@ -102,8 +103,17 @@ export interface DiscoverOptions {
 
 export class DiscoverError extends Error {}
 
-export async function discover(feed: Feed, options: DiscoverOptions = {}): Promise<TokenInfo[]> {
-  const { lifecycle, limit = 50, revalidate = 10, signal } = options;
+export function discover(feed: Feed, options: DiscoverOptions = {}): Promise<TokenInfo[]> {
+  const { lifecycle, limit = 50, revalidate = 10 } = options;
+  /* Fresh inside the window or fetched again — never the stale-first copy
+     Next's fetch cache hands out after a quiet spell (lib/cache/fresh.ts). */
+  return fresh(`discover:${feed}:${lifecycle ?? "all"}:${limit}`, revalidate * 1000, () =>
+    load(feed, options),
+  );
+}
+
+async function load(feed: Feed, options: DiscoverOptions): Promise<TokenInfo[]> {
+  const { lifecycle, limit = 50, signal } = options;
   const { url, headers } = endpoint();
 
   /*
@@ -140,7 +150,7 @@ export async function discover(feed: Feed, options: DiscoverOptions = {}): Promi
    */
   const responses = await Promise.allSettled(
     paths.map((path) =>
-      fetch(`${url}/${path}${query}`, { headers, signal, next: { revalidate } }),
+      fetch(`${url}/${path}${query}`, { headers, signal, cache: "no-store" }),
     ),
   );
 

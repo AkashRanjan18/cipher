@@ -1,3 +1,4 @@
+import { fresh } from "@/lib/cache/fresh";
 import { NextResponse } from "next/server";
 import { fromJupiter, looksLikeMint, resolveToken, risks, type WindowKey } from "@/lib/chain/tokens";
 import { walletsBySide, type WalletsBySide } from "@/lib/chain/wallets";
@@ -26,22 +27,30 @@ export async function GET(request: Request) {
   }
 
   try {
-    const res = await fetch(`${SEARCH}?query=${encodeURIComponent(query)}`, {
-      headers: { Accept: "application/json" },
-      /*
-       * Sixty seconds. Token metadata — decimals, verification, the mint
-       * address — barely changes; holder counts and liquidity drift slowly.
-       * The price on the ticket does NOT come from here, so a minute of
-       * staleness costs nothing and collapses repeat lookups of the same
-       * token into one request.
-       */
-      next: { revalidate: 60 },
-    });
-    if (!res.ok) {
+    /*
+     * Sixty seconds. Token metadata — decimals, verification, the mint
+     * address — barely changes; holder counts and liquidity drift slowly.
+     * The price on the ticket does NOT come from here, so a minute of
+     * staleness costs nothing and collapses repeat lookups of the same
+     * token into one request. A minute, though, and not "whatever was last
+     * stored": the About card's market cap and volume come from this, and
+     * Next's fetch cache served them weeks old to the first visitor after a
+     * quiet spell (lib/cache/fresh.ts).
+     */
+    let raw: Record<string, unknown>[];
+    try {
+      raw = await fresh(`search:raw:${query.toLowerCase()}`, 60_000, async () => {
+        const res = await fetch(`${SEARCH}?query=${encodeURIComponent(query)}`, {
+          headers: { Accept: "application/json" },
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error(`token search ${res.status}`);
+        return (await res.json()) as Record<string, unknown>[];
+      });
+    } catch {
       return NextResponse.json({ error: "token search unavailable" }, { status: 502 });
     }
 
-    const raw = (await res.json()) as Record<string, unknown>[];
     const tokens = Array.isArray(raw) ? raw.map(fromJupiter) : [];
     const resolution = resolveToken(query, tokens);
 

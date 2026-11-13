@@ -1,5 +1,6 @@
 import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { forget } from "../../cache/fresh.ts";
 import { discover, launchRisks, isFeed, FEEDS } from "../discover.ts";
 import { fromJupiter, lifecycleOf } from "../tokens.ts";
 
@@ -15,6 +16,9 @@ import { fromJupiter, lifecycleOf } from "../tokens.ts";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
+  /* The cache is module state: without this, one test's stubbed answer
+     would be served to the next. */
+  forget();
   globalThis.fetch = realFetch;
 });
 

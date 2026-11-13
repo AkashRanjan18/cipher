@@ -1,3 +1,4 @@
+import { fresh } from "../cache/fresh.ts";
 /**
  * Prices from Solana, not from an exchange.
  *
@@ -62,8 +63,13 @@ export interface FetchOptions {
    *
    * Without it, a thousand open terminals are a thousand requests against a
    * thirty-a-minute allowance and the price board dies for everyone. With even
-   * two seconds, they are one — Next's fetch cache collapses concurrent and
+   * two seconds, they are one — fresh() collapses concurrent and
    * near-concurrent calls into a single upstream request.
+   *
+   * NOT `next: { revalidate }`. That cache hands the first caller after a
+   * quiet spell whatever it last stored, however old, and refreshes behind
+   * them — SOL at $104 from a block forty days gone while the market was $80
+   * (13 Nov 2026). See lib/cache/fresh.ts.
    *
    * The WORKER passes 0. It runs once a minute, it is the thing deciding
    * whether to sell someone's position, and a price two seconds old is two
@@ -95,14 +101,20 @@ export async function fetchPrices(
    */
   for (let i = 0; i < unique.length; i += 50) {
     const batch = unique.slice(i, i + 50);
-    const res = await fetch(`${url}?ids=${batch.join(",")}`, {
-      headers,
-      signal,
-      ...(revalidate === undefined ? {} : { next: { revalidate } }),
-    });
-    if (!res.ok) throw new PriceError(`Jupiter price returned ${res.status}`);
-
-    const body = (await res.json()) as Record<string, Record<string, unknown>>;
+    const load = async () => {
+      /* The caller's abort signal stays out of a shared request: one tab
+         closing must not cancel the answer everyone else is waiting on. */
+      const res = await fetch(`${url}?ids=${batch.join(",")}`, {
+        headers,
+        signal: revalidate ? undefined : signal,
+        cache: "no-store",
+      });
+      if (!res.ok) throw new PriceError(`Jupiter price returned ${res.status}`);
+      return (await res.json()) as Record<string, Record<string, unknown>>;
+    };
+    const body = revalidate
+      ? await fresh(`price:${[...batch].sort().join(",")}`, revalidate * 1000, load)
+      : await load();
     for (const [mint, raw] of Object.entries(body ?? {})) {
       const usd = Number(raw?.usdPrice);
       if (!Number.isFinite(usd) || usd <= 0) continue;
