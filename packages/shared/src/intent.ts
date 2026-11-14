@@ -132,7 +132,7 @@ export interface ScreenIntent {
  */
 export interface RulesIntent {
   kind: "rules";
-  action: "list" | "cancelAll";
+  action: "list" | "cancelAll" | "cancelStops" | "cancelTargets";
 }
 
 /**

@@ -97,6 +97,45 @@ const CHECKS: Check[] = [
  * Count how many take-profit multiples the sentence names, so a two-rung
  * ladder that armed one rung is caught as well as one that armed none.
  */
+/**
+ * Things a sentence can ask for that cipher cannot do yet.
+ *
+ * Every one of these was being DROPPED: "buy $100 of sol tomorrow" bought
+ * now, "sell 25% every time it goes up 10%" sold once, "sell at breakeven"
+ * asked how much of a coin called "breakeven" to sell (found 14 Nov 2026).
+ * An order that ignores half its sentence is a wrong order, so each of these
+ * is refused by name, with the nearest thing that does work.
+ *
+ * Returns the sentence to say, or null when nothing unsupported was asked.
+ */
+export function unsupported(text: string, spec: OrderSpec | null): string | null {
+  const t = text.toLowerCase();
+  if (/\b(short|shorting|leverage|leveraged|margin|perps?|futures)\b/.test(t)) {
+    return "cipher is spot only — no shorting or leverage. I did nothing.";
+  }
+  if (
+    /\b(every|each)\s+(time|day|hour|week|month|minute|morning|night|\d+)\b/.test(t) ||
+    /\b(daily|weekly|hourly|monthly|recurring|repeatedly)\b/.test(t)
+  ) {
+    return 'I can\'t repeat an order yet, so I did nothing. Say it once, like "sell 25% at +10%".';
+  }
+  if (/\bbreak[\s-]?even\b/.test(t)) {
+    return 'I can\'t do break-even yet, so I did nothing. Say the price, like "sell at $95".';
+  }
+  if (/\b(i|im|i'm|i am|we|we're)\s+(am\s+)?(up|down|lose|losing|lost|make|made)\b/.test(t)) {
+    return 'I can\'t trigger on dollar profit or loss yet, so I did nothing. Say a price or a percentage, like "sell at +10%".';
+  }
+  const timed = spec?.exits.some((e) => e.trigger.kind === "duration" || e.trigger.kind === "timeAbsolute") ?? false;
+  if (
+    !timed &&
+    (/\b(tomorrow|tonight|later|next\s+(week|month|hour|day)|at\s+\d{1,2}(:\d\d)?\s*(am|pm)|at\s+(noon|midnight))\b/.test(t) ||
+      /\b(in|after)\s+(\d+|a|an|one|two|three|five|ten|half an)\s+(min|mins|minute|minutes|hour|hours|hr|hrs|day|days|week|weeks)\b/.test(t))
+  ) {
+    return 'I can\'t schedule an order by time yet, so I did nothing. I can place it now, or wait for a price — like "buy $100 of SOL at $95".';
+  }
+  return null;
+}
+
 function multiplesIn(text: string): number {
   return [...text.matchAll(/(\d[\d.]*)\s*x\b/g)].length;
 }
@@ -177,7 +216,16 @@ export function unplacedNumbers(text: string, spec: OrderSpec): string[] {
     if (!Number.isFinite(n) || n === 0) continue;
     if (m[3] === "k") n *= 1_000;
     if (m[3] === "m") n *= 1_000_000;
-    if (!placed.some((p) => close(p, n))) out.push(`${m[1] ?? ""}${m[2]}${m[3] ?? ""}${m[4] ?? ""}`);
+    /*
+     * EACH PLACED NUMBER ANSWERS FOR ONE SAID NUMBER. "buy $100 sol at 100"
+     * says 100 twice — the size and the limit. A reading that kept only the
+     * size and bought at the market had "100" in it, so the guard passed it
+     * and the limit was dropped without a word (found 14 Nov 2026). A number
+     * said twice has to be placed twice.
+     */
+    const at = placed.findIndex((p) => close(p, n));
+    if (at === -1) out.push(`${m[1] ?? ""}${m[2]}${m[3] ?? ""}${m[4] ?? ""}`);
+    else placed.splice(at, 1);
   }
   return out;
 }

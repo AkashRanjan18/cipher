@@ -396,7 +396,7 @@ export function Ticket({
         `${usd(allInPrice(r.fill))}. Cash is now ${money(buying ? before - cash : before + cash)}.` +
         (buying
           ? ""
-          : ` Booked ${r.fill.realisedUsd >= 0 ? "+" : "−"}${usd(Math.abs(r.fill.realisedUsd))}.`) +
+          : ` Booked ${r.fill.realisedUsd >= 0 ? "+" : "−"}${money(r.fill.realisedUsd)}.`) +
         (exitsOk ? exitsLine : " But the stop loss and target did NOT save — you are holding this unprotected. Set them again."),
     });
   }

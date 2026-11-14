@@ -100,7 +100,7 @@ export const intentSchema = z.discriminatedUnion("kind", [
     direction: z.enum(["top", "bottom"]),
     limit: z.number().int().min(1).max(14),
   }),
-  z.object({ kind: z.literal("rules"), action: z.enum(["list", "cancelAll"]) }),
+  z.object({ kind: z.literal("rules"), action: z.enum(["list", "cancelAll", "cancelStops", "cancelTargets"]) }),
   z.object({
     kind: z.literal("ui"),
     action: z.enum([

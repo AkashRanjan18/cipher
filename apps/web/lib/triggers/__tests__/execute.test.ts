@@ -152,8 +152,8 @@ test("a limit sell will not fill below its limit", () => {
    * refuse; here the ledger does.
    */
   const out = fireRule(account, rule, { mark: 200, ts: TS });
-  assert.equal(out.kind, "failed");
-  if (out.kind !== "failed") return;
+  assert.equal(out.kind, "hold", "a limit that cannot fill yet rests; it does not die");
+  if (out.kind !== "hold") return;
   assert.match(out.reason, /below your limit/);
 });
 
@@ -179,8 +179,8 @@ test("a limit buy will not fill above its limit", () => {
   });
 
   const out = fireRule(openAccount(10_000), s.rules.b1, { mark: 100, ts: TS });
-  assert.equal(out.kind, "failed");
-  if (out.kind !== "failed") return;
+  assert.equal(out.kind, "hold");
+  if (out.kind !== "hold") return;
   assert.match(out.reason, /above your limit/);
 });
 
@@ -277,7 +277,7 @@ test("a sell stop at a PRICE sells at that price or below — a gap does not sto
 
 test("a sell target still never sells below its price", () => {
   const out = fireRule(holding(10), ruleFor({ kind: "priceAbsolute", value: 130 }), { mark: 125, ts: TS });
-  assert.equal(out.kind, "failed");
+  assert.equal(out.kind, "hold");
 });
 
 test("a buy limit never fills above its price, even when placed above the market", () => {
@@ -291,5 +291,5 @@ test("a buy limit never fills above its price, even when placed above the market
   });
   // No buy stops (removed 19 Sep 2026): above its price, a buy refuses.
   const out = fireRule(openAccount(10_000), s.rules.bs, { mark: 131, ts: TS });
-  assert.equal(out.kind, "failed");
+  assert.equal(out.kind, "hold");
 });

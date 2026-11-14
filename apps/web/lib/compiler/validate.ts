@@ -396,7 +396,7 @@ function checkPricesNearMarket(spec: OrderSpec, ctx: ValidationContext): Problem
     out.push({
       severity: "error",
       at: `exit:${e.id}`,
-      message: `${money(p)} is ${pct(p)} ${side(p)} the price (${money(market)}) — I didn't set it. Say the price you meant, or use a percentage like "stop at -60%".`,
+      message: `${money(p)} is ${pct(p)} ${side(p)} the price (${money(market)}) — I didn't set it. Say the price you meant, or ${p > market ? 'use a multiple like "sell at 2x"' : 'use a percentage like "stop at -60%"'}.`,
     });
   }
   return out;

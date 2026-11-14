@@ -446,7 +446,9 @@ test("ten thousand rules on one market, and only the crossed ones come back", ()
     });
   }
 
-  const step = onPrice(s, MKT, 1_004, T0 + 1);
+  /* A limit fires once the price clears it by the spread: r4 ($1,004) needs
+     $1,005.005, r5 ($1,005) needs $1,006.006. */
+  const step = onPrice(s, MKT, 1_006, T0 + 1);
   assert.deepEqual(step.fire.map((r) => r.id).sort(), ["r0", "r1", "r2", "r3", "r4"]);
   assert.equal(armed(s).length, 9_995);
 });
@@ -465,7 +467,9 @@ test("a resting buy below the market waits for the price to come down", () => {
 
   assert.equal(s.rules.b1.side, "buy");
   assert.equal(onPrice(s, MKT, 96, T0 + 1).fire.length, 0);
-  assert.equal(onPrice(s, MKT, 95, T0 + 2).fire.length, 1);
+  /* At exactly $95 the fill would land above $95, so it still rests. */
+  assert.equal(onPrice(s, MKT, 95, T0 + 2).fire.length, 0);
+  assert.equal(onPrice(s, MKT, 94.9, T0 + 3).fire.length, 1);
 });
 
 test("a resting buy ABOVE the market waits for a breakout", () => {

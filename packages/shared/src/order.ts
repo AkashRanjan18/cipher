@@ -38,7 +38,14 @@ export type Trigger =
   /** 2 = "at 2x". Relative to entry fill. */
   | { kind: "priceMultiple"; value: number }
   /** An absolute price in USD. */
-  | { kind: "priceAbsolute"; value: number }
+  /**
+   * `direction` is which way the price has to travel to reach it, fixed when
+   * the order is placed against the price AT THAT MOMENT. Without it the
+   * engine infers the direction from the entry price — right for an exit
+   * placed with its buy, and wrong for one placed later on a position that
+   * has since moved: see resolve() in triggers/engine.ts.
+   */
+  | { kind: "priceAbsolute"; value: number; direction?: "above" | "below" }
   /** 50 = "stop at -50%". Relative to entry fill. */
   | { kind: "drawdownFromEntry"; percent: number }
   /** 40 = "trail 40% off the high". High-water mark resets if the position goes flat. */

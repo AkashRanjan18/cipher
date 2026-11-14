@@ -5,7 +5,7 @@ import type { PublicTrade } from "@/lib/social/profiles";
 import type { TokenMeta } from "@/components/trade/use-token-meta";
 import { shortMint } from "@/components/trade/use-token-meta";
 import { Avatar } from "@/components/trade/avatar";
-import { usd, units, pct, since } from "@/lib/format";
+import { usd, money, units, pct, since } from "@/lib/format";
 import { sayHref, sayInSana } from "@/lib/social/say";
 import { logSay } from "@/lib/social/client";
 import { useLiveToken } from "@/lib/auth/use-live-token";
@@ -91,7 +91,7 @@ export function TradeRow({
             <span className={up ? " text-up" : " text-down"}>
               {" "}
               · {pct(t.realisedPct, false)}
-              {t.realisedUsd !== null ? ` (${t.realisedUsd >= 0 ? "+" : "−"}${usd(Math.abs(t.realisedUsd))})` : ""}
+              {t.realisedUsd !== null ? ` (${t.realisedUsd >= 0 ? "+" : "−"}${money(t.realisedUsd)})` : ""}
             </span>
           )}
         </div>

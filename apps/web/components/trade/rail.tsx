@@ -7,7 +7,7 @@ import { useLiveToken } from "@/lib/auth/use-live-token";
 import Link from "next/link";
 import { fetchFeed, fetchLeaders } from "@/lib/social/client";
 import type { Leader } from "@/lib/social/leaders";
-import { usd, pct } from "@/lib/format";
+import { usd, money, pct } from "@/lib/format";
 import type { PublicTrade } from "@/lib/social/profiles";
 import { TradeRow } from "@/components/social/trade-row";
 import { useTokenMeta } from "./use-token-meta";
@@ -285,7 +285,7 @@ function LeaderRow({ l, widest }: { l: Leader; widest: number }) {
           }`}
         >
           {up ? "+" : "−"}
-          {usd(Math.abs(l.profitUsd))}
+          {money(l.profitUsd)}
         </span>
       </div>
       <div className="relative mt-0.5 flex items-baseline gap-1.5 pl-6 font-sans text-[10.5px] text-ash">

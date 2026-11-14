@@ -367,7 +367,7 @@ test("a limit buy does not fill above the price the user named", async () => {
    * does and what the modelled spread was standing in for. A limit buy at $95
    * must not fill at $95.95 just because the headline price touched 95.
    */
-  serve({ [SOL]: 95 });
+  serve({ [SOL]: 94.9 });
   adverse(100);
 
   const out = await tick(T0 + 1000);
@@ -451,26 +451,23 @@ test("a stop on a position that was closed by hand is cancelled, not failed", as
   assert.match((await transitionsFor(USER)).at(-1)!.reason, /already closed/);
 });
 
-test("a limit sell that keeps missing retries, then gives up", async () => {
+test("a limit sell that keeps missing rests; it is never killed for it", async () => {
   await position(10, 1000);
   await insertRule(
     USER,
     rule({ trigger: { kind: "priceAbsolute", value: 150 }, amount: { kind: "percentOfPosition", value: 100 } }),
   );
   /* Crossed, but the route lands the fill below the limit every time. */
-  serve({ [SOL]: 150 });
+  serve({ [SOL]: 150.2 });
   adverse(100);
 
-  await tick(T0 + 1000);
-  assert.equal(await stateOf("r1"), "armed");
-  await tick(T0 + 2000);
-  assert.equal(await stateOf("r1"), "armed");
-  await tick(T0 + 3000);
-  assert.equal(await stateOf("r1"), "failed", "a rule must not retry forever");
-
+  for (let i = 1; i <= 5; i++) {
+    await tick(T0 + i * 1000);
+    assert.equal(await stateOf("r1"), "armed", "three near-misses used to kill a resting limit");
+  }
   const reasons = (await transitionsFor(USER)).map((t) => t.reason);
-  assert.ok(reasons.some((r) => /retry 1/.test(r)));
-  assert.ok(reasons.some((r) => /gave up after 3/.test(r)));
+  assert.ok(reasons.every((r) => !/gave up/.test(r)));
+  assert.ok(reasons.some((r) => /waiting: .*below your limit/.test(r)));
 });
 
 /* ──────────────────────────────── trailing ─────────────────────────────── */

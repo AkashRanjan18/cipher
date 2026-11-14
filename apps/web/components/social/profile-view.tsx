@@ -9,7 +9,7 @@ import { Avatar } from "@/components/trade/avatar";
 import { useTokenMeta } from "@/components/trade/use-token-meta";
 import { useNow } from "@/components/trade/use-now";
 import { TradeRow } from "./trade-row";
-import { usd } from "@/lib/format";
+import { usd, money } from "@/lib/format";
 
 /**
  * A trader's public page.
@@ -111,7 +111,7 @@ export function ProfileView({ handle }: { handle: string }) {
         <Stat label="Profitable sells" value={winRate === null ? "—" : `${winRate}%`} />
         <Stat
           label="Realised P&L"
-          value={stats.realisedUsd === null ? "Hidden" : `${stats.realisedUsd >= 0 ? "+" : "−"}${usd(Math.abs(stats.realisedUsd))}`}
+          value={stats.realisedUsd === null ? "Hidden" : `${stats.realisedUsd >= 0 ? "+" : "−"}${money(stats.realisedUsd)}`}
           tone={stats.realisedUsd === null ? undefined : stats.realisedUsd >= 0 ? "up" : "down"}
         />
         <Stat label="Followers" value={String(stats.followers)} />
@@ -266,8 +266,8 @@ function Settings({ onSaved }: { onSaved: (handle: string) => void }) {
           </button>
         </div>
         <span className="text-[12px] text-ash">
-          {me.referral.invitees} joined with your code · they paid {usd(me.referral.feesUsd)} in fees · you&apos;ve earned{" "}
-          <b className="text-champagne">{usd(me.referral.earnedUsd)}</b> (paper)
+          {me.referral.invitees} joined with your code · they paid {money(me.referral.feesUsd)} in fees · you&apos;ve earned{" "}
+          <b className="text-champagne">{money(me.referral.earnedUsd)}</b> (paper)
           {me.referral.referred ? " · you joined with a code: 10% off your fees" : ""}
         </span>
       </div>

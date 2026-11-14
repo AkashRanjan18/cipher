@@ -124,6 +124,22 @@ const NOISE = new Set([
   "into", "some", "ape", "aping", "grab", "cop", "long", "bought", "buying",
   "selling", "sold", "dump", "dumping", "exit", "offload", "unload", "close",
   "cut", "bail", "trail", "trailing", "sl", "bot", "leave", "let",
+  /* Ordinary words that were being taken for a coin: "sell at breakeven"
+     asked "How much breakeven do you want to sell?", "sell when im up 50
+     bucks" offered "sell $50 of im" (14 Nov 2026). */
+  "breakeven", "even", "im", "ive", "we", "you", "your", "lose", "losing",
+  "lost", "profit", "profits", "target", "targets", "tp", "take", "max",
+  "maximum", "min", "minimum", "tomorrow", "tonight", "today", "later",
+  "every", "each", "time", "times", "day", "days", "daily", "weekly", "hour",
+  "hours", "minute", "minutes", "week", "weeks", "month", "cash", "balance",
+  "money", "wallet", "bag", "bags", "double", "triple", "again", "same",
+  "here", "there", "not", "no", "yes", "just", "only", "also", "too", "by",
+  "as", "or", "but", "so", "until", "till", "after", "before", "while",
+  "soon", "next", "last", "green", "red", "percent", "whenever", "quick",
+  "fast", "asap", "hold", "holding", "bro", "pls", "plz", "thanks", "hey",
+  "sana", "ok", "okay", "them", "they", "what", "how", "much", "many",
+  "make", "made", "win", "gain", "gains", "moon", "moons", "crash", "crashes",
+  "tank", "tanks", "doubles", "triples", "new", "old", "other", "another",
 ]);
 
 function tokenIn(text: string): string | null {

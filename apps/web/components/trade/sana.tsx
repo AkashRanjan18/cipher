@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SAY_EVENT, sayOf, takeSay } from "@/lib/social/say";
 import { baseSymbol, mintFor } from "@/lib/chain/markets";
-import { newId } from "@cipher/shared";
+import { newId, resolve as resolveTrigger } from "@cipher/shared";
 import type { Compiled, CompileContext, ExitRule, Intent, Interval, OrderSpec } from "@cipher/shared";
 import { freezeAmount } from "@/lib/triggers/execute";
 import { compile } from "@/lib/compiler/compile";
@@ -124,6 +124,17 @@ const COMMANDS: [string, string][] = [
 const FAILED = "\u0000";
 
 /** Every percentage in a set of exits, fixed against a token quantity. */
+/** Is this waiting sell a stop loss (fires as the price falls) or a target? */
+function isStopRule(r: { trigger: ExitRule["trigger"]; entryPrice: number | null }): boolean {
+  const t = r.trigger;
+  if (t.kind === "drawdownFromEntry" || t.kind === "trailingStop") return true;
+  if (t.kind === "priceMultiple") return t.value < 1;
+  if (t.kind === "priceAbsolute") {
+    return t.direction ? t.direction === "below" : r.entryPrice !== null && t.value < r.entryPrice;
+  }
+  return false;
+}
+
 function frozen(exits: ExitRule[], basisQty: number): ExitRule[] {
   return exits.map((x) => ({ ...x, amount: freezeAmount(x.amount, basisQty) }));
 }
@@ -865,8 +876,8 @@ export function Sana({
     const fee = feeForAccount(account, buyingNow ? size : size * price, mint);
     const pool = `${usd(Math.max(0, (buyingNow ? size : size * price) - p.worthNowUsd))} to the pool (${p.costPct.toFixed(1)}%)`;
     const question = buyingNow
-      ? `That gets you ≈ ${usd(p.worthNowUsd)} of ${market} right now: ${usd(fee)} cipher fee, ${pool} — the pool is thin for that size. Buy anyway, or wait for a better price?`
-      : `That sells for ≈ ${usd(Math.max(0, p.out - fee))} into your cash after ${usd(fee)} cipher fee; ${pool} — the pool is thin for that size. Sell anyway, or wait for a better price?`;
+      ? `That gets you ≈ ${money(p.worthNowUsd)} of ${market} right now: ${money(fee)} cipher fee, ${pool} — the pool is thin for that size. Buy anyway, or wait for a better price?`
+      : `That sells for ≈ ${money(Math.max(0, p.out - fee))} into your cash after ${money(fee)} cipher fee; ${pool} — the pool is thin for that size. Sell anyway, or wait for a better price?`;
     /* Waiting means a limit one percent the right side of the market, and it
        is only offered when there are no exits in the sentence: a rewritten
        sentence would drop them, and a question must never do that. */
@@ -917,13 +928,72 @@ export function Sana({
        */
       /* "30% of the SOL I own" is 30% of what is owned NOW, fixed as a
          number of tokens — see freezeAmount in lib/triggers/execute.ts. */
+      /*
+       * AN EXIT ON A POSITION ALREADY HELD IS MEASURED AGAINST THE PRICE NOW.
+       *
+       * The position's entry is still the reference for "2x" and "-10%", but
+       * which side of the market a PRICE sits on is a fact about this moment.
+       * And nothing set here may fire the instant it is saved: "stop at -10%"
+       * on a position already down 15% would sell everything on the next
+       * tick, which is a sale nobody asked for in those words. That is said,
+       * not done.
+       */
+      if (!price) return `${FAILED}No live price right now, so nothing was placed. Try again in a moment.`;
+      /* What the sentence CALLED it. A "stop loss" above the market, or a
+         "target" below it, is a slip of the finger — and placed as said it
+         would be the opposite order. It is refused, with both numbers. */
+      const saysStop = /\b(stop|stop-?loss|sl)\b/i.test(sentence);
+      const saysTarget = /\b(target|tp|take ?profit)\b/i.test(sentence);
+      if (saysStop !== saysTarget) {
+        for (const x of spec.exits) {
+          if (x.trigger.kind !== "priceAbsolute") continue;
+          const v = x.trigger.value;
+          if (saysStop && v >= price) {
+            return `${FAILED}A stop loss has to be below the price: ${market} is at ${usd(price)} and you said ${usd(v)}. I didn't set it.`;
+          }
+          if (saysTarget && v <= price) {
+            return `${FAILED}A target has to be above the price: ${market} is at ${usd(price)} and you said ${usd(v)}. I didn't set it.`;
+          }
+        }
+      }
+      const exits = frozen(spec.exits, held.qty).map((x) =>
+        x.trigger.kind === "priceAbsolute"
+          ? { ...x, trigger: { ...x.trigger, direction: x.trigger.value > price ? ("above" as const) : ("below" as const) } }
+          : x,
+      );
+      for (const x of exits) {
+        const r = resolveTrigger(x.trigger, held.costBasis, Date.now());
+        if (r.kind !== "price") continue;
+        if (r.direction === "above" ? price >= r.at : price <= r.at) {
+          return (
+            `${FAILED}That would sell right away: ${market} is at ${usd(price)} and that level is ${usd(r.at)}` +
+            (x.trigger.kind === "priceAbsolute" ? "" : `, measured from your entry at ${usd(held.costBasis)}`) +
+            `. I didn't set it. Say a price on the other side of the market, or say "sell" to get out now.`
+          );
+        }
+      }
       const ok = await armExits({
-        rules: frozen(spec.exits, held.qty),
+        rules: exits,
         market: symbol,
         entryPrice: held.costBasis,
       });
       if (!ok) return `${FAILED}I couldn't save that order. Nothing was placed — try again.`;
-      return armedLine(spec.exits.length, held.costBasis);
+      /*
+       * "MOVE my stop to 108" replaces the old one. It used to add a second
+       * stop beside the first, so moving a stop DOWN did nothing: the old,
+       * higher one still fired. The old ones go only after the new one is
+       * saved, so the position is never left without either.
+       */
+      let moved = "";
+      if (saysStop !== saysTarget && /\b(move|change|update|raise|lower|shift|tighten|loosen|adjust|replace)\b/i.test(sentence)) {
+        const fresh = new Set(exits.map((x) => x.id));
+        const old = armed.filter(
+          (r) => r.market === symbol && r.side === "sell" && !fresh.has(r.id) && isStopRule(r) === saysStop,
+        );
+        for (const r of old) cancelRule(r.id);
+        if (old.length > 0) moved = ` The old ${saysStop ? "stop loss" : "target"} is cancelled.`;
+      }
+      return armedLine(spec.exits.length, held.costBasis) + moved;
     }
 
     /* ── a resting limit order ── */
@@ -1127,10 +1197,10 @@ export function Sana({
         const open = price && mint ? unrealised(account, mint, price) : null;
         const booked = account.realisedUsd;
         const parts = [
-          `Booked ${booked >= 0 ? "+" : ""}${usd(booked)}`,
-          open === null ? null : `open ${open >= 0 ? "+" : ""}${usd(open)}`,
+          `Booked ${booked >= 0 ? "+" : "−"}${money(booked)}`,
+          open === null ? null : `open ${open >= 0 ? "+" : "−"}${money(open)}`,
         ].filter(Boolean);
-        return `${parts.join(", ")}. Fees paid: ${usd(account.feesUsd)}.`;
+        return `${parts.join(", ")}. Fees paid: ${money(account.feesUsd)}.`;
       }
       case "fills": {
         if (account.fills.length === 0) return "No trades yet.";
@@ -1144,7 +1214,7 @@ export function Sana({
         );
       }
       case "fees":
-        return `${usd(account.feesUsd)} in fees so far, on ${account.fills.length} trade${account.fills.length === 1 ? "" : "s"}.`;
+        return `${money(account.feesUsd)} in fees so far, on ${account.fills.length} trade${account.fills.length === 1 ? "" : "s"}.`;
       case "market": {
         const m = majors.find((x) => x.id === symbol);
         if (!m) return "I don't have this market's numbers yet.";
@@ -1222,12 +1292,26 @@ export function Sana({
    * of every rule at once. A confirmation step here would be the wrong kind of
    * caution: cancelling a rule can only ever prevent a trade, never cause one.
    */
-  function answerRules(action: "list" | "cancelAll"): string {
+  function answerRules(action: "list" | "cancelAll" | "cancelStops" | "cancelTargets"): string {
     if (action === "cancelAll") {
       if (armed.length === 0) return "There were no orders to cancel.";
       const n = armed.length;
       for (const r of armed) cancelRule(r.id);
-      return `Cancelled ${n} rule${n === 1 ? "" : "s"}. Nothing is watching the price now.`;
+      return `Cancelled ${n} order${n === 1 ? "" : "s"}. Nothing is watching the price now.`;
+    }
+    if (action === "cancelStops" || action === "cancelTargets") {
+      /* One kind, on the coin on screen — and the reply says which, so
+         nobody is left guessing what is still waiting. */
+      const wantStop = action === "cancelStops";
+      const name = wantStop ? "stop loss" : "target";
+      const mine = armed.filter((r) => r.market === symbol && r.side === "sell" && isStopRule(r) === wantStop);
+      if (mine.length === 0) return `There is no ${name} on ${market} to cancel.`;
+      for (const r of mine) cancelRule(r.id);
+      const left = armed.length - mine.length;
+      return (
+        `Cancelled ${mine.length} ${name}${mine.length === 1 ? "" : wantStop ? "es" : "s"} on ${market}. ` +
+        (left > 0 ? `${left} other order${left === 1 ? " is" : "s are"} still waiting.` : "Nothing else is waiting.")
+      );
     }
     if (armed.length === 0) return "No orders are waiting. Nothing is watching the price.";
     return (
@@ -1242,7 +1326,11 @@ export function Sana({
             : t.kind === "drawdownFromEntry" ? `if ${base} falls ${t.percent}% from entry`
             : t.kind === "trailingStop" ? `${t.percent}% below the high`
             : "on a timer";
-          return `sell ${r.amount.kind === "percentOfPosition" ? `${r.amount.value}%` : r.amount.value} ${when}`;
+          const size =
+            r.amount.kind === "percentOfPosition" ? `${r.amount.value}%`
+            : r.amount.kind === "usd" ? `${money(r.amount.value)} of ${base}`
+            : `${Number(r.amount.value.toPrecision(6))} ${base}`;
+          return `${r.side} ${size} ${when}`;
         })
         .join("; ") +
       `. ${watchedBy()}`

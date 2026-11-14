@@ -418,6 +418,11 @@ type Kind = "Buy limit" | "Sell stop loss" | "Sell target";
 function kindOf(rule: Rule, at: number | null, reference: number | null): Kind {
   if (rule.side === "buy") return "Buy limit";
   const t = rule.trigger;
+  /* The direction fixed at placement is the fact; the comparison with the
+     entry below is only the inference for rules that carry none. */
+  if (t.kind === "priceAbsolute" && t.direction) {
+    return t.direction === "below" ? "Sell stop loss" : "Sell target";
+  }
   const below =
     t.kind === "drawdownFromEntry" ||
     t.kind === "trailingStop" ||

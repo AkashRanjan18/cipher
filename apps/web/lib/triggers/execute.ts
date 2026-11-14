@@ -106,18 +106,23 @@ function worseThanLimit(rule: Rule, price: number, quoted = false): string | nul
    * failed in exactly the moment it exists for.
    */
   const reference = rule.entryPrice;
-  if (reference !== null) {
-    const isStop = rule.side === "sell" && limit < reference;
-    if (isStop) return null;
-  }
+  /* A sell that waits for the price to FALL is a stop, and a stop is a market
+     order. The direction fixed at placement says so directly; older rules
+     without one are judged against their entry, as before. */
+  const falls = rule.trigger.direction
+    ? rule.trigger.direction === "below"
+    : reference !== null && limit < reference;
+  if (rule.side === "sell" && falls) return null;
   /* A quoted price IS the fill — spread and impact are already inside it.
      Applying the model's spread on top would charge it twice. cipher's fee is
      not in it (fill.ts asks for none); the ledger adds that once. */
   const fill = quoted ? price : fillPrice(price, rule.side);
-  if (rule.side === "sell" && fill < limit) {
+  /* A hair of floating-point error is not a worse price. */
+  const hair = limit * 1e-9;
+  if (rule.side === "sell" && fill < limit - hair) {
     return `would have filled at $${fill.toFixed(4)}, below your limit of $${limit}`;
   }
-  if (rule.side === "buy" && fill > limit) {
+  if (rule.side === "buy" && fill > limit + hair) {
     return `would have filled at $${fill.toFixed(4)}, above your limit of $${limit}`;
   }
   return null;
@@ -310,7 +315,11 @@ export function fireRule(
    * is a cooldown on re-firing, not an unbounded hold.
    */
   const worse = worseThanLimit(rule, ctx.quoted?.price ?? ctx.mark, Boolean(ctx.quoted));
-  if (worse) return { kind: "failed", reason: worse };
+  /* HOLD: the limit rests with its attempts untouched. It is only fired once
+     the price has cleared the level by the spread (fireLevel), so this is
+     reached when a real quote comes back worse than the mark suggested — and
+     a resting order that cannot fill yet waits; it does not die. */
+  if (worse) return { kind: "hold", reason: worse };
 
   const result = execute(account, {
     mint: rule.market,

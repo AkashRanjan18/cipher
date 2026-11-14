@@ -1,4 +1,4 @@
-import { newId } from "@cipher/shared";
+import { newId, SPREAD_BPS } from "@cipher/shared";
 import type { Amount } from "@cipher/shared";
 
 /**
@@ -228,7 +228,7 @@ export function qtyForBudget(usd: number, px: number, feeDiscount = 0, mint?: st
 }
 
 /** 10 bps of spread, charged against the trader in both directions. */
-const SPREAD_BPS = 10;
+
 
 /**
  * Price impact: what YOUR order does to the price, as distinct from the

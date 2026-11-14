@@ -70,6 +70,15 @@ export function resolve(trigger: Trigger, entryPrice: number, boundAt: number): 
       return price(entryPrice * trigger.value, entryPrice);
 
     case "priceAbsolute":
+      /*
+       * THE DIRECTION SAID AT PLACEMENT WINS OVER THE ONE INFERRED FROM THE
+       * ENTRY. A position bought at $90 and now at $112: "stop loss at $100"
+       * is BELOW the market, but above the entry — so the inference called
+       * it a target, found the price already past it, and sold the whole
+       * position on the next tick (found 14 Nov 2026). Moving a stop up
+       * into profit is the most ordinary thing a trader does.
+       */
+      if (trigger.direction) return { kind: "price", at: trigger.value, direction: trigger.direction };
       return price(trigger.value, entryPrice);
 
     case "drawdownFromEntry":
@@ -260,6 +269,29 @@ export function bind(
   return { state, fire: [], transitions };
 }
 
+/** The spread a market fill pays, in basis points. The paper fill uses it too. */
+export const SPREAD_BPS = 10;
+
+/**
+ * The market price at which a rule is FIRED, as opposed to the price it names.
+ *
+ * A limit promises its price or better, and a fill pays the spread. "Sell at
+ * $150" touched at $150.05 would fill at $149.90, so the fill guard refused
+ * it — and three touches like that used up the rule's three attempts and
+ * killed a resting order that had done nothing wrong (found 14 Nov 2026).
+ * A limit is therefore only fired once the price has cleared its level by the
+ * spread; until then it rests, silently, which is what a limit does.
+ *
+ * Stops are untouched: a sell below the entry is a market order by design.
+ */
+export function fireLevel(rule: Pick<Rule, "side" | "trigger">, resolved: { at: number; direction: "above" | "below" }): number {
+  if (rule.trigger.kind !== "priceAbsolute") return resolved.at;
+  const s = SPREAD_BPS / 10_000;
+  if (rule.side === "sell" && resolved.direction === "above") return resolved.at / (1 - s);
+  if (rule.side === "buy" && resolved.direction === "below") return resolved.at / (1 + s);
+  return resolved.at;
+}
+
 function place(state: EngineState, rule: Rule, resolved: Resolved): void {
   if (resolved.kind === "time") {
     insert(state.deadlines, { ruleId: rule.id, at: resolved.at }, true);
@@ -273,7 +305,7 @@ function place(state: EngineState, rule: Rule, resolved: Resolved): void {
   }
   insert(resolved.direction === "above" ? index.above : index.below, {
     ruleId: rule.id,
-    at: resolved.at,
+    at: fireLevel(rule, resolved),
   }, resolved.direction === "above");
 }
 

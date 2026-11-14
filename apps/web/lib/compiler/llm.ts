@@ -19,7 +19,7 @@ import { compiledSchema, intentSchema, type ModelCompiled } from "./schema.ts";
  *   GROQ_API_KEY           Groq — fast, free tier, open models
  *   GROQ_MODEL             default openai/gpt-oss-120b
  *   OPENROUTER_API_KEY     OpenRouter — the backup; free models end in :free
- *   OPENROUTER_MODEL       default qwen/qwen3.8-27b:free
+ *   OPENROUTER_MODEL       default openrouter/free
  *
  * A provider with no key is skipped. With none at all the route answers 503
  * and cipher runs on the grammar alone, which is a smaller vocabulary rather
@@ -72,7 +72,16 @@ export function providers(env: Record<string, string | undefined> = process.env)
       name: "openrouter",
       url: "https://openrouter.ai/api/v1/chat/completions",
       key: env.OPENROUTER_API_KEY,
-      model: env.OPENROUTER_MODEL || "qwen/qwen3.8-27b:free",
+      /*
+       * The ROUTER, not one named model. The named free model this pointed at
+       * was withdrawn ("unavailable for free", HTTP 404, found 14 Nov 2026),
+       * which left the fallback dead exactly when the first provider timed
+       * out. `openrouter/free` picks whichever free model is being served, so
+       * one withdrawal cannot take the fallback with it. What it returns is
+       * still checked like any model answer: schema, the dropped-number
+       * guard, and validate.
+       */
+      model: env.OPENROUTER_MODEL || "openrouter/free",
     });
   }
   return list;

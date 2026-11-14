@@ -1,5 +1,5 @@
 import type { Compiled } from "@cipher/shared";
-import { unplacedNumbers } from "./unconsumed.ts";
+import { unplacedNumbers, unsupported } from "./unconsumed.ts";
 import { normaliseSpeech } from "../voice/normalise.ts";
 
 /**
@@ -50,7 +50,31 @@ export function needsModel(grammar: Compiled): boolean {
  * told which number could not be placed.
  */
 export function choose(grammar: Compiled, model: Compiled | null, text = ""): Compiled {
+  const picked = decide(grammar, model, text);
+  /*
+   * ASKED FOR SOMETHING CIPHER CANNOT DO, AND AN ORDER CAME OUT ANYWAY. Both
+   * readers drop what they have no slot for: the grammar bought now for
+   * "tomorrow", the model sold once for "every time". An order that ignores
+   * half its sentence is a wrong order, so it is refused by name. A question
+   * is left alone — asking is already the safe answer.
+   */
+  if (picked.intent.kind === "order") {
+    const cant = unsupported(normaliseSpeech(text), picked.intent.spec);
+    if (cant) {
+      return {
+        version: picked.version,
+        intent: { kind: "refusal", reason: "notBuilt", message: cant },
+        source: picked.source,
+        warnings: [],
+      };
+    }
+  }
+  return picked;
+}
+
+function decide(grammar: Compiled, model: Compiled | null, text: string): Compiled {
   const said = normaliseSpeech(text);
+
   const complete = (c: Compiled | null) =>
     c !== null && c.intent.kind === "order" && unplacedNumbers(said, c.intent.spec).length === 0;
 

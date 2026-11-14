@@ -1,4 +1,4 @@
-import { resolve, type Rule, type Transition } from "@cipher/shared";
+import { fireLevel, resolve, type Rule, type Transition } from "@cipher/shared";
 import { db, num } from "./client.ts";
 
 /**
@@ -63,7 +63,7 @@ function placement(rule: Rule): {
   const reference = rule.trigger.kind === "trailingStop" ? (rule.highWater ?? rule.entryPrice) : rule.entryPrice;
   const r = resolve(rule.trigger, reference, rule.armedAt);
   return r.kind === "price"
-    ? { threshold: r.at, direction: r.direction, deadline: null }
+    ? { threshold: fireLevel(rule, r), direction: r.direction, deadline: null }
     : { threshold: null, direction: null, deadline: r.at };
 }
 

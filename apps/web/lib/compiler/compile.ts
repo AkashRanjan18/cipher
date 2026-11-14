@@ -38,7 +38,33 @@ import { resolveMarket, namesToken } from "../market/markets.ts";
 
 /** Cheap normalisation shared by every matcher: lowercase, collapsed spaces. */
 function flatten(raw: string): string {
-  return normaliseSpeech(raw).toLowerCase().replace(/\s+/g, " ").trim();
+  return fixTypos(normaliseSpeech(raw).toLowerCase().replace(/\s+/g, " ").trim());
+}
+
+/**
+ * The misspellings a hurried trader actually types.
+ *
+ * "by 50 dolars of sol" was read as fifty tokens of a coin called "dolars":
+ * the unit that says DOLLARS was misspelt, so the dollar reading was lost
+ * and the token reading — a hundred times the size — was what remained
+ * (found 14 Nov 2026). Only whole words, and only ones with one meaning.
+ */
+const TYPOS: [RegExp, string][] = [
+  [/\b(dolars?|dollers?|dollors?|dollrs?|dolla|dollas|dolar|doller)\b/g, "dollars"],
+  [/\b(sel|sll|slel|seel)\b/g, "sell"],
+  [/\b(buuy|byu|bui|bu|buyy)\b/g, "buy"],
+  [/^by(?=\s+\$?\d)/, "buy"],
+  [/\b(haf|hlf|hafl)\b/g, "half"],
+  [/\b(stpo|sotp)\b/g, "stop"],
+  [/\b(taget|tagret|targte)\b/g, "target"],
+  /* Getting out, said the way people say it. "close my position" was answered
+     with a note about perps and "exit" with "I only place orders". */
+  [/^(close|exit|close out|get me out|im out|i'm out|i am out)(\s+of)?(\s+(my|the|this))?(\s+(position|bag|trade|it))?$/, "sell everything"],
+];
+function fixTypos(text: string): string {
+  let out = text;
+  for (const [from, to] of TYPOS) out = out.replace(from, to);
+  return out;
 }
 
 function ok(intent: Intent, warnings: string[] = []): Compiled {
@@ -188,7 +214,23 @@ function screen(text: string): Compiled | null {
 /* ───────────────────────────────── rules ───────────────────────────────── */
 
 function rules(text: string): Compiled | null {
-  if (/\bcancel\s+(all|every|my)\b.*\b(rule|order|stop|exit|alert)s?\b/.test(text)) {
+  /*
+   * "CANCEL MY STOP" IS NOT "CANCEL EVERYTHING". One pattern answered both, so
+   * asking to drop a stop loss also cancelled the target beside it and every
+   * resting buy on every coin (found 14 Nov 2026). Naming one kind cancels
+   * that kind; only "all", "every", or the general words cancel the lot.
+   */
+  const CANCEL = /\b(cancel|remove|delete)\b/;
+  if (CANCEL.test(text) && !/\b(all|every|everything)\b/.test(text)) {
+    const stop = /\b(stops?|stop ?loss(es)?|sl)\b/.test(text);
+    const target = /\b(targets?|take ?profits?|tp)\b/.test(text);
+    if (stop && !target) return ok({ kind: "rules", action: "cancelStops" });
+    if (target && !stop) return ok({ kind: "rules", action: "cancelTargets" });
+  }
+  if (
+    /\bcancel\s+(all|every|my)\b.*\b(rule|order|stop|exit|alert|target)s?\b/.test(text) ||
+    /\b(cancel|remove|delete)\s+(everything|all)\b/.test(text)
+  ) {
     return ok({ kind: "rules", action: "cancelAll" });
   }
   if (
@@ -204,16 +246,21 @@ function rules(text: string): Compiled | null {
 
 const QUERY: [RegExp, "position" | "cash" | "equity" | "pnl" | "fills" | "market" | "fees"][] = [
   [/\b(position|holding|bag|how much .*(do i (hold|have|own)))\b/, "position"],
-  [/\b(cash|usdc|buying power|dry powder|how much .*(can i spend))\b/, "cash"],
+  [/\b(cash|usdc|balance|buying power|dry powder|how much .*(can i spend))\b/, "cash"],
   [/\b(equity|net worth|account value|total)\b/, "equity"],
-  [/\b(p ?& ?l|pnl|profit|loss|up or down|made|lost)\b/, "pnl"],
+  [/\b(p ?& ?l|pnl|profit|loss|up or down|made|lost|how am i doing)\b/, "pnl"],
   [/\b(fills?|trades?|history)\b/, "fills"],
   [/\b(fees?|commission|charged)\b/, "fees"],
   [/\b(price|market ?cap|mcap|volume|liquidity|24h?)\b/, "market"],
 ];
 
 function query(text: string): Compiled | null {
-  if (!/\b(what|show|how|tell|am i|do i|give me|list)\b/.test(text)) return null;
+  /* "whats my balance" has no apostrophe and "pnl" has no question word at
+     all; both were refused as not understood (14 Nov 2026). A bare subject
+     is only taken as a question when it is the WHOLE sentence, so "sell if my
+     loss…" stays an order. */
+  const bare = /^(my\s+)?(balance|cash|pnl|p ?& ?l|equity|fees|profit|fills|trades|history)\s*\??$/.test(text);
+  if (!bare && !/\b(what|whats|what's|show|how|tell|am i|do i|give me|list)\b/.test(text)) return null;
   const subject = QUERY.find(([re]) => re.test(text))?.[1];
   if (!subject) return null;
   return ok({ kind: "query", subject });
@@ -231,6 +278,9 @@ const INTERVALS: Record<string, Interval> = {
 };
 
 function navigate(text: string, ctx: CompileContext): Compiled | null {
+  /* An order that mentions a day is not a request to change the chart:
+     "dca 100 into sol every day" switched the chart to 1d (14 Nov 2026). */
+  if (/\b(buy|sell|dca|ape|into|stop|target)\b/.test(text)) return null;
   const intent: NavigateIntent = { kind: "navigate" };
 
   const shown = text.match(
@@ -330,7 +380,7 @@ const NOT_BUILT: [RegExp, string][] = [
     "Perps aren't built yet — no shorting, no leverage. Spot only for now, so I can buy or sell what you actually hold.",
   ],
   [
-    /\bclose\s+my\s+(short|long|position)\s*$/,
+    /\bclose\s+my\s+(short|long)\s*$/,
     "Perps aren't built yet, so there's no short or long to close. Name the token and I'll sell the spot position — \"sell all my SOL\".",
   ],
 ];
@@ -463,8 +513,31 @@ function onCapScale(
 
 /* ──────────────────────────────── the router ───────────────────────────── */
 
+/**
+ * A sell that names no coin means the coin on screen.
+ *
+ * "sell everything", "sell half", "dump 25%" — the commonest things a trader
+ * says about the position in front of them — had no token for the grammar to
+ * hold on to, so the grammar gave up and the answer depended on the model
+ * being reachable. The open market is named for them; the readback then says
+ * the coin back, in full.
+ */
+function nameTheOpenCoin(text: string, ctx: CompileContext): string {
+  const coin = ctx.label?.toLowerCase();
+  if (!coin || !/^[a-z0-9]{2,15}$/.test(coin)) return text;
+  const m = text.match(
+    /^(sell|dump|offload|unload)\s+(everything|it all|all of it|all|half of it|half|a third|a quarter|\d+(?:\.\d+)?\s*%)(\s+of it)?(\s+.*)?$/,
+  );
+  if (!m) return text;
+  const tail = m[4] ?? "";
+  /* Only when what follows is a condition, never another coin's name. */
+  if (tail && !/^\s+(at|@|when|if|once|after|above|below|now|please)\b/.test(tail)) return text;
+  const size = /^(everything|it all|all of it|all)$/.test(m[2]) ? "all" : m[2].replace(/\s+of it$/, "");
+  return `sell ${size === "all" ? "all my" : `${size} of my`} ${coin}${tail}`;
+}
+
 export function compile(raw: string, ctx: CompileContext): Compiled {
-  const text = flatten(raw);
+  const text = nameTheOpenCoin(flatten(raw), ctx);
   if (!text) return refuse("notUnderstood", "Say what you want and I'll do it.");
 
   /*
