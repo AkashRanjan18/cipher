@@ -61,9 +61,20 @@ const TYPOS: [RegExp, string][] = [
      with a note about perps and "exit" with "I only place orders". */
   [/^(close|exit|close out|get me out|im out|i'm out|i am out)(\s+of)?(\s+(my|the|this))?(\s+(position|bag|trade|it))?$/, "sell everything"],
 ];
+/**
+ * A STOP SAID AS A SENTENCE. "buy $100 of hype, and make sure i get out when
+ * it's down 10%" has no word the grammar knew as a stop, so the "when" was
+ * read as a condition on the BUY and the question came back "What price
+ * should the buy trigger at?" — whose only button bought with no stop at all
+ * (reported 14 Nov 2026). Only alongside a buy: there the fall is measured
+ * from the fill, which is exactly what "stop at -10%" means.
+ */
+const SAID_STOP =
+  /(?:\b(?:and|then)\s+)?(?:\bmake\s+sure\s+)?(?:\b(?:i|we|to|you)\s+)?\b(?:get\s+(?:me\s+)?out|exit|sell(?:\s+(?:it|everything|all|out|it\s+all))?|close(?:\s+(?:it|out))?|bail(?:\s+out)?|cut\s+(?:it|me|my\s+loss(?:es)?)|dump(?:\s+it)?|take\s+me\s+out|pull\s+(?:me\s+)?out)\s+(?:when|if|once|as\s+soon\s+as)\s+(?:(?:it|price|the\s+price)(?:'?s|\s+is|\s+goes|\s+gets|\s+hits|\s+reaches)?\s+)?(?:(?:to|at|by)\s+)?(?:-|(?:drops?|falls?|dips?|loses?|is\s+down|goes\s+down)\s+(?:by\s+)?-?)(\d+(?:\.\d+)?)\s*%/;
 function fixTypos(text: string): string {
   let out = text;
   for (const [from, to] of TYPOS) out = out.replace(from, to);
+  if (/\b(buy|ape|grab|cop|long)\b/.test(out)) out = out.replace(SAID_STOP, "stop at -$1%");
   return out;
 }
 

@@ -136,3 +136,22 @@ test("a stop moved up into profit does not sell the position", () => {
   assert.equal(fire(150, 200, "above", 112), "waiting", "a target below the entry waits for its price too");
   assert.equal(fire(150, 200, "above", 151), "filled");
 });
+
+test("a stop said as a sentence is a stop, not a question about the buy", () => {
+  for (const [s, pct] of [
+    ["can you buy me $100 of hype, and make sure i get out when it's down 10 percentage", 10],
+    ["buy $50 of bonk and sell it if it drops 15%", 15],
+    ["ape 20 bucks into wif, bail if it falls by 25 percent", 25],
+  ] as const) {
+    const o = spec(s);
+    assert.equal(o.entry?.trigger, null, s);
+    assert.deepEqual(o.exits.map((x) => x.trigger), [{ kind: "drawdownFromEntry", percent: pct }], s);
+  }
+  /* A condition with no number is still asked about. */
+  assert.equal(read("buy $100 of sol when it dips").kind, "clarify");
+  /* And the question is never built from a sentence it would drop a number from. */
+  const i = read("buy $100 of hype and leave when it loses about 10");
+  if (i.kind === "clarify") {
+    for (const o of i.options ?? []) assert.match(o.sentence, /10\b.*10|10.*\b10/, o.sentence);
+  }
+});

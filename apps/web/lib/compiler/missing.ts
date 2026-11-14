@@ -1,4 +1,5 @@
 import { INTENT_VERSION, type Amount, type Compiled, type OrderSpec } from "@cipher/shared";
+import { unplacedNumbers } from "./unconsumed.ts";
 
 /**
  * An order with a hole in it asks for the missing piece.
@@ -195,6 +196,11 @@ export function askForMissingTrigger(text: string, spec: OrderSpec): Compiled | 
   const e = spec.entry;
   if (!e || e.trigger !== null) return null;
   if (spec.exits.length > 0) return null;
+  /* The template below is rebuilt from the entry alone. A number the entry
+     did not take — the "10" of "get out when it's down 10%" — would vanish
+     from every answer offered, so the question is not asked: the sentence
+     goes on to the model, and is refused if nobody can place the number. */
+  if (unplacedNumbers(text, spec).length > 0) return null;
   /* Read the condition from the sentence, not from the coin's name. */
   if (!CONDITION.test(withoutTokenName(text, e.token))) return null;
 
