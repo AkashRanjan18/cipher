@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { fetchLiveAccount, liveSwap, type LiveAccount } from "@/lib/live/client";
+import { LiveMount } from "@/components/live/live-mount";
 import { SAY_EVENT, sayOf, takeSay } from "@/lib/social/say";
 import { baseSymbol, mintFor } from "@/lib/chain/markets";
 import { newId, resolve as resolveTrigger } from "@cipher/shared";
@@ -212,6 +214,19 @@ export function Sana({
    */
   const mint = mintFor(symbol);
   const lastSentence = useRef("");
+  /*
+   * REAL MONEY, for the people the server lists and nobody else. `live.live`
+   * is the server's answer, never a client setting: the routes check again,
+   * so a browser that lied here would only get refused later.
+   */
+  const [live, setLive] = useState<LiveAccount>({ live: false });
+  const refreshLive = useRef(() => {});
+  refreshLive.current = () => {
+    void liveToken().then((t) => (t ? fetchLiveAccount(t) : { live: false })).then(setLive);
+  };
+  useEffect(() => {
+    refreshLive.current();
+  }, [server]);
   const held = mint ? positionOf(account, mint) : { qty: 0, costBasis: 0 };
   /* The in-flight model request, so a new sentence can abandon the old one. */
   const pending = useRef<AbortController | null>(null);
@@ -774,6 +789,22 @@ export function Sana({
      * which is what the readback was always for — the click was only ever the
      * cheapest way to be sure they had seen it.
      */
+    /*
+     * REAL MONEY TAKES ITS OWN PATH, before anything reads the paper ledger.
+     * Every check below is about paper cash and paper holdings, which say
+     * nothing about what is in the wallet; the server reads the chain and
+     * does the refusing (lib/live/gate.ts).
+     */
+    if (live.live) {
+      const said = lastSentence.current;
+      void runLive(spec, said).then((outcome) => {
+        const refused = outcome.startsWith(FAILED);
+        push({ mine: false, text: refused ? outcome.slice(FAILED.length) : outcome });
+        logPrompt(said, compiled, refused ? "failed" : "executed", { market: symbol });
+      });
+      return;
+    }
+
     const problems = validateOrder(spec, {
       cashUsd: account.usdc,
       position: held.qty,
@@ -911,6 +942,41 @@ export function Sana({
    *   an entry now      fills, then binds its exits to what it actually paid.
    *   exits only        binds to the position already held.
    */
+  /**
+   * A real swap, signed by the person's own wallet.
+   *
+   * MARKET ORDERS ONLY. A stop or a limit needs something that can sign
+   * while the tab is closed, and nothing can yet — so a sentence that asks
+   * for one is refused WHOLE. Buying now and quietly dropping the stop
+   * would be the bug this product exists not to have.
+   */
+  async function runLive(spec: OrderSpec, sentence: string): Promise<string> {
+    const entry = spec.entry;
+    if (!entry || entry.trigger || spec.exits.length > 0) {
+      return (
+        `${FAILED}With real money I can buy or sell right now, and nothing else yet. ` +
+        `Stops, targets and limits are not live, so I did nothing. Say just the buy or the sell.`
+      );
+    }
+    if (!mint) return `${FAILED}${market} can't be traded on cipher.`;
+    const r = await liveSwap({
+      mint,
+      label: market,
+      side: entry.side,
+      amount: entry.amount,
+      slippageBps: entry.slippageBps,
+      said: sentence.slice(0, 280),
+      token: await liveToken(),
+    });
+    refreshLive.current();
+    if (r.kind === "refused") return `${FAILED}${r.message}`;
+    if (r.kind === "unknown") return `${FAILED}${r.message}`;
+    const qty = r.outQty.toLocaleString("en-US", { maximumFractionDigits: 6 });
+    return entry.side === "buy"
+      ? `Bought ${qty} ${market} for ${money(r.usd)} of SOL. Real money. solscan.io/tx/${r.signature}`
+      : `Sold ${market} worth ${money(r.usd)} for ${qty} SOL. Real money. solscan.io/tx/${r.signature}`;
+  }
+
   async function run(spec: OrderSpec, acceptedCost = false, sentence = ""): Promise<string> {
     const entry = spec.entry;
 
@@ -1160,6 +1226,11 @@ export function Sana({
     const price = livePrice;
     switch (subject) {
       case "cash":
+        if (live.live) {
+          if (live.sol == null) return "I couldn't read your wallet just now.";
+          const worth = live.solUsd ? ` (${money(live.sol * live.solUsd)})` : "";
+          return `${live.sol.toFixed(4)} SOL${worth} in your wallet. Real money.`;
+        }
         return `${money(account.usdc)} in cash.`;
       case "position": {
         /*
@@ -1394,6 +1465,7 @@ export function Sana({
        */
       className="mx-auto flex w-full max-w-5xl shrink-0 flex-col rounded-2xl border border-line bg-panel px-3 pb-3"
     >
+      {live.live && live.address ? <LiveMount address={live.address} /> : null}
       {/*
         * Collapsed, with history behind it.
         *

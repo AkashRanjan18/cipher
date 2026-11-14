@@ -11,5 +11,8 @@
     "build": "npm run build --workspace=@cipher/web",
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "dependencies": {
+    "@solana-program/memo": "0.10.0"
   }
 }
