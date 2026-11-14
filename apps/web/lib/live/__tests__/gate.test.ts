@@ -4,7 +4,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sizeTrade, toBase, isLive, maxUsd } from "../gate.ts";
+import { sizeTrade, toBase, isLive, maxUsd, referralBps } from "../gate.ts";
 
 const base = {
   solUsd: 80,
@@ -68,4 +68,13 @@ test("nobody is live until they are listed", () => {
   if (before === undefined) delete process.env.LIVE_USERS;
   else process.env.LIVE_USERS = before;
   assert.equal(maxUsd() > 0, true);
+});
+
+test("the fee is the schedule as a rate, inside what Jupiter accepts", () => {
+  const BONK = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+  assert.equal(referralBps(2, BONK), 255, "$0.10 on $2 is 5%, capped at 2.55%");
+  assert.equal(referralBps(20, BONK), 200, "2% between $5 and $47.50");
+  assert.equal(referralBps(95, BONK), 100, "$0.95 flat on $95 is 1%");
+  assert.equal(referralBps(500, BONK), 50, "0.5% from $190");
+  assert.equal(referralBps(2000, "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh"), 50, "a major is floored at 0.5%");
 });

@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
-import { isLive, maxUsd, sizeTrade, fromBase, type LiveAmount } from "@/lib/live/gate";
+import {
+  isLive,
+  maxUsd,
+  sizeTrade,
+  fromBase,
+  referralAccount,
+  referralBps,
+  type LiveAmount,
+} from "@/lib/live/gate";
 import { walletOf } from "@/lib/live/wallet";
 import { holdings, liveOrder } from "@/lib/live/jupiter";
 import { fetchPrices } from "@/lib/chain/prices";
@@ -81,6 +89,8 @@ export async function POST(request: Request) {
       amount: sized.amount.toString(),
       taker: address,
       slippageBps: typeof body.slippageBps === "number" ? Math.round(body.slippageBps) : undefined,
+      referralAccount: referralAccount(),
+      referralFeeBps: referralBps(sized.usd, mint),
     });
     if (!order.transaction || !order.requestId) {
       return NextResponse.json({
@@ -98,6 +108,9 @@ export async function POST(request: Request) {
       out: fromBase(order.outAmount, outDecimals),
       outDecimals,
       feeBps: order.feeBps,
+      /* The fee in dollars, all of it: cipher's and Jupiter's together. */
+      feeUsd: (sized.usd * order.feeBps) / 10_000,
+      cipherFee: order.referralApplied,
     });
   } catch (e) {
     console.error("[cipher] live order failed:", e);

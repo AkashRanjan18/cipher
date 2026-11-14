@@ -12,6 +12,36 @@
  * the route, whatever it renders.
  */
 
+import { feeFor } from "../account/paper.ts";
+
+/**
+ * cipher's fee on a real swap, as the basis points Jupiter will take for it.
+ *
+ * The schedule is the paper ledger's own (`feeFor`), so a real trade and a
+ * paper one are charged by the same table. It is converted to a rate because
+ * that is the only shape Jupiter's referral fee accepts, and CLAMPED because
+ * Jupiter only accepts 50 to 255 bps:
+ *
+ *   under about $4   the $0.10 flat fee would be more than 2.55%, so the
+ *                    trade pays 2.55% — less than the schedule says
+ *   a major          the 0.05% rate is under the 0.50% floor, so it pays
+ *                    0.50% — more than the schedule says
+ *
+ * cipher: both edges go away when real swaps move from /order to /build,
+ * which takes any rate. Jupiter keeps a fifth of whatever this collects.
+ */
+export function referralBps(usd: number, mint: string): number {
+  if (!(usd > 0)) return 50;
+  const bps = Math.round((feeFor(usd, mint) / usd) * 10_000);
+  return Math.min(255, Math.max(50, bps));
+}
+
+/** The Jupiter referral account fees land in. Unset means no fee is taken. */
+export function referralAccount(): string | null {
+  const a = (process.env.JUP_REFERRAL_ACCOUNT ?? "").trim();
+  return a.length >= 32 && a.length <= 44 ? a : null;
+}
+
 export function isLive(userId: string): boolean {
   const list = (process.env.LIVE_USERS ?? "")
     .split(",")

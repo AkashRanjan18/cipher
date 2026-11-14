@@ -10,8 +10,9 @@
  * lib/chain/jupiter.ts explains why `/build` is the cheaper door; it needs
  * cipher to assemble and submit the transaction itself, which needs an RPC
  * and a transaction library. Upgrade path: build + own submission, and
- * cipher's fee account on the swap. Until then cipher's own fee is NOT taken
- * on a real trade — there is no fee wallet for it to land in.
+ * any fee rate. cipher's fee rides on this route as a Jupiter REFERRAL fee
+ * (lib/live/gate.ts referralBps), of which Jupiter keeps a fifth; with no
+ * JUP_REFERRAL_ACCOUNT set, no cipher fee is taken at all.
  *
  * Nothing here signs. The transaction comes back unsigned, the person's own
  * wallet signs it in their browser, and only then does `/execute` see it.
@@ -35,8 +36,10 @@ export interface LiveOrder {
   outAmount: string;
   inUsd: number;
   outUsd: number;
-  /** Jupiter's own fee on this swap, in basis points. */
+  /** The total fee on this swap, in basis points. */
   feeBps: number;
+  /** True when cipher's own fee is inside that total. */
+  referralApplied: boolean;
   /** Why there is no transaction, in Jupiter's words. */
   error: string | null;
 }
@@ -48,6 +51,9 @@ export async function liveOrder(req: {
   amount: string;
   taker: string;
   slippageBps?: number;
+  /** cipher's fee: the referral account it lands in, and the rate. */
+  referralAccount?: string | null;
+  referralFeeBps?: number;
 }): Promise<LiveOrder> {
   const params = new URLSearchParams({
     inputMint: req.inputMint,
@@ -56,6 +62,10 @@ export async function liveOrder(req: {
     taker: req.taker,
   });
   if (req.slippageBps) params.set("slippageBps", String(req.slippageBps));
+  if (req.referralAccount && req.referralFeeBps) {
+    params.set("referralAccount", req.referralAccount);
+    params.set("referralFee", String(req.referralFeeBps));
+  }
   const { base, headers } = host();
   const res = await fetch(`${base}/swap/v2/order?${params}`, { headers, cache: "no-store" });
   const raw = (await res.json().catch(() => ({}))) as Record<string, unknown>;
@@ -71,12 +81,16 @@ export async function liveOrder(req: {
     inUsd: Number(raw.inUsdValue ?? 0),
     outUsd: Number(raw.outUsdValue ?? 0),
     feeBps: Number(raw.feeBps ?? 0),
+    /* Echoed back only when Jupiter actually applied cipher's fee. If the
+       referral token account for the fee mint does not exist, the swap goes
+       through WITHOUT it — so this, not the request, says what was charged. */
+    referralApplied: typeof raw.referralAccount === "string" && raw.referralAccount.length > 0,
     error: error ? String(error) : null,
   };
 }
 
 function blank(error: string): LiveOrder {
-  return { transaction: "", requestId: "", inAmount: "0", outAmount: "0", inUsd: 0, outUsd: 0, feeBps: 0, error };
+  return { transaction: "", requestId: "", inAmount: "0", outAmount: "0", inUsd: 0, outUsd: 0, feeBps: 0, referralApplied: false, error };
 }
 
 export interface LiveResult {

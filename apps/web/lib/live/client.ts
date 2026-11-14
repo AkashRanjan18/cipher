@@ -51,7 +51,7 @@ function toB64(bytes: Uint8Array): string {
 
 export type LiveOutcome =
   | { kind: "refused"; message: string }
-  | { kind: "filled"; signature: string; usd: number; inQty: number | null; outQty: number }
+  | { kind: "filled"; signature: string; usd: number; feeUsd: number; outQty: number }
   /* Signed and sent, and no answer came back. Neither a fill nor a refusal. */
   | { kind: "unknown"; message: string };
 
@@ -74,6 +74,7 @@ export async function liveSwap(req: {
     usd?: number;
     out?: number;
     outDecimals?: number;
+    feeUsd?: number;
   };
   try {
     const res = await fetch("/api/live/order", {
@@ -131,7 +132,7 @@ export async function liveSwap(req: {
         kind: "filled",
         signature: r.signature,
         usd: order.usd ?? 0,
-        inQty: null,
+        feeUsd: order.feeUsd ?? 0,
         /* What ARRIVED when the execution reports it; the quote otherwise. */
         outQty: r.outAmount ? Number(r.outAmount) / 10 ** outDecimals : (order.out ?? 0),
       };

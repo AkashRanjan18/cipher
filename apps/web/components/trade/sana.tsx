@@ -972,9 +972,10 @@ export function Sana({
     if (r.kind === "refused") return `${FAILED}${r.message}`;
     if (r.kind === "unknown") return `${FAILED}${r.message}`;
     const qty = r.outQty.toLocaleString("en-US", { maximumFractionDigits: 6 });
+    const fee = r.feeUsd > 0 ? ` Fee ${money(r.feeUsd)}.` : "";
     return entry.side === "buy"
-      ? `Bought ${qty} ${market} for ${money(r.usd)} of SOL. Real money. solscan.io/tx/${r.signature}`
-      : `Sold ${market} worth ${money(r.usd)} for ${qty} SOL. Real money. solscan.io/tx/${r.signature}`;
+      ? `Bought ${qty} ${market} for ${money(r.usd)} of SOL.${fee} Real money. solscan.io/tx/${r.signature}`
+      : `Sold ${market} worth ${money(r.usd)} for ${qty} SOL.${fee} Real money. solscan.io/tx/${r.signature}`;
   }
 
   async function run(spec: OrderSpec, acceptedCost = false, sentence = ""): Promise<string> {
