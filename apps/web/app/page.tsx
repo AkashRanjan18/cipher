@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { AuthButton } from "@/components/auth/auth-button";
 import { DownloadButton } from "@/components/download-button";
 import { SignInHandoff } from "@/components/auth/sign-in-handoff";
@@ -129,11 +130,19 @@ export default async function Home({
         </div>
 
         <div className="mt-[34px] flex flex-col items-center gap-3.5 sm:flex-row">
-          <AuthButton
-            variant="primary"
-            label="Start trading"
-            className="h-[52px] px-[34px] text-base font-semibold shadow-[0_18px_44px_rgba(0,0,0,0.5)]"
-          />
+          {/*
+            * A LINK, NOT A LOGIN. The terminal and paper trading work signed
+            * out, so a visitor can try cipher before handing over an account.
+            * Every sign-in is a billed Privy user for that month, and most
+            * launch-week visitors only come to look. Sign-in is asked for when
+            * someone wants to keep their trades or use real money.
+            */}
+          <Link
+            href="/trade"
+            className="inline-flex h-[52px] items-center rounded-full bg-champagne px-[34px] font-sans text-base font-semibold text-ink shadow-[0_18px_44px_rgba(0,0,0,0.5)] transition-colors hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-champagne"
+          >
+            Start trading
+          </Link>
           <DownloadButton />
         </div>
       </main>
