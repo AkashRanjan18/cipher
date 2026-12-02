@@ -21,8 +21,10 @@ sudo apt-get update -y && sudo apt-get install -y caddy
 
 # Oracle's Ubuntu image blocks everything but SSH in iptables, on top of the
 # cloud firewall. Open 80 and 443 here too, and keep it across reboots.
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
+# Insert ABOVE the image's catch-all REJECT; a rule below it never matches.
+REJECT_AT=$(sudo iptables -L INPUT --line-numbers -n | awk '$2=="REJECT"{print $1; exit}')
+sudo iptables -I INPUT "${REJECT_AT:-1}" -m state --state NEW -p tcp --dport 443 -j ACCEPT
+sudo iptables -I INPUT "${REJECT_AT:-1}" -m state --state NEW -p tcp --dport 80 -j ACCEPT
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y iptables-persistent
 sudo netfilter-persistent save
 
