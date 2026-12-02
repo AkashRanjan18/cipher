@@ -23,12 +23,12 @@ const out = process.argv[3] ?? "race.jsonl";
 
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 function b58(bytes: Uint8Array): string {
-  let n = 0n;
-  for (const x of bytes) n = n * 256n + BigInt(x);
+  let n = BigInt(0);
+  for (const x of bytes) n = n * BigInt(256) + BigInt(x);
   let s = "";
-  while (n > 0n) {
-    s = B58[Number(n % 58n)] + s;
-    n /= 58n;
+  while (n > BigInt(0)) {
+    s = B58[Number(n % BigInt(58))] + s;
+    n /= BigInt(58);
   }
   for (const x of bytes) {
     if (x) break;
