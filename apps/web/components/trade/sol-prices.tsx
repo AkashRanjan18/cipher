@@ -10,6 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useLiveMarks } from "@/components/live-prices/use-live-marks";
 
 /**
  * ONE PRICE PER COIN, ON THE WHOLE SCREEN.
@@ -136,7 +137,8 @@ export function SolPriceProvider({ children }: { children: ReactNode }) {
   }, [wanted]);
 
   const value = useMemo<Ctx>(() => ({ marks, watch }), [marks, watch]);
-  return <SolPriceContext.Provider value={value}>{children}</SolPriceContext.Provider>;
+  const live = useLiveMarks(value, wanted);
+  return <SolPriceContext.Provider value={live}>{children}</SolPriceContext.Provider>;
 }
 
 /**
