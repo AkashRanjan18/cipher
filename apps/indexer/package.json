@@ -1,0 +1,12 @@
+{
+  "name": "@cipher/indexer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "cipher's mini-indexer: memecoin launches, graduations and live prices, read from the chain through free feeds.",
+  "scripts": {
+    "launches": "node --experimental-strip-types src/watch-launches.ts",
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "typecheck": "tsc --noEmit -p ."
+  }
+}
