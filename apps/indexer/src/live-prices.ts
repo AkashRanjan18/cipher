@@ -81,6 +81,30 @@ export class LivePrices {
     return true;
   }
 
+  /**
+   * track() for many tokens in ONE read: every curve address is derived from
+   * its mint, and Helius returns them all together. Returns the mints that are
+   * live on a curve (including ones already followed).
+   */
+  async trackMany(mints: string[], read: (accounts: string[]) => Promise<({ data: Uint8Array; slot: number } | null)[]>): Promise<Set<string>> {
+    const on = new Set(mints.filter((m) => this.curveOfMint.has(m)));
+    const todo = mints.filter((m) => !on.has(m));
+    if (todo.length === 0) return on;
+    const curves = todo.map(curveFor);
+    const got = await read(curves);
+    todo.forEach((mint, i) => {
+      const g = got[i];
+      const s = g ? decodeCurve(g.data) : null;
+      if (!g || !s || s.complete) return;
+      this.curveOfMint.set(mint, curves[i]);
+      this.mintOfCurve.set(curves[i], mint);
+      this.byMint.set(mint, { ...s, mint, slot: g.slot, at: Date.now(), updates: 0 });
+      this.watcher.watch(curves[i]);
+      on.add(mint);
+    });
+    return on;
+  }
+
   has(mint: string): boolean {
     return this.curveOfMint.has(mint);
   }

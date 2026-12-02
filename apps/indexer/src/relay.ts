@@ -27,7 +27,7 @@
  */
 import { createServer, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
-import { connectHelius, rpc } from "./helius.ts";
+import { connectHelius, rpc, readMany } from "./helius.ts";
 import { connectLaunches } from "./pumpportal.ts";
 import { connectSolUsd } from "./sol-usd.ts";
 import { Board } from "./board.ts";
@@ -164,12 +164,65 @@ function follow(mint: string): Promise<void> {
   return job;
 }
 
+/*
+ * A SCREEN'S WHOLE LIST IN THREE READS. follow() one mint at a time cost up
+ * to three reads each, so a 60-token screen was ~180 reads in one instant and
+ * Helius refused most of them. Here every unknown curve is one read, every
+ * unknown pool one more, their vaults one more; and a mint that failed
+ * (rather than was not found) is tried again on the next pass.
+ */
+const pending = new Set<string>();
+let batching: Promise<void> | null = null;
+function followMany(mints: string[]): void {
+  for (const m of mints) {
+    if (curves.has(m) || pools.has(m)) continue;
+    if ((notOurs.get(m) ?? 0) > Date.now() - 10 * 60_000) continue;
+    pending.add(m);
+  }
+  batching ??= (async () => {
+    while (pending.size) {
+      const batch = [...pending];
+      pending.clear();
+      try {
+        const onCurve = await curves.trackMany(batch, (a) => readMany(key, a));
+        const rest = batch.filter((m) => !onCurve.has(m));
+        const inPool = rest.length ? await pools.addMany(rest) : new Set<string>();
+        for (const m of batch) {
+          if (onCurve.has(m)) {
+            const p = curves.get(m);
+            if (p) publish(m, p.priceSol, p.slot);
+          } else if (inPool.has(m)) {
+            const p = pools.get(m);
+            if (p) publish(m, p.priceSol, p.slot);
+          } else notOurs.set(m, Date.now());
+        }
+      } catch (e) {
+        log(`batch of ${batch.length} failed, retrying: ${(e as Error).message}`);
+        for (const m of batch) pending.add(m);
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+    batching = null;
+  })();
+}
+
+/* A seeded pool's first price arrives after the seed read, not at add();
+   publish whatever the pools know every second so it reaches the screens. */
+setInterval(() => {
+  for (const p of pools.all()) {
+    const prev = latest.get(p.mint);
+    if (!prev || p.slot > prev.slot) publish(p.mint, p.priceSol, p.slot);
+  }
+}, 1000);
+
 /* Every 10 seconds, watch what is on someone's screen plus the newest
    lists, and let go of everything else. */
 setInterval(() => {
   const wanted = new Set<string>();
   for (const s of screens) for (const m of s.mints) wanted.add(m);
   curves.keep([...board.fresh(NEW_WATCHED).map((r) => r.mint), ...wanted]);
+  /* Anything on a screen that is still not followed (a lost read) is tried again. */
+  followMany([...wanted]);
   const keepPools = new Set([...recentGraduations, ...wanted]);
   for (const m of [...latest.keys()]) {
     if (pools.has(m) && !keepPools.has(m)) pools.remove(m);
@@ -190,10 +243,8 @@ createServer((req, res) => {
     res.write("retry: 2000\n\n");
     const s: Screen = { res, mints: new Set(mints), queue: new Map(), solUsdSent: sol.usd };
     screens.add(s);
-    for (const m of mints) {
-      enqueue(s, m);
-      void follow(m);
-    }
+    for (const m of mints) enqueue(s, m);
+    followMany(mints);
     req.on("close", () => screens.delete(s));
     return;
   }

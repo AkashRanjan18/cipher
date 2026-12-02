@@ -13,16 +13,68 @@
  */
 const MAX = 900; // Helius allows 1,000 subscriptions on one socket
 
-/** One ordinary question to Helius (a "read"): 1 credit. */
-export async function rpc<T = any>(apiKey: string, method: string, params: unknown[]): Promise<T> {
-  const res = await fetch(`https://mainnet.helius-rpc.com/?api-key=${apiKey}`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-  });
-  const j: any = await res.json();
-  if (j.error) throw new Error(`${method}: ${j.error.message}`);
-  return j.result as T;
+/*
+ * THE FREE PLAN ANSWERS ~10 READS A SECOND, AND SAYS SO IN PLAIN TEXT.
+ * A screen opening with 60 tokens used to fire ~180 reads in one instant;
+ * Helius answered "Too Many Requests" (not JSON), the parse threw, and the
+ * token that lost the draw was never priced live — measured 3 Dec 2026 on
+ * CatBoy, the busiest coin on the board. Every read now waits its turn: at
+ * most RATE a second, urgent ones first, and a 429 is retried, not dropped.
+ * cipher: one process, one queue; a paid plan raises RATE, nothing else.
+ */
+const RATE = 8;
+const queues: { urgent: (() => void)[]; low: (() => void)[] } = { urgent: [], low: [] };
+let tokens = RATE;
+setInterval(() => {
+  tokens = RATE;
+  drain();
+}, 1000).unref();
+function drain(): void {
+  while (tokens > 0) {
+    const next = queues.urgent.shift() ?? queues.low.shift();
+    if (!next) return;
+    tokens--;
+    next();
+  }
+}
+const turn = (low: boolean) => new Promise<void>((r) => {
+  (low ? queues.low : queues.urgent).push(r);
+  drain();
+});
+
+/** One ordinary question to Helius (a "read"): 1 credit. `low` waits behind everything urgent. */
+export async function rpc<T = any>(apiKey: string, method: string, params: unknown[], low = false): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    await turn(low);
+    const res = await fetch(`https://mainnet.helius-rpc.com/?api-key=${apiKey}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+    });
+    if (res.status === 429 && attempt < 5) {
+      await new Promise((r) => setTimeout(r, 250 * 2 ** attempt));
+      continue;
+    }
+    const text = await res.text();
+    let j: any;
+    try {
+      j = JSON.parse(text);
+    } catch {
+      throw new Error(`${method}: HTTP ${res.status} ${text.slice(0, 60)}`);
+    }
+    if (j.error) throw new Error(`${method}: ${j.error.message}`);
+    return j.result as T;
+  }
+}
+
+/** Accounts in one read, 100 at a time. null where an account does not exist. */
+export async function readMany(apiKey: string, accounts: string[]): Promise<({ data: Buffer; slot: number } | null)[]> {
+  const out: ({ data: Buffer; slot: number } | null)[] = [];
+  for (let i = 0; i < accounts.length; i += 100) {
+    const r = await rpc(apiKey, "getMultipleAccounts", [accounts.slice(i, i + 100), { encoding: "base64", commitment: "processed" }]);
+    for (const a of r.value) out.push(a ? { data: Buffer.from(a.data[0], "base64"), slot: r.context.slot as number } : null);
+  }
+  return out;
 }
 
 export interface Update {

@@ -1,5 +1,5 @@
 import type { Watcher } from "./helius.ts";
-import { rpc } from "./helius.ts";
+import { rpc, readMany } from "./helius.ts";
 import { poolFor, decodePool, tokenAmount, PoolTracker, WSOL, type Trade } from "./pumpswap.ts";
 
 /**
@@ -95,17 +95,53 @@ export class PoolPrices {
   }
 
   /**
+   * add() for many tokens in TWO reads: every pool at once, then every vault
+   * at once. The last-trade seed for each is queued behind all urgent reads,
+   * so it never delays a live price. Returns the mints now followed.
+   */
+  async addMany(mints: string[]): Promise<Set<string>> {
+    const on = new Set(mints.filter((m) => this.byMint.has(m)));
+    const todo = mints.filter((m) => !on.has(m));
+    if (todo.length === 0) return on;
+    const pools = todo.map((m) => poolFor(m));
+    const got = await readMany(this.key, pools);
+    const fresh: Watched[] = [];
+    todo.forEach((mint, i) => {
+      const p = got[i] ? decodePool(got[i]!.data) : null;
+      if (!p || p.baseMint !== mint || p.quoteMint !== WSOL || this.byMint.has(mint)) return;
+      const w: Watched = { mint, pool: pools[i], baseVault: p.baseVault, quoteVault: p.quoteVault, tracker: new PoolTracker(), price: null };
+      this.byMint.set(mint, w);
+      this.byVault.set(p.baseVault, { w, which: "base" });
+      this.byVault.set(p.quoteVault, { w, which: "quote" });
+      this.watcher.watch(p.baseVault);
+      this.watcher.watch(p.quoteVault);
+      fresh.push(w);
+      on.add(mint);
+    });
+    if (fresh.length === 0) return on;
+    const v = await readMany(this.key, fresh.flatMap((w) => [w.baseVault, w.quoteVault]));
+    fresh.forEach((w, i) => {
+      const b = v[2 * i], q = v[2 * i + 1];
+      const base = b ? tokenAmount(b.data) : null;
+      const quote = q ? tokenAmount(q.data) : null;
+      if (base !== null && quote !== null) w.tracker.start(base, quote, b!.slot);
+    });
+    for (const w of fresh) void this.seed(w, true).catch(() => {});
+    return on;
+  }
+
+  /**
    * The price before the next trade: the last trade's, read from the chain.
    * Without it a quiet token would show nothing (or someone else's estimate)
    * until somebody trades it. Costs one read for the list of recent
    * transactions and one per transaction opened, usually the first.
    */
-  private async seed(w: Watched): Promise<void> {
+  private async seed(w: Watched, low = false): Promise<void> {
     const sigs = await rpc<{ signature: string; err: unknown; slot: number }[]>(
-      this.key, "getSignaturesForAddress", [w.pool, { limit: 5, commitment: "confirmed" }]);
+      this.key, "getSignaturesForAddress", [w.pool, { limit: 5, commitment: "confirmed" }], low);
     for (const s of sigs) {
       if (s.err || w.price) continue;
-      const tx = await rpc(this.key, "getTransaction", [s.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }]);
+      const tx = await rpc(this.key, "getTransaction", [s.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }], low);
       const trade = tradeFromTx(tx, w.baseVault, w.quoteVault);
       if (!trade) continue;
       /* A live trade may have landed while this was being read; it wins. */
