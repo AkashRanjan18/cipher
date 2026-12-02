@@ -138,19 +138,19 @@ interface Row {
  */
 const ROWS_WINDOW_MS = 20_000;
 
-function rows(mint: string, jupInterval: string, count: number): Promise<Row[]> {
-  return fresh(`rows:${mint}:${jupInterval}:${count}`, ROWS_WINDOW_MS, () =>
-    loadRows(mint, jupInterval, count),
+function rows(mint: string, jupInterval: string, count: number, toMs?: number): Promise<Row[]> {
+  return fresh(`rows:${mint}:${jupInterval}:${count}:${toMs ?? "now"}`, ROWS_WINDOW_MS, () =>
+    loadRows(mint, jupInterval, count, toMs),
   );
 }
 
-async function loadRows(mint: string, jupInterval: string, count: number): Promise<Row[]> {
+async function loadRows(mint: string, jupInterval: string, count: number, toMs?: number): Promise<Row[]> {
   const key = process.env.JUPITER_API_KEY;
   const params = new URLSearchParams({
     interval: jupInterval,
     /* MILLISECONDS. Seconds are accepted and return an empty series — a
        silent wrong answer, which is the worst shape a unit bug can take. */
-    to: String(Date.now()),
+    to: String(toMs ?? Date.now()),
     candles: String(Math.min(Math.max(count, 1), MAX_ROWS)),
   });
 
@@ -216,6 +216,47 @@ function fold(input: Row[], span: number): Candle[] {
   }
 
   return [...bars.values()].sort((a, b) => a.time - b.time);
+}
+
+/**
+ * HISTORY, ONE PAGE AT A TIME, BACK TO THE TOKEN'S FIRST TRADE.
+ *
+ * The chart opens on the newest 300 bars; dragging it left asks for the page
+ * before its oldest bar, and the next, until a page comes back empty, which
+ * for a memecoin is its launch. Same source, same folding, same routed-price
+ * wicks as the newest bars: an older bar is built exactly like a newer one,
+ * so the chart does not change character where two pages meet.
+ *
+ * As many bars as one Jupiter response can fold (2,000 fine rows), so a long
+ * history costs as few requests as it can. Only bars that open strictly
+ * before `before`: the caller already has that bar, and a repeated timestamp
+ * is an assertion failure in the renderer, not a cosmetic glitch.
+ */
+export async function olderCandlesFor(mint: string, interval: Interval, before: number): Promise<Candle[]> {
+  if (!looksLikeMint(mint) || !Number.isFinite(before) || before <= 0) return [];
+  const { fine, per } = FOLD[interval];
+  const span = SECONDS[interval];
+  const limit = Math.floor(MAX_ROWS / per);
+  const toMs = before * 1000;
+  /*
+   * A FULL PAGE'S OLDEST BAR IS DROPPED. The response is cut at a row count,
+   * not at a bar boundary, so the oldest bar may be folded from only its last
+   * few rows: the wrong open, a missing wick. It is left for the next page,
+   * which ends exactly where this one begins and so holds that bar whole. A
+   * page that came back short reached the start of the data, and its oldest
+   * bar is the token's first.
+   */
+  const page = async (jupInterval: string, count: number) => {
+    const got = await rows(mint, jupInterval, count, toMs);
+    const bars = fold(got, span).filter((b) => b.time < before);
+    return got.length >= count ? bars.slice(1) : bars;
+  };
+
+  const folded = await page(fine, limit * per);
+  if (folded.length > 0) return folded;
+  /* The fine interval may not reach as far back as the coarse one does;
+     asked as-is before concluding there is nothing older. */
+  return page(INTERVAL[interval], limit);
 }
 
 export async function candlesFor(

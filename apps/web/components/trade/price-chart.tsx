@@ -287,6 +287,7 @@ export function PriceChart({
   pending = false,
   resetSignal = 0,
   zone,
+  onNeedOlder,
 }: {
   candles: Candle[];
   /**
@@ -327,6 +328,12 @@ export function PriceChart({
    * people say, and the chart's own state was unreachable from the terminal.
    */
   resetSignal?: number;
+  /**
+   * The view has reached the oldest bar in hand: fetch the page before this
+   * time (unix seconds, true epoch). New bars arrive through `candles`, with
+   * the older ones in front; the chart keeps the view where it is.
+   */
+  onNeedOlder?: (oldest: number) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const chart = useRef<IChartApi | null>(null);
@@ -352,6 +359,16 @@ export function PriceChart({
 
   const drawnSeries = useRef("");
   const drawnThrough = useRef(0);
+  /** The oldest bar drawn, in the chart's (shifted) time: prepends are detected against it. */
+  const drawnFrom = useRef(0);
+
+  /* Read by the range listener, which is attached once at CREATE. */
+  const needOlder = useRef(onNeedOlder);
+  const oldestInHand = useRef(0);
+  useEffect(() => {
+    needOlder.current = onNeedOlder;
+    oldestInHand.current = candles[0]?.time ?? 0;
+  }, [onNeedOlder, candles]);
 
   /** Whatever the crosshair is over, or the last bar when it is off the chart. */
   const [legend, setLegend] = useState<Candle | null>(null);
@@ -512,6 +529,18 @@ export function PriceChart({
       setLegend({ time: Number(param.time), ...bar, volume: 0 });
     });
 
+    /*
+     * THE LEFT EDGE ASKS FOR MORE. Within 40 bars of the oldest bar in hand,
+     * the page before it is requested; it lands through `candles` and LOAD
+     * prepends it. The terminal holds one request in flight and stops at the
+     * launch, so this can fire on every pixel of a drag without cost.
+     */
+    c.timeScale().subscribeVisibleLogicalRangeChange((r) => {
+      if (!r || r.from > 40) return;
+      const oldest = oldestInHand.current;
+      if (oldest > 0) needOlder.current?.(oldest);
+    });
+
     chart.current = c;
     priceSeries.current = price;
     volumeSeries.current = volume;
@@ -582,6 +611,7 @@ export function PriceChart({
       volume.setData([]);
       drawnSeries.current = "";
       drawnThrough.current = 0;
+      drawnFrom.current = 0;
       forming.current = null;
       setLegend(null);
       return;
@@ -619,7 +649,31 @@ export function PriceChart({
        the bars on screen are no longer the bars in hand. */
     const identity = `${seriesKey}|${zone ?? ""}`;
 
-    if (drawnSeries.current === identity && drawnThrough.current > 0) {
+    if (drawnSeries.current === identity && drawnThrough.current > 0 && shown[0].time < drawnFrom.current) {
+      /*
+       * THE SAME SERIES, WITH OLDER HISTORY IN FRONT. update() cannot add a
+       * bar before the oldest one, so this is a setData, and the view is put
+       * back to the exact time range it showed: the user dragged left and
+       * should see the new bars appear beside them, not be thrown back to now.
+       */
+      const ts = chart.current?.timeScale();
+      const view = ts?.getVisibleRange();
+      price.setData(shown as never);
+      volume.setData(shown.map(bar) as never);
+      if (ts && view) ts.setVisibleRange(view);
+      drawnFrom.current = shown[0].time;
+      const newest = shown[shown.length - 1];
+      /* setData dropped a bar the live price had opened past the server's
+         newest; put it back so the tick keeps extending the right bar. */
+      if (forming.current && forming.current.time > newest.time) {
+        price.update(forming.current as never);
+        volume.update(bar(forming.current) as never);
+        drawnThrough.current = forming.current.time;
+      } else {
+        drawnThrough.current = newest.time;
+        forming.current = newest;
+      }
+    } else if (drawnSeries.current === identity && drawnThrough.current > 0) {
       /*
        * THE SAME SERIES, EXTENDED. Only bars at or after the right edge can
        * have changed — the forming one, and any that opened since.
@@ -664,6 +718,7 @@ export function PriceChart({
       resetView();
       drawnSeries.current = identity;
       drawnThrough.current = shown[shown.length - 1]?.time ?? 0;
+      drawnFrom.current = shown[0]?.time ?? 0;
 
       /* The newest bar becomes the one live prices extend — the SHIFTED one,
          so update() lands on the bar setData actually drew. Stepping back is

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { fetchCandles, isInterval, isMarket, SYMBOL } from "@/lib/market";
-import { candlesFor, RateLimited } from "@/lib/chain/candles";
+import { candlesFor, olderCandlesFor, RateLimited } from "@/lib/chain/candles";
 import { looksLikeMint } from "@/lib/chain/tokens";
+import { marketByMint } from "@/lib/chain/markets";
 
 /**
  * Candles for one market, from whichever venue actually has them.
@@ -25,6 +26,15 @@ export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const interval = params.get("interval") ?? "1h";
   const symbol = params.get("symbol") ?? SYMBOL;
+  /*
+   * `before` (unix seconds): a page of OLDER bars, for a chart being dragged
+   * left. Absent means the newest bars, exactly as before this existed.
+   */
+  const beforeRaw = params.get("before");
+  const before = beforeRaw === null ? null : Number(beforeRaw);
+  if (before !== null && !(Number.isInteger(before) && before > 0)) {
+    return NextResponse.json({ error: "bad before" }, { status: 400 });
+  }
 
   if (!isInterval(interval)) {
     return NextResponse.json({ error: "bad interval" }, { status: 400 });
@@ -32,6 +42,28 @@ export async function GET(req: Request) {
 
   if (looksLikeMint(symbol)) {
     try {
+      if (before !== null) {
+        let older = await olderCandlesFor(symbol, interval, before);
+        /*
+         * PAST THE START OF JUPITER'S HISTORY, A MAJOR CONTINUES ON BINANCE.
+         * Jupiter's SOL begins in June 2024; Binance's SOLUSDT runs back to
+         * 2020. Only once Jupiter has nothing older, so every bar Jupiter does
+         * have stays Jupiter's and the two never interleave.
+         */
+        const pair = older.length === 0 ? marketByMint(symbol)?.chartPair : null;
+        /* The pair comes from cipher's own table (lib/chain/markets.ts), never
+           from the request, so it cannot turn this into an open proxy. */
+        if (pair) {
+          /* Binance counts volume in the coin, Jupiter in dollars; the volume
+             bars would jump tenfold where the two meet. Converted at the bar's
+             mid price, which is what the dollar figure approximates anyway. */
+          older = (await fetchCandles(interval, 1000, pair, before)).map((b) => ({
+            ...b,
+            volume: b.volume * ((b.open + b.close) / 2),
+          }));
+        }
+        return NextResponse.json({ candles: older });
+      }
       const candles = await candlesFor(symbol, interval);
       /*
        * An empty series is a 200, not an error.
@@ -66,7 +98,7 @@ export async function GET(req: Request) {
   }
 
   try {
-    return NextResponse.json({ candles: await fetchCandles(interval, 1000, symbol) });
+    return NextResponse.json({ candles: await fetchCandles(interval, 1000, symbol, before ?? undefined) });
   } catch {
     return NextResponse.json({ error: "upstream unavailable" }, { status: 502 });
   }

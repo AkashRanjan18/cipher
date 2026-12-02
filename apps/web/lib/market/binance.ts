@@ -53,9 +53,12 @@ export async function fetchCandles(
   interval: Interval = "1h",
   limit = 1000,
   symbol: string = SYMBOL,
+  /** Unix SECONDS. Only bars that open before it: a page of older history. */
+  before?: number,
 ): Promise<Candle[]> {
+  const end = before ? `&endTime=${before * 1000 - 1}` : "";
   const res = await fetch(
-    `${REST}?symbol=${symbol}&interval=${interval}&limit=${limit}`,
+    `${REST}?symbol=${symbol}&interval=${interval}&limit=${limit}${end}`,
     {
       headers: { Accept: "application/json" },
       // Half a bar. Revalidating faster re-fetches a candle that has not

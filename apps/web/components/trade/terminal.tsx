@@ -243,7 +243,6 @@ function TerminalBody({
 
   const supply = supplyOf(token);
   const mult = factor(denom, supply);
-  const shownCandles = useMemo(() => scaleCandles(candles, mult), [candles, mult]);
 
   /* Display identity. For a mint it comes from the token itself; the listed
      Solana markets carry a nicer name, so they win where they exist. */
@@ -324,6 +323,62 @@ function TerminalBody({
    * the bars in hand belong to a market that is no longer open.
    */
   const otherMarket = drawnKey !== `${symbol}|${interval}`;
+
+  /*
+   * OLDER BARS, FETCHED AS THE CHART IS DRAGGED LEFT, back to the token's
+   * first trade.
+   *
+   * Kept apart from `candles` on purpose. `candles` is the newest 300 bars and
+   * the twenty-second poll replaces it whole; history folded into it would be
+   * thrown away on the next poll. Here it is only ever prepended to, and it is
+   * tagged with the market it belongs to, so switching token or interval
+   * starts from nothing instead of grafting one coin's past onto another.
+   *
+   * Where the two overlap the poll's bars win: they are the newer read of the
+   * same bars. `done` means a page came back empty, which is the launch.
+   */
+  const [older, setOlder] = useState<{ key: string; bars: Candle[]; done: boolean }>({ key: "", bars: [], done: false });
+  const olderRef = useRef(older);
+  const drawnKeyRef = useRef(drawnKey);
+  useEffect(() => {
+    olderRef.current = older;
+    drawnKeyRef.current = drawnKey;
+  }, [older, drawnKey]);
+  const olderBusy = useRef(0);
+
+  const loadOlder = useCallback((oldest: number) => {
+    const key = drawnKeyRef.current;
+    const have = olderRef.current;
+    if (have.key === key && have.done) return;
+    /* One page in flight, and no faster than once a second after a failure:
+       the chart reports the left edge on every pixel of a drag. */
+    if (olderBusy.current > Date.now()) return;
+    olderBusy.current = Date.now() + 30_000;
+    const [sym, iv] = key.split("|");
+    void fetch(`/api/candles?symbol=${sym}&interval=${iv}&before=${Math.floor(oldest)}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(({ candles: got }: { candles: Candle[] }) => {
+        setOlder((prev) => {
+          const base = prev.key === key ? prev : { key, bars: [], done: false };
+          if (drawnKeyRef.current !== key || base.done) return base;
+          const edge = Math.min(base.bars[0]?.time ?? Infinity, oldest);
+          const fresh = (got ?? []).filter((b) => Number.isFinite(b?.time) && b.time < edge);
+          if (fresh.length === 0) return { ...base, done: true };
+          return { key, bars: [...fresh, ...base.bars], done: false };
+        });
+        olderBusy.current = 0;
+      })
+      .catch(() => {
+        olderBusy.current = Date.now() + 1_000;
+      });
+  }, []);
+
+  const withHistory = useMemo(() => {
+    if (older.key !== drawnKey || older.bars.length === 0) return candles;
+    const first = candles[0]?.time ?? Infinity;
+    return [...older.bars.filter((b) => b.time < first), ...candles];
+  }, [older, drawnKey, candles]);
+  const shownCandles = useMemo(() => scaleCandles(withHistory, mult), [withHistory, mult]);
 
   useEffect(() => {
     const key = `${symbol}|${interval}`;
@@ -960,6 +1015,7 @@ function TerminalBody({
                 * Keyed on the data's own market, the two can never disagree.
                 */
               seriesKey={`${drawnKey}|${denom}`}
+              onNeedOlder={otherMarket ? undefined : loadOlder}
               /*
                 * NO LIVE PRICE INTO A SERIES THAT IS NOT THIS MARKET'S.
                 *
