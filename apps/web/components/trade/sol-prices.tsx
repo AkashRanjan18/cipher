@@ -80,7 +80,8 @@ export function SolPriceProvider({ children }: { children: ReactNode }) {
   const watch = useCallback((key: string, mints: string[]) => {
     watchers.current.set(key, mints);
     const union = new Set<string>();
-    for (const list of watchers.current.values()) {
+    /* The open market first: the 60 cap must never cut the coin in the chart. */
+    for (const list of [watchers.current.get("open-market") ?? [], ...watchers.current.values()]) {
       for (const m of list) union.add(m);
     }
     /* Sorted and joined so the effect below re-runs when the SET changes and
