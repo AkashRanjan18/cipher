@@ -1,0 +1,2 @@
+# Raw second-by-second recordings are 1-2 MB each; the scores and the fomo readings are kept.
+runs/*.jsonl

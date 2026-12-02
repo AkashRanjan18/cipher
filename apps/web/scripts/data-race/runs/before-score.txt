@@ -1,0 +1,44 @@
+
+CatBoy  (window 60s)
+  cipher screen  0.62% (p90 1.98%), behind 23.6s
+  fomo screen    0.61% (p90 2.06%), behind 16.0s
+
+Jellykit  (window 60s)
+  cipher screen  1.81% (p90 3.79%), behind 8.6s
+  fomo screen    0.81% (p90 1.96%), behind 0.0s
+
+CLAUDIA  (window 60s)
+  cipher screen  0.23% (p90 0.78%), behind 7.5s
+  fomo screen    0.28% (p90 0.45%), behind 0.3s
+
+JOB  (window 60s)
+  cipher screen  0.15% (p90 1.02%), behind 7.3s
+  fomo screen    0.20% (p90 0.37%), behind 0.0s
+
+CATE  (window 60s)
+  cipher screen  0.12% (p90 0.34%), behind no moves
+  fomo screen    0.32% (p90 0.45%), behind no moves
+
+BAG  (window 60s)
+  cipher screen  0.44% (p90 0.44%), behind no moves
+  fomo screen    0.13% (p90 0.13%), behind no moves
+
+INFINITE  (window 60s)
+  cipher screen  0.55% (p90 0.55%), behind no moves
+  fomo screen    0.33% (p90 0.33%), behind no moves
+
+ANSEM  (window 60s)
+  cipher screen  0.14% (p90 0.52%), behind 0.0s
+  fomo screen    0.07% (p90 0.07%), behind 0.0s
+
+mihao  (window 60s)
+  cipher screen  0.18% (p90 1.48%), behind 8.1s
+  fomo screen    0.62% (p90 0.62%), behind 0.0s
+
+TROLL  (window 60s)
+  cipher screen  0.59% (p90 0.59%), behind no moves
+  fomo screen    0.12% (p90 0.31%), behind no moves
+
+ACROSS ALL TOKENS (median of per-token figures)
+  cipher  off 0.44%   behind 8.1s (from 6 tokens that moved)
+  fomo    off 0.32%   behind 0.0s (from 6 tokens that moved)
