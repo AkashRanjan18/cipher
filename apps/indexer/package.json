@@ -7,6 +7,7 @@
   "scripts": {
     "launches": "node --experimental-strip-types src/watch-launches.ts",
     "test": "node --experimental-strip-types --test test/*.test.ts",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "prices": "node --experimental-strip-types src/watch-prices.ts"
   }
 }
