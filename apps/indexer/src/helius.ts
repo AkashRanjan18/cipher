@@ -13,6 +13,18 @@
  */
 const MAX = 300;
 
+/** One ordinary question to Helius (a "read"): 1 credit. */
+export async function rpc<T = any>(apiKey: string, method: string, params: unknown[]): Promise<T> {
+  const res = await fetch(`https://mainnet.helius-rpc.com/?api-key=${apiKey}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  });
+  const j: any = await res.json();
+  if (j.error) throw new Error(`${method}: ${j.error.message}`);
+  return j.result as T;
+}
+
 export interface Update {
   account: string;
   data: Uint8Array;
