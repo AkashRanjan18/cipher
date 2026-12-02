@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { AuthButton } from "@/components/auth/auth-button";
-import { DownloadButton } from "@/components/download-button";
 import { SignInHandoff } from "@/components/auth/sign-in-handoff";
 import { PromptReel } from "@/components/landing/prompt-reel";
 
@@ -143,7 +142,7 @@ export default async function Home({
           >
             Start trading
           </Link>
-          <DownloadButton />
+          {/* Download app is hidden until there is an app to download (user, 3 Dec 2026). */}
         </div>
       </main>
     </section>
