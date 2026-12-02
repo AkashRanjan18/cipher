@@ -6,6 +6,8 @@ import { usePrivy } from "@privy-io/react-auth";
 import { useLoginModal } from "./login-modal";
 import { useLiveToken } from "@/lib/auth/use-live-token";
 import { fetchMe } from "@/lib/social/client";
+import { fetchLiveAccount } from "@/lib/live/client";
+import { DepositDialog } from "@/components/live/deposit-dialog";
 
 /**
  * Who you are, and the way out.
@@ -60,6 +62,21 @@ export function AccountMenu() {
         if (m) setHandle(m.profile.handle);
       });
   }, [open, handle, authenticated, liveToken]);
+
+  /*
+   * Deposit is offered only to the real-money beta (LIVE_USERS), because
+   * withdraw does not exist yet. Inviting money into a wallet with no way
+   * back out of cipher is a trap, so the door opens to everyone when
+   * withdraw ships, not before.
+   */
+  const [live, setLive] = useState(false);
+  const [depositing, setDepositing] = useState(false);
+  useEffect(() => {
+    if (!open || live || !authenticated) return;
+    void liveToken()
+      .then((t) => (t ? fetchLiveAccount(t) : { live: false }))
+      .then((a) => setLive(a.live));
+  }, [open, live, authenticated, liveToken]);
 
   // Clicking anywhere else closes it. On the document, because the click that
   // needs to close this is precisely the one that never reaches it.
@@ -202,6 +219,17 @@ export function AccountMenu() {
                 >
                   {copied ? "Copied" : "Copy address"}
                 </button>
+                {live && (
+                  <button
+                    onClick={() => {
+                      setOpen(false);
+                      setDepositing(true);
+                    }}
+                    className="mt-1.5 w-full rounded-md bg-accent py-1.5 font-sans text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink transition-[filter] hover:brightness-110"
+                  >
+                    Deposit
+                  </button>
+                )}
               </div>
             ) : (
               /* Privy creates it on login for users without one, so this is
@@ -248,6 +276,10 @@ export function AccountMenu() {
             Sign out
           </button>
         </div>
+      )}
+
+      {depositing && wallet && (
+        <DepositDialog address={wallet.address} onClose={() => setDepositing(false)} />
       )}
     </div>
   );
