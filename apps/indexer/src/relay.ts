@@ -118,7 +118,9 @@ setInterval(() => {
 setInterval(() => {
   const usd = sol.usd;
   for (const s of screens) {
-    if (usd && s.solUsdSent && Math.abs(usd / s.solUsdSent - 1) > 0.0002) {
+    /* No SOL rate when the screen connected (the relay had just started):
+       nothing could be priced in dollars then, so send everything now. */
+    if (usd && (!s.solUsdSent || Math.abs(usd / s.solUsdSent - 1) > 0.0002)) {
       for (const m of s.mints) enqueue(s, m);
       s.solUsdSent = usd;
     }
@@ -179,7 +181,17 @@ function followMany(mints: string[]): void {
     if ((notOurs.get(m) ?? 0) > Date.now() - 10 * 60_000) continue;
     pending.add(m);
   }
-  batching ??= (async () => {
+  /*
+   * Started only when there is work, and cleared in .finally(). The first
+   * version was `batching ??= (async () => {...; batching = null})()`: with
+   * nothing pending the async body finished before `??=` stored its result, so
+   * a finished promise was stored AFTER the clear, and no batch ever ran
+   * again. The 10-second sweep calls this with a fully known list, so ten
+   * seconds after every start the relay stopped following new tokens.
+   * Measured 3 Dec 2026: four of eight pool tokens never priced.
+   */
+  if (batching || pending.size === 0) return;
+  batching = (async () => {
     while (pending.size) {
       const batch = [...pending];
       pending.clear();
@@ -196,14 +208,16 @@ function followMany(mints: string[]): void {
             if (p) publish(m, p.priceSol, p.slot);
           } else notOurs.set(m, Date.now());
         }
+        log(`followed ${batch.length}: ${onCurve.size} on a curve, ${inPool.size} in a pool, the rest left to Jupiter`);
       } catch (e) {
         log(`batch of ${batch.length} failed, retrying: ${(e as Error).message}`);
         for (const m of batch) pending.add(m);
         await new Promise((r) => setTimeout(r, 2000));
       }
     }
+  })().finally(() => {
     batching = null;
-  })();
+  });
 }
 
 /* A seeded pool's first price arrives after the seed read, not at add();
@@ -211,7 +225,8 @@ function followMany(mints: string[]): void {
 setInterval(() => {
   for (const p of pools.all()) {
     const prev = latest.get(p.mint);
-    if (!prev || p.slot > prev.slot) publish(p.mint, p.priceSol, p.slot);
+    /* Same slot, new number: the last trade replacing the balance ratio. */
+    if (!prev || p.slot > prev.slot || (p.slot === prev.slot && p.priceSol !== prev.sol)) publish(p.mint, p.priceSol, p.slot);
   }
 }, 1000);
 

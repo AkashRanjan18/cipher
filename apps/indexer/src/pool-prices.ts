@@ -18,6 +18,23 @@ export interface PoolPrice {
   at: number;
   trades: number;
   last: Trade | null;
+  /** True while the price is the pool's balance ratio, before any trade is known. */
+  fromReserves?: boolean;
+}
+
+/*
+ * A PRICE AT THE MOMENT OF SETUP, FOR FREE. The two vault balances are read
+ * anyway, to have a line later trades are measured from, and their ratio IS
+ * the pool's price: SOL in the pool over tokens in the pool. Before this, a
+ * graduated token waited for two more reads (its last trade) that queue
+ * behind every other token, so a screen of 60 filled in over several seconds.
+ * The ratio differs from the last trade's price by about the pool fee, so the
+ * last trade still replaces it when it arrives, and any live trade does too.
+ */
+function reservesPrice(w: { mint: string; pool: string }, base: bigint, quote: bigint, slot: number): PoolPrice | null {
+  if (base <= 0n || quote <= 0n) return null;
+  const priceSol = Number(quote) / 1e9 / (Number(base) / 1e6);
+  return { mint: w.mint, pool: w.pool, priceSol, slot, at: Date.now(), trades: 0, last: null, fromReserves: true };
 }
 
 interface Watched {
@@ -89,8 +106,11 @@ export class PoolPrices {
     const v = await rpc(this.key, "getMultipleAccounts", [[p.baseVault, p.quoteVault], { encoding: "base64", commitment: "processed" }]);
     const base = v.value?.[0] ? tokenAmount(Buffer.from(v.value[0].data[0], "base64")) : null;
     const quote = v.value?.[1] ? tokenAmount(Buffer.from(v.value[1].data[0], "base64")) : null;
-    if (base !== null && quote !== null) w.tracker.start(base, quote, v.context.slot);
-    await this.seed(w).catch(() => {});
+    if (base !== null && quote !== null) {
+      w.tracker.start(base, quote, v.context.slot);
+      w.price ??= reservesPrice(w, base, quote, v.context.slot);
+    }
+    void this.seed(w, true).catch(() => {});
     return true;
   }
 
@@ -124,7 +144,10 @@ export class PoolPrices {
       const b = v[2 * i], q = v[2 * i + 1];
       const base = b ? tokenAmount(b.data) : null;
       const quote = q ? tokenAmount(q.data) : null;
-      if (base !== null && quote !== null) w.tracker.start(base, quote, b!.slot);
+      if (base !== null && quote !== null) {
+        w.tracker.start(base, quote, b!.slot);
+        w.price ??= reservesPrice(w, base, quote, b!.slot);
+      }
     });
     for (const w of fresh) void this.seed(w, true).catch(() => {});
     return on;
@@ -140,13 +163,17 @@ export class PoolPrices {
     const sigs = await rpc<{ signature: string; err: unknown; slot: number }[]>(
       this.key, "getSignaturesForAddress", [w.pool, { limit: 5, commitment: "confirmed" }], low);
     for (const s of sigs) {
-      if (s.err || w.price) continue;
+      if (s.err) continue;
+      if (w.price && !w.price.fromReserves) return;
       const tx = await rpc(this.key, "getTransaction", [s.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }], low);
       const trade = tradeFromTx(tx, w.baseVault, w.quoteVault);
       if (!trade) continue;
       /* A live trade may have landed while this was being read; it wins. */
-      if (w.price) return;
-      w.price = { mint: w.mint, pool: w.pool, priceSol: trade.priceSol, slot: tx.slot, at: Date.now(), trades: 0, last: { ...trade, slot: tx.slot } };
+      if (w.price && !w.price.fromReserves) return;
+      /* The last trade is still the last trade at the moment the balances were
+         read, so it takes that slot: the relay never lets an older slot in. */
+      const slot = Math.max(tx.slot, w.price?.slot ?? 0);
+      w.price = { mint: w.mint, pool: w.pool, priceSol: trade.priceSol, slot, at: Date.now(), trades: 0, last: { ...trade, slot: tx.slot } };
       return;
     }
   }
