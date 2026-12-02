@@ -29,6 +29,32 @@ interface Watched {
   price: PoolPrice | null;
 }
 
+/**
+ * A swap's price from one transaction: how much each vault changed, from
+ * the balances Solana records before and after it.
+ */
+export function tradeFromTx(tx: any, baseVault: string, quoteVault: string): Omit<Trade, "slot"> | null {
+  const meta = tx?.meta;
+  if (!meta || meta.err) return null;
+  const keys: string[] = [
+    ...(tx.transaction?.message?.accountKeys ?? []).map((k: any) => (typeof k === "string" ? k : k.pubkey)),
+    ...(meta.loadedAddresses?.writable ?? []),
+    ...(meta.loadedAddresses?.readonly ?? []),
+  ];
+  const change = (vault: string) => {
+    const i = keys.indexOf(vault);
+    if (i < 0) return null;
+    const pre = meta.preTokenBalances?.find((b: any) => b.accountIndex === i);
+    const post = meta.postTokenBalances?.find((b: any) => b.accountIndex === i);
+    if (!pre || !post) return null;
+    return BigInt(post.uiTokenAmount.amount) - BigInt(pre.uiTokenAmount.amount);
+  };
+  const dBase = change(baseVault), dQuote = change(quoteVault);
+  if (dBase === null || dQuote === null || dBase === 0n || dQuote === 0n || (dBase > 0n) === (dQuote > 0n)) return null;
+  const sol = Math.abs(Number(dQuote)) / 1e9;
+  return { priceSol: sol / (Math.abs(Number(dBase)) / 1e6), side: dQuote > 0n ? "buy" : "sell", sol };
+}
+
 export class PoolPrices {
   private byMint = new Map<string, Watched>();
   private byVault = new Map<string, { w: Watched; which: "base" | "quote" }>();
@@ -64,11 +90,33 @@ export class PoolPrices {
     const base = v.value?.[0] ? tokenAmount(Buffer.from(v.value[0].data[0], "base64")) : null;
     const quote = v.value?.[1] ? tokenAmount(Buffer.from(v.value[1].data[0], "base64")) : null;
     if (base !== null && quote !== null) w.tracker.start(base, quote, v.context.slot);
+    await this.seed(w).catch(() => {});
     return true;
   }
 
+  /**
+   * The price before the next trade: the last trade's, read from the chain.
+   * Without it a quiet token would show nothing (or someone else's estimate)
+   * until somebody trades it. Costs one read for the list of recent
+   * transactions and one per transaction opened, usually the first.
+   */
+  private async seed(w: Watched): Promise<void> {
+    const sigs = await rpc<{ signature: string; err: unknown; slot: number }[]>(
+      this.key, "getSignaturesForAddress", [w.pool, { limit: 5, commitment: "confirmed" }]);
+    for (const s of sigs) {
+      if (s.err || w.price) continue;
+      const tx = await rpc(this.key, "getTransaction", [s.signature, { maxSupportedTransactionVersion: 0, commitment: "confirmed" }]);
+      const trade = tradeFromTx(tx, w.baseVault, w.quoteVault);
+      if (!trade) continue;
+      /* A live trade may have landed while this was being read; it wins. */
+      if (w.price) return;
+      w.price = { mint: w.mint, pool: w.pool, priceSol: trade.priceSol, slot: tx.slot, at: Date.now(), trades: 0, last: { ...trade, slot: tx.slot } };
+      return;
+    }
+  }
+
   /** Feed every Helius update through here; anything not a watched vault is ignored. */
-  onAccount(account: string, data: Uint8Array, slot: number): Trade | null {
+  onAccount(account: string, data: Uint8Array, slot: number): PoolPrice | null {
     const hit = this.byVault.get(account);
     if (!hit) return null;
     const amount = tokenAmount(data);
@@ -77,7 +125,11 @@ export class PoolPrices {
     if (!trade) return null;
     const prev = hit.w.price;
     hit.w.price = { mint: hit.w.mint, pool: hit.w.pool, priceSol: trade.priceSol, slot, at: Date.now(), trades: (prev?.trades ?? 0) + 1, last: trade };
-    return trade;
+    return hit.w.price;
+  }
+
+  has(mint: string): boolean {
+    return this.byMint.has(mint);
   }
 
   remove(mint: string): void {

@@ -1,5 +1,5 @@
 import type { FeedEvent } from "./launches.ts";
-import { decodeCurve, type CurveState } from "./curve.ts";
+import { decodeCurve, curveFor, type CurveState } from "./curve.ts";
 import type { Watcher } from "./helius.ts";
 
 /**
@@ -48,16 +48,41 @@ export class LivePrices {
   }
 
   /** Feed every Helius update through here. */
-  onCurve(curve: string, data: Uint8Array, slot: number): void {
+  onCurve(curve: string, data: Uint8Array, slot: number): Price | null {
     const mint = this.mintOfCurve.get(curve);
-    if (!mint) return;
+    if (!mint) return null;
     const s = decodeCurve(data);
-    if (!s) return;
+    if (!s) return null;
     const prev = this.byMint.get(mint);
     /* Never let an older slot overwrite a newer one. */
-    if (prev && slot < prev.slot) return;
-    this.byMint.set(mint, { ...s, mint, slot, at: Date.now(), updates: (prev?.updates ?? 0) + 1 });
+    if (prev && slot < prev.slot) return null;
+    const next = { ...s, mint, slot, at: Date.now(), updates: (prev?.updates ?? 0) + 1 };
+    this.byMint.set(mint, next);
     if (s.complete) this.drop(mint, false);
+    return next;
+  }
+
+  /**
+   * Follow a token that launched before cipher was listening, e.g. one a
+   * person opened by pasting its mint. The curve's address comes from the
+   * mint by formula, and one read gives it a price at once. False when there
+   * is no live curve: not a Pump.fun token, or already graduated.
+   */
+  async track(mint: string, read: (account: string) => Promise<{ data: Uint8Array; slot: number } | null>): Promise<boolean> {
+    if (this.curveOfMint.has(mint)) return true;
+    const curve = curveFor(mint);
+    const got = await read(curve);
+    const s = got ? decodeCurve(got.data) : null;
+    if (!got || !s || s.complete) return false;
+    this.curveOfMint.set(mint, curve);
+    this.mintOfCurve.set(curve, mint);
+    this.byMint.set(mint, { ...s, mint, slot: got.slot, at: Date.now(), updates: 0 });
+    this.watcher.watch(curve);
+    return true;
+  }
+
+  has(mint: string): boolean {
+    return this.curveOfMint.has(mint);
   }
 
   /** Stop watching a token, e.g. when it falls off the board. */

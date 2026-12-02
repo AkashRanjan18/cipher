@@ -8,10 +8,10 @@
  * back with all of them resubscribed. Without that, a reconnect would leave
  * every price on screen silently frozen at its last value.
  *
- * cipher: one socket, capped at MAX accounts. Past that the upgrade is a
+ * cipher: one socket, capped at MAX accounts (Helius free: 1,000). Past that the upgrade is a
  * second socket, or Helius's paid streaming.
  */
-const MAX = 300;
+const MAX = 900; // Helius allows 1,000 subscriptions on one socket
 
 /** One ordinary question to Helius (a "read"): 1 credit. */
 export async function rpc<T = any>(apiKey: string, method: string, params: unknown[]): Promise<T> {

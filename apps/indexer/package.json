@@ -9,6 +9,7 @@
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "typecheck": "tsc --noEmit -p .",
     "prices": "node --experimental-strip-types src/watch-prices.ts",
-    "pools": "node --experimental-strip-types src/watch-pools.ts"
+    "pools": "node --experimental-strip-types src/watch-pools.ts",
+    "relay": "node --experimental-strip-types src/relay.ts"
   }
 }

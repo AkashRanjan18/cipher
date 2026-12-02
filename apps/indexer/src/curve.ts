@@ -14,7 +14,14 @@
  *   40  u64      token total supply
  *   48  bool     complete: the curve sold out and the token is graduating
  */
+import { decode58, findPda } from "./address.ts";
+
 export const CURVE_PROGRAM = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P";
+
+/** A token's curve address, from its mint alone. */
+export function curveFor(mint: string): string {
+  return findPda([Buffer.from("bonding-curve"), decode58(mint)], CURVE_PROGRAM);
+}
 
 export interface CurveState {
   /** SOL per whole token. */
