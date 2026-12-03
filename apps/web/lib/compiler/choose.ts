@@ -1,6 +1,7 @@
 import type { Compiled } from "@cipher/shared";
 import { unplacedNumbers, unsupported } from "./unconsumed.ts";
 import { normaliseSpeech } from "../voice/normalise.ts";
+import { guardSentence } from "./guards/sentence.ts";
 
 /**
  * The one sentence cipher says to anything that is not an order — from the
@@ -59,6 +60,10 @@ export function choose(grammar: Compiled, model: Compiled | null, text = ""): Co
    * is left alone — asking is already the safe answer.
    */
   if (picked.intent.kind === "order") {
+    /* What the person SAID can still stop it: a negation, a story about a
+       past trade, a request for advice, or a size with no unit. */
+    const guarded = guardSentence(normaliseSpeech(text), picked);
+    if (guarded) return guarded;
     const cant = unsupported(normaliseSpeech(text), picked.intent.spec);
     if (cant) {
       return {

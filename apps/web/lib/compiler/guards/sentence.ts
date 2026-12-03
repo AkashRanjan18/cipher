@@ -1,0 +1,161 @@
+import type { Compiled, OrderSpec } from "@cipher/shared";
+
+/**
+ * SENTENCE GUARDS: rules about what the person SAID, checked after a reader
+ * (model or grammar) has produced an order and before anything is placed.
+ *
+ * Why here and not in the readers: both readers can make each of these
+ * mistakes, and a rule in code costs nothing, never has an off day, and
+ * answers the same way every time. The street exam (scripts/street/) found
+ * every one of them, 4 Dec 2026:
+ *
+ *   "do not sell my sol"                  -> sold
+ *   "i sold my eth last week at 3800"     -> placed a sell at 3800
+ *   "ape 100 into catboy"                 -> bought 100 coins (or $100?)
+ *   "buy 50 sol worth"                    -> guessed a size
+ *
+ * Each guard answers in cipher's own voice: say exactly why nothing
+ * happened, or ask the one question that settles it.
+ */
+
+const TRADE_VERB = /\b(buy|sell|ape|dump|close|exit|grab|get|scoop|snag|cop|load|put|throw|stop|take profit|trail|short|long)\b/;
+
+/** "don't sell", "do not buy", "never sell my bonk". */
+function negated(said: string): boolean {
+  return /\b(don'?t|dont|do not|never|no need to)\b[^.,;!?]*\b(buy|sell|ape|dump|close|exit|stop|trail)\b/.test(said);
+}
+
+/**
+ * "i sold my eth last week" tells cipher something; it asks for nothing.
+ * Only when no OTHER trade verb follows: "i bought sol yesterday, sell half"
+ * is a story and then an instruction, and the instruction stands.
+ */
+function narration(said: string): boolean {
+  const m = said.match(/\bi\s+(just\s+|already\s+)?(bought|sold|aped|dumped|closed|got)\b/);
+  if (!m) return false;
+  const after = said.slice((m.index ?? 0) + m[0].length);
+  return !TRADE_VERB.test(after);
+}
+
+/** "should i buy?", "is now a good time to sell", "do you think bonk pumps". */
+function advice(said: string): boolean {
+  return /\b(should i|shall i|is (it|now|this) a good (time|idea)|do you think|will (it|this|sol|eth|btc) (go|pump|dump|moon)|is \w+ going to)\b/.test(said);
+}
+
+/**
+ * A SIZE WITH NO UNIT. "ape 100 into catboy": 100 dollars or 100 coins?
+ *
+ * Clear: "$100", "100$", "100 dollars/bucks/usd/usdc", "100 catboy",
+ * "100 tokens" — a unit or the coin's own name after the number. Unclear: the
+ * number followed by a preposition ("100 into", "500 of") or by
+ * "<coin> worth" with nothing after it ("50 sol worth": 50 SOL, or $50 of
+ * SOL?). Only the ENTRY's size is checked; prices are a different question.
+ */
+const PREPOSITION = new Set(["of", "into", "in", "on", "at", "for", "to", "and", "worth", "with"]);
+
+function unitless(said: string, spec: OrderSpec): string | null {
+  const a = spec.entry?.amount;
+  if (!a || (a.kind !== "usd" && a.kind !== "tokens")) return null;
+  const n = String(a.value);
+  const num = n.replace(".", "\\.");
+  /* "$100" anywhere settles it, wherever else 100 appears ("sell 100% at"). */
+  if (new RegExp(`\\$\\s*${num}(?![\\d.])`).test(said)) return null;
+  /* A percentage or a multiple is never the size: "100%", "2x". */
+  const re = new RegExp(`(^|[^\\d.$])${num}(?![\\d.%x])(\\$)?\\s*([a-z]+)?\\s*([a-z]+)?`, "g");
+  let found = false;
+  for (const m of said.matchAll(re)) {
+    found = true;
+    const [, , dollarAfter, w1, w2] = m;
+    if (dollarAfter || /\$\s*$/.test(said.slice(0, (m.index ?? 0) + m[1].length))) return null;
+    if (!w1 || PREPOSITION.has(w1)) continue;
+    if (w2 === "worth" && !/\bworth\s+of\b/.test(said)) continue;
+    return null; // a unit, or the coin's own name
+  }
+  return found ? n : null;
+}
+
+/** The coin as the person would say it, for the question. */
+function coinWord(spec: OrderSpec): string {
+  const t = spec.entry?.token ?? "it";
+  return /^(this|it|that)$/i.test(t) ? "this coin" : t.toUpperCase();
+}
+
+/**
+ * Null when the order may go ahead; otherwise what cipher says instead.
+ * `said` is the sentence after normaliseSpeech (lower case, numbers as digits).
+ */
+export function guardSentence(said: string, picked: Compiled): Compiled | null {
+  if (picked.intent.kind !== "order") return null;
+  const s = said.toLowerCase();
+  const say = (message: string): Compiled => ({
+    version: picked.version,
+    intent: { kind: "refusal", reason: "outOfScope", message },
+    source: picked.source,
+    warnings: [],
+  });
+
+  if (negated(s)) return say("You said not to, so I did nothing. Tell me what you do want and I'll do it.");
+  if (narration(s)) return say("That sounds like something you already did, so I did nothing. Tell me what to do next — for example \"sell half my SOL at 180\".");
+  if (advice(s)) return say("I can't tell you what to do — I place the orders you decide on. Say it as an order, like \"buy $50 of SOL\", and I'll do it.");
+
+  const spec = picked.intent.spec;
+
+  /*
+   * SIZED IN SOL, FOR ANOTHER COIN. "ape 0.5 sol into this" means spend
+   * 0.5 SOL — the most common way memecoins are sized on Axiom — and an
+   * order has no amount in SOL yet, so a reader can only turn it into 0.5
+   * of the memecoin or $0.5. Refused by name until that amount exists.
+   */
+  const token = (spec.entry?.token ?? "").toLowerCase();
+  const solSized = s.match(/\b(\d+(?:\.\d+)?)\s*(sol|solana|sols)\b(\s+worth)?\s+(of|into|in|on)\s+(\w+)/);
+  if (solSized && !/^(sol|solana|sols)$/.test(solSized[5]) && !/^(sol|solana)$/.test(token)) {
+    return say(`Sizing in SOL isn't supported yet, so I did nothing. Say it in dollars, like "buy $50 of this", or as a number of coins.`);
+  }
+
+  const n = unitless(s, spec);
+  if (n !== null && spec.entry) {
+    const coin = coinWord(spec);
+    const side = spec.entry.side;
+    /*
+     * Each answer is a whole sentence that is re-read, so it must keep
+     * everything else that was said: "ape 100 into catboy sl 50%" answers
+     * "buy $100 of catboy sl 50%", never just "buy $100 of catboy". So the
+     * size and the coin are rewritten and the rest of the sentence rides
+     * along untouched.
+     */
+    const token = (spec.entry.token ?? "").toLowerCase();
+    const said1 = s.replace(/\s+/g, " ");
+    const at = said1.search(new RegExp(`(^|[^\\d.$])${n.replace(".", "\\.")}(?![\\d.])`));
+    const rest = said1.slice(at < 0 ? 0 : at).replace(/^[^\d]*/, "").slice(n.length);
+    const words = rest.trim().split(" ");
+    let i = 0;
+    let named = "";
+    while (i < words.length && i < 3) {
+      const w = words[i];
+      if (PREPOSITION.has(w)) { i++; continue; }
+      if (w === token || /^(this|it|that)$/.test(w) || (named === "" && i > 0 && w.length > 1 && !/\d/.test(w))) {
+        named = w;
+        i++;
+        if (words[i] === "worth") i++;
+      }
+      break;
+    }
+    const coinSaid = named || token || "this";
+    const tail = words.slice(i).join(" ");
+    const end = tail ? ` ${tail}` : "";
+    return {
+      version: picked.version,
+      intent: {
+        kind: "clarify",
+        question: `Do you mean $${n} worth of ${coin}, or ${n} ${coin}?`,
+        options: [
+          { label: `$${n} of ${coin}`, sentence: `${side} $${n} of ${coinSaid}${end}` },
+          { label: `${n} ${coin}`, sentence: `${side} ${n} ${coinSaid}${end}` },
+        ],
+      },
+      source: picked.source,
+      warnings: [],
+    } as Compiled;
+  }
+  return null;
+}

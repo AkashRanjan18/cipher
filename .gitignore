@@ -13,3 +13,4 @@ apps/*/tsconfig.tsbuildinfo
 
 # Vercel's local project link. Machine-specific, not source.
 .vercel
+apps/web/scripts/street/results-*.html
