@@ -14,6 +14,7 @@ const KEY = "cipher:jup-trigger";
 
 interface Session {
   accessToken: string;
+  /** Empty when the SERVER holds the session (it rotates; the tab must not). */
   refreshToken: string;
   /** ms. The access token lasts 15 minutes. */
   expiresAt: number;
@@ -57,17 +58,21 @@ async function call(token: string | null, body: Record<string, unknown>): Promis
 }
 
 function sessionFrom(r: Record<string, unknown>, wallet: string): Session | null {
-  if (typeof r.accessToken !== "string" || typeof r.refreshToken !== "string") return null;
+  if (typeof r.accessToken !== "string") return null;
+  const refreshToken = typeof r.refreshToken === "string" ? r.refreshToken : "";
+  if (!refreshToken && r.held !== true) return null;
   const t = Date.parse(String(r.expiresAt ?? ""));
-  return { accessToken: r.accessToken, refreshToken: r.refreshToken, expiresAt: Number.isFinite(t) ? t : Date.now() + 14 * 60_000, wallet };
+  return { accessToken: r.accessToken, refreshToken, expiresAt: Number.isFinite(t) ? t : Date.now() + 14 * 60_000, wallet };
 }
 
 /** A usable Jupiter token, signing in with the wallet if there is none. */
 async function jwtFor(token: string | null, wallet: string): Promise<string | { error: string }> {
   const s = load(wallet);
   if (s && s.expiresAt - Date.now() > 60_000) return s.accessToken;
-  if (s) {
-    const r = await call(token, { op: "refresh", refreshToken: s.refreshToken });
+  {
+    /* Asked even with no session in this tab: the server may hold one from
+       another tab or device, which saves the person a signature. */
+    const r = await call(token, { op: "refresh", refreshToken: s?.refreshToken || undefined });
     const next = sessionFrom(r, wallet);
     if (next) {
       save(next);

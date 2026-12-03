@@ -4,6 +4,8 @@ import { isLive } from "@/lib/live/gate";
 import { walletOf } from "@/lib/live/wallet";
 import * as svc from "@/lib/live/trigger/service";
 import { recordLiveOrder } from "@/lib/db/live-orders";
+import { hasDb } from "@/lib/db/client";
+import { accessFor, keepSession } from "@/lib/live/trigger/watch";
 
 /**
  * Real stop losses, targets and limit orders, held by Jupiter.
@@ -39,11 +41,30 @@ export async function POST(request: Request) {
         return NextResponse.json(await svc.challenge(address));
       case "verify": {
         const signed = str(b.signedTransaction);
-        return signed ? NextResponse.json(await svc.verify(address, signed)) : bad;
+        if (!signed) return bad;
+        const v = await svc.verify(address, signed);
+        /*
+         * The server keeps the session (sealed) so it can book fills with
+         * every tab closed, and the tab gets the access token only: two
+         * holders rotating one refresh token would get it revoked.
+         */
+        if (typeof v.accessToken === "string" && typeof v.refreshToken === "string" && hasDb()) {
+          try {
+            const kept = await keepSession(session.userId, address, { accessToken: v.accessToken, refreshToken: v.refreshToken, expiresAt: v.expiresAt });
+            if (kept) return NextResponse.json({ accessToken: v.accessToken, expiresAt: v.expiresAt, held: true });
+          } catch (e) {
+            console.error("[cipher] jupiter session not kept:", e);
+          }
+        }
+        return NextResponse.json(v);
       }
       case "refresh": {
+        if (hasDb()) {
+          const a = await accessFor(session.userId, address).catch(() => null);
+          if (a) return NextResponse.json({ accessToken: a.token, expiresAt: new Date(a.expiresAt).toISOString(), held: true });
+        }
         const token = str(b.refreshToken, 4000);
-        return token ? NextResponse.json(await svc.refresh(token)) : bad;
+        return token ? NextResponse.json(await svc.refresh(token)) : NextResponse.json({ error: "no session" });
       }
       case "check": {
         const mint = str(b.mint, 44);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { hasDb } from "@/lib/db/client";
 import { tick } from "@/lib/triggers/worker";
 import { attestPending } from "@/lib/chain/receipts";
+import { watchAll } from "@/lib/live/trigger/watch";
 
 /**
  * The worker's front door. This is the whole point of the database.
@@ -64,7 +65,14 @@ async function run(request: Request) {
        attestPending cannot throw and gives up on devnet after five seconds a
        call, so the worst it does to a tick is make it slower. */
     const receipts = await attestPending();
-    return NextResponse.json({ ok: true, ...result, receipts });
+    /* Real resting orders Jupiter fired with every tab closed: booked and
+       notified here. Never in the paper rules' way: it runs after them and
+       a failure is logged, not thrown. */
+    const watched = await watchAll().catch((e) => {
+      console.error("[cipher] jupiter watch failed:", e);
+      return null;
+    });
+    return NextResponse.json({ ok: true, ...result, receipts, watched });
   } catch (e) {
     console.error("[cipher] tick failed:", e);
     return NextResponse.json({ error: "tick failed" }, { status: 500 });

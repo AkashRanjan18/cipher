@@ -1,4 +1,5 @@
 import { db } from "./client.ts";
+import { pushTo } from "../push/send.ts";
 
 /**
  * What happened while the tab was closed. Written by whatever learns of it
@@ -22,6 +23,8 @@ export async function notify(n: { userId: string; at: number; kind: string; titl
     insert into notifications (user_id, at, kind, title, body, ref_kind, ref_id)
     values (${n.userId}, ${n.at}, ${n.kind}, ${n.title.slice(0, 120)}, ${n.body ? n.body.slice(0, 600) : null}, ${n.refKind ?? null}, ${n.refId ?? null})
   `;
+  /* And to their phone, if they turned alerts on. pushTo never throws. */
+  await pushTo(n.userId, { title: n.title, body: n.body ?? null, tag: n.refId ?? undefined });
 }
 
 export async function notices(userId: string, limit = 30): Promise<{ items: Notice[]; unread: number }> {

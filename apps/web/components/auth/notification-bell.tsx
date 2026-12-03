@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { useLiveToken } from "@/lib/auth/use-live-token";
 import type { Notice } from "@/lib/db/notifications";
+import { pushState, turnOff, turnOn, type PushState } from "@/lib/push/client";
 
 /**
  * What happened while the tab was closed: a stop Jupiter fired, a limit
@@ -17,6 +18,29 @@ export function NotificationBell() {
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const [push, setPush] = useState<PushState | null>(null);
+  const [pushNote, setPushNote] = useState<string | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+
+  useEffect(() => {
+    if (open) void pushState().then(setPush).catch(() => setPush("unsupported"));
+  }, [open]);
+
+  async function togglePush() {
+    const t = await token();
+    if (!t || pushBusy) return;
+    setPushBusy(true);
+    setPushNote(null);
+    try {
+      const err = push === "on" ? await turnOff(t) : await turnOn(t);
+      setPushNote(err);
+      setPush(await pushState());
+    } catch (e) {
+      setPushNote(`That did not work: ${(e as Error).message}`);
+    } finally {
+      setPushBusy(false);
+    }
+  }
 
   const load = useCallback(async () => {
     const t = await token();
@@ -79,7 +103,19 @@ export function NotificationBell() {
       </button>
       {open && (
         <div className="absolute right-0 top-11 z-50 w-80 rounded-xl border border-line bg-panel p-2 font-sans text-[13px] shadow-xl">
-          <div className="px-1 pb-1 text-ash">Notifications</div>
+          <div className="flex items-center justify-between px-1 pb-1">
+            <span className="text-ash">Notifications</span>
+            {(push === "on" || push === "off") && (
+              <button onClick={() => void togglePush()} disabled={pushBusy} className="rounded-md border border-line px-2 py-0.5 text-ash hover:text-champagne disabled:opacity-50">
+                {pushBusy ? "…" : push === "on" ? "Alerts on this device: on" : "Get alerts on this device"}
+              </button>
+            )}
+          </div>
+          {push === "needs-install" && (
+            <div className="px-1 pb-1 text-mute">For alerts on iPhone: Share, then Add to Home Screen, and open cipher from there.</div>
+          )}
+          {push === "blocked" && <div className="px-1 pb-1 text-mute">Notifications are blocked for this site in your browser settings.</div>}
+          {pushNote && <div className="px-1 pb-1 text-down">{pushNote}</div>}
           {failed && <div className="px-1 py-2 text-down">Couldn&apos;t load notifications just now.</div>}
           {!failed && data === null && <div className="px-1 py-2 text-mute">Loading…</div>}
           {!failed && data?.items.length === 0 && <div className="px-1 py-2 text-mute">Nothing yet. Fired stops, filled limits and expired orders show up here.</div>}
