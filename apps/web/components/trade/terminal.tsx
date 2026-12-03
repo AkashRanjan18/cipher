@@ -18,6 +18,7 @@ import { StatusBar } from "./status-bar";
 import { useMajors } from "./use-majors";
 import { Scroller } from "@/components/ui/scroller";
 import { AccountMenu } from "@/components/auth/account-menu";
+import { NotificationBell } from "@/components/auth/notification-bell";
 import { SettingsMenu } from "./settings-menu";
 import { TokenTabs } from "./token-tabs";
 import { Ticket } from "./ticket";
@@ -802,6 +803,9 @@ function TerminalBody({
           <Cash />
 
           <SettingsMenu />
+
+          {/* What fired while the tab was closed: real stops, filled limits. */}
+          <NotificationBell />
 
           {/* Was a hardcoded "AR" — a placeholder indistinguishable from a
               working account menu, which is the worst kind. */}

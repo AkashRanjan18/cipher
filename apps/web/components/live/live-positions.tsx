@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { money } from "@/lib/format";
 import { runLiveOrder } from "@/lib/live/run";
+import { syncResting } from "@/lib/live/trigger/client";
 import type { PositionRow } from "@/lib/live/positions";
 
 /**
@@ -44,6 +45,21 @@ export function LivePositions({
     const id = setInterval(() => void load(), 15_000);
     return () => clearInterval(id);
   }, [load, version]);
+
+  /*
+   * A stop Jupiter fired while the tab was closed is booked here, once a
+   * minute, but only if this tab already has a Jupiter session: a
+   * background job must never ask the wallet to sign.
+   */
+  useEffect(() => {
+    const run = async () => {
+      const r = await syncResting(await token(), wallet, false);
+      if (r && r.booked > 0) await load();
+    };
+    void run();
+    const id = setInterval(() => void run(), 60_000);
+    return () => clearInterval(id);
+  }, [token, wallet, load]);
 
   async function sellAll(r: PositionRow) {
     if (selling) return;

@@ -44,7 +44,8 @@ export async function database(): Promise<Harness> {
     async reset() {
       await pg.exec(`
         truncate rule_transitions, rules, fills, accounts, users,
-                 market_prices, price_ticks, markets, prompts restart identity cascade;
+                 market_prices, price_ticks, markets, prompts, notifications,
+                 live_fills, live_positions, live_order_events, execution_reports restart identity cascade;
       `);
     },
     async close() {

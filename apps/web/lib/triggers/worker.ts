@@ -20,6 +20,7 @@ import {
 } from "../db/rules.ts";
 import { fetchPrices, isStale, newestBlock } from "../chain/prices.ts";
 import { recordPrices } from "../db/prices.ts";
+import { notify } from "../db/notifications.ts";
 import type { Rule, Transition } from "@cipher/shared";
 
 /**
@@ -430,7 +431,32 @@ async function fireClaimed(
   }
 
   await record(userId, transitions);
+  if (outcome.kind === "filled") await noticeFill(userId, rule, outcome.fill, now);
   return outcome.kind === "filled";
+}
+
+/**
+ * A practice stop or limit filled with nobody watching: say so in the bell.
+ * After the fill is booked and recorded, and it cannot throw: a notification
+ * that failed to write must never turn a filled order into a retried one.
+ */
+async function noticeFill(userId: string, rule: Rule, fill: Fill, now: number): Promise<void> {
+  try {
+    const label = rule.market.length > 12 ? `${fill.mint.slice(0, 4)}...` : rule.market;
+    const qty = fill.qty.toLocaleString("en-US", { maximumFractionDigits: 4 });
+    const price = Number(allInPrice(fill).toPrecision(6));
+    await notify({
+      userId,
+      at: now,
+      kind: fill.side === "buy" ? "limit" : "stop",
+      title: `Practice order filled: ${fill.side === "buy" ? "bought" : "sold"} ${label}`,
+      body: `${qty} ${label} at $${price}. Practice money.`,
+      refKind: "rule",
+      refId: rule.id,
+    });
+  } catch (e) {
+    console.error("[cipher] notification not written:", rule.id, e);
+  }
 }
 
 /**

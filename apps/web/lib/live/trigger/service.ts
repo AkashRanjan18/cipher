@@ -201,3 +201,86 @@ export async function confirmCancel(jwt: string, id: string, signedTransaction: 
   if (a.status !== 200) return { error: why(a, "the coins did not come back yet") };
   return { ok: true, ...a.body };
 }
+
+/**
+ * Bring cipher's books up to date with what Jupiter did: every fill, cancel
+ * and expiry not yet recorded is written once, fills are booked into the
+ * position, and each becomes a notification. Runs whenever the person's tab
+ * has a Jupiter session (the history needs it), so a stop that fired while
+ * they were away is booked the next time they look.
+ */
+export async function sync(userId: string, address: string, jwt: string): Promise<Out> {
+  const { eventsOf, noticeOf } = await import("./sync.ts");
+  const { recordOrderEvent } = await import("../../db/live-order-events.ts");
+  const { bookLiveFill } = await import("../../db/live-positions.ts");
+  const { notify } = await import("../../db/notifications.ts");
+
+  const orders: JupOrderLike[] = [];
+  for (const state of ["past", "active"] as const) {
+    const a = await jup("GET", `/orders/history?state=${state}&limit=100&sort=updated_at&dir=desc`, { jwt });
+    if (a.status !== 200) return { error: why(a, "Jupiter did not list your orders") };
+    if (Array.isArray(a.body.orders)) orders.push(...(a.body.orders as JupOrderLike[]));
+  }
+  const events = orders.flatMap((o) => eventsOf(o));
+  if (events.length === 0) return { booked: 0, events: 0 };
+
+  const mints = [...new Set(events.flatMap((e) => (e.booking ? [e.booking.mint] : [])))];
+  const prices = await fetchPrices([SOL_MINT, ...mints]);
+  const solUsd = prices.get(SOL_MINT)?.usd ?? 0;
+  const names = await symbolsOf(mints);
+  let booked = 0;
+  let recorded = 0;
+  for (const e of events) {
+    /*
+     * cipher: the dollars are SOL moved x SOL's price NOW, not at the fill.
+     * Within a day that is a few percent on the cost basis; exact would read
+     * the price at e.at from candles. The SOL amounts themselves are exact.
+     */
+    const usd = e.booking && solUsd > 0 ? (Number(e.booking.lamports) / 1e9) * solUsd : null;
+    const fresh = await recordOrderEvent({
+      jupiterId: e.jupiterId,
+      userId,
+      at: e.at,
+      event: e.event,
+      signature: e.signature,
+      inAmount: e.inAmount,
+      outAmount: e.outAmount,
+      priceUsd: usd,
+      detail: e.context,
+    });
+    if (!fresh) continue;
+    recorded++;
+    const label = e.booking ? (names.get(e.booking.mint) ?? `${e.booking.mint.slice(0, 4)}…`) : "your order";
+    if (e.booking && usd != null) {
+      await bookLiveFill({
+        userId,
+        wallet: address,
+        mint: e.booking.mint,
+        decimals: prices.get(e.booking.mint)?.decimals ?? 0,
+        side: e.booking.side,
+        qty: e.booking.coinQty,
+        usd,
+        feeUsd: 0,
+        at: e.at,
+      });
+      booked++;
+    }
+    const n = noticeOf(e, label, usd);
+    await notify({ userId, at: e.at, kind: n.kind, title: n.title, body: n.body, refKind: "live_order", refId: e.jupiterId });
+  }
+  return { booked, events: recorded };
+}
+
+type JupOrderLike = Parameters<typeof import("./sync.ts").eventsOf>[0];
+
+async function symbolsOf(mints: string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (mints.length === 0) return out;
+  try {
+    const res = await fetch(`https://datapi.jup.ag/v1/assets/search?query=${mints.join(",")}`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    for (const a of (await res.json()) as { id?: string; symbol?: string }[]) if (a.id && a.symbol) out.set(a.id, a.symbol);
+  } catch {
+    /* names are cosmetic */
+  }
+  return out;
+}

@@ -98,6 +98,8 @@ export async function POST(request: Request) {
         }
         return NextResponse.json(r);
       }
+      case "sync":
+        return jwt ? NextResponse.json(await svc.sync(session.userId, address, jwt)) : bad;
       case "list":
         return jwt ? NextResponse.json(await svc.list(jwt, b.state === "past" ? "past" : "active")) : bad;
       case "cancel": {

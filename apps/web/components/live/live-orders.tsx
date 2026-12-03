@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { listResting, cancelResting, type RestingOrder } from "@/lib/live/trigger/client";
+import { listResting, cancelResting, syncResting, type RestingOrder } from "@/lib/live/trigger/client";
 import { usd } from "@/lib/format";
 
 /**
@@ -19,6 +19,8 @@ export function LiveOrders({ wallet, token, label }: { wallet: string; token: ()
   const [opened, setOpened] = useState(false);
 
   const load = useCallback(async () => {
+    /* Book anything Jupiter did first, so the list and the positions agree. */
+    await syncResting(await token(), wallet, true);
     const r = await listResting(await token(), wallet);
     if ("error" in r) {
       setError(r.error);

@@ -7,6 +7,7 @@ import { ensureUser, loadAccount } from "../../db/accounts.ts";
 import { insertRule, rulesFor, transitionsFor, lastBeat } from "../../db/rules.ts";
 import { lastPrices } from "../../db/prices.ts";
 import { tick } from "../worker.ts";
+import { notices } from "../../db/notifications.ts";
 
 /**
  * The worker, end to end, with the browser closed.
@@ -213,6 +214,10 @@ test("a stop fires with nobody watching, and the money moves", async () => {
   assert.equal(positionOf(account, SOL).qty, 0, "the whole position should have been sold");
   assert.ok(account.usdc > FUNDED, "proceeds never reached the balance");
   assert.equal(account.fills.length, 1);
+  /* And the person hears about it: the bell says what fired while they were away. */
+  const bell = await notices(USER);
+  assert.equal(bell.unread, 1);
+  assert.match(bell.items[0].title, /^Practice order filled: sold /);
   assert.equal(account.fills[0].side, "sell");
   assert.equal(account.fills[0].squawk, "stop at -50%");
 

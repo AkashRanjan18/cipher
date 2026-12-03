@@ -158,6 +158,23 @@ export async function checkResting(token: string | null, req: { mint: string; la
   return String(r.refusal ?? r.error ?? "I couldn't check the stop and target just now.");
 }
 
+/**
+ * Book whatever Jupiter did since last time (fills, cancels, expiries) and
+ * raise a notification for each. `signIn` false never asks the wallet to
+ * sign: with no Jupiter session in this tab it simply does nothing, so a
+ * background sync can never surprise someone with a signature request.
+ */
+export async function syncResting(token: string | null, wallet: string, signIn: boolean): Promise<{ booked: number; events: number } | null> {
+  if (!signIn) {
+    const s = load(wallet);
+    if (!s) return null;
+  }
+  const jwt = await jwtFor(token, wallet);
+  if (typeof jwt !== "string") return null;
+  const r = await call(token, { op: "sync", jwt });
+  return typeof r.booked === "number" && typeof r.events === "number" ? { booked: r.booked, events: r.events } : null;
+}
+
 export interface RestingOrder {
   id: string;
   /** Everything Jupiter reports, for the panel to read what it needs. */
