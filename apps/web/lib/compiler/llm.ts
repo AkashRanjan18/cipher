@@ -194,6 +194,22 @@ export function repair(raw: unknown): unknown {
   const r = raw as { intent?: { kind?: string; spec?: Record<string, unknown> }; warnings?: unknown };
   if (!r || typeof r !== "object" || !r.intent) return raw;
   if (!Array.isArray(r.warnings)) r.warnings = [];
+  /*
+   * A QUESTION TOO LONG FOR THE CARD is still a question. A model asking
+   * "did you mean all of it or half?" in 230 characters had its whole answer
+   * thrown away, and the other reader's guess went through unchecked
+   * (street exam, 4 Dec 2026). Shortened, never discarded — shortening a
+   * question cannot place a trade.
+   */
+  const q = r.intent as { question?: unknown; options?: { label?: unknown; sentence?: unknown }[] };
+  if (r.intent.kind === "clarify") {
+    const cut = (s: unknown, n: number) => (typeof s === "string" && s.length > n ? `${s.slice(0, n - 1)}…` : s);
+    q.question = cut(q.question, 200);
+    if (Array.isArray(q.options)) {
+      q.options = q.options.filter((o) => typeof o?.sentence === "string" && o.sentence.length <= 200);
+      for (const o of q.options) o.label = cut(o.label, 40);
+    }
+  }
   const spec = r.intent.kind === "order" ? r.intent.spec : undefined;
   if (spec && typeof spec === "object") {
     spec.version ??= 1;

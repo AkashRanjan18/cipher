@@ -225,6 +225,13 @@ function digitiseNumbers(text: string): string {
        * is skipped only between a hundred/thousand/million and a number word
        * that continues it — "buy 2 and sell 3" is untouched.
        */
+      /*
+       * A NUMBER ENDS AT PUNCTUATION. "at one hundred and sixty, twenty five
+       * percent at..." ran on through the comma and came out "185%" — two
+       * numbers said as one (street exam, 4 Dec 2026). A comma is where the
+       * speaker, or the transcriber, put a break.
+       */
+      if (j > i && /[,.;!?]$/.test(words[j - 1]) && !/\d[.]$/.test(words[j - 1])) break;
       const prev = run[run.length - 1];
       if (w === "and" && prev && (prev === "hundred" || prev in SCALES) && (wordAt(j + 1) in UNITS || wordAt(j + 1) in TENS)) {
         j += 1;

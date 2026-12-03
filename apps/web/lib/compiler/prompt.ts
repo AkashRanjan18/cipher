@@ -46,7 +46,10 @@ How people say prices and sizes (read them exactly this way):
 - "the rest" / "whatever is left" is 100 minus every other exit's percentage in the same sentence (a third at 2x and the rest at -50% → 33 and 67).
 - "30% of my SOL" is percentOfPosition 30. "5 SOL" is tokens 5. "$50" or "fifty bucks" is usd 50.
 - Use the live price in the user turn to check yourself: a target is above it, a stop is below it. If the person called something a target and the number you read is below the live price (or a stop above it), you misheard the number — return clarify rather than guess.
-- Never put one clause's number into another clause: a stop's price is never the buy's limit.`;
+- Never put one clause's number into another clause: a stop's price is never the buy's limit.
+- "sell my SOL", "sell all my SOL", "sell everything" and "close it" with no other size are percentOfPosition 100. Never write the whole holding as a tokens count.
+- If two parts of the sentence give different sizes for the same order ("sell my sol at 100 as a stop and 50% of it": all of it, or half?), return clarify with one option for each reading.
+- A buy must name its coin. "buy $100" with no coin, no "this" and no "it" is clarify, with the open market as an option.`;
 
 /**
  * The per-request half.

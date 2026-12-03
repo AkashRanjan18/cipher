@@ -101,6 +101,18 @@ export function guardSentence(said: string, picked: Compiled): Compiled | null {
   const spec = picked.intent.spec;
 
   /*
+   * TWO COINS IN ONE BUY. "buy $100 of sol and eth" bought SOL and dropped
+   * ETH (street exam, 4 Dec 2026) — and split how? $50 each, or $100 each?
+   * One coin per order; the person says them separately. Anything that is a
+   * command word after the "and" ("and hold", "and stop at…") is not a coin.
+   */
+  const NOT_A_COIN = /^(hold|stop|sell|set|take|trail|put|add|then|wait|keep|also|place|target|tp|sl|cut|exit|get|dump|close|it|that|this|me|my|the|a|an|if|when|once|make|let|sit|ride|forget|leave|watch)$/;
+  const pair = s.match(/\b(?:of|into|in|on)\s+([a-z][a-z0-9]{1,14})\s+(?:and|&|\+|n)\s+([a-z][a-z0-9]{1,14})\b/);
+  if (spec.entry?.side === "buy" && pair && pair[1] !== pair[2] && !NOT_A_COIN.test(pair[2])) {
+    return say(`One coin per order, so I did nothing. Say each one separately, like "buy $100 of ${pair[1].toUpperCase()}".`);
+  }
+
+  /*
    * A BUY THAT NAMES NO COIN. "buy $100" — the model filled in the coin on
    * screen and bought it (street exam, 4 Dec 2026). The person may well mean
    * that coin, but they did not say so, and a coin is the one thing never

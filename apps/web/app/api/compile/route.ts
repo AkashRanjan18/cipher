@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
-import { askModels } from "@/lib/compiler/llm";
+import { readTwice } from "@/lib/compiler/second-reader";
 import { SYSTEM, userTurn } from "@/lib/compiler/prompt";
 
 /**
@@ -87,7 +87,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
 
-  const outcome = await askModels(
+  const heldQty = typeof body.heldQty === "number" && body.heldQty >= 0 ? body.heldQty : undefined;
+  /* Two readers, and an order goes through only when they agree. See
+     lib/compiler/second-reader.ts for why. */
+  const outcome = await readTwice(
     SYSTEM,
     userTurn(text, {
       symbol: typeof body.symbol === "string" ? body.symbol : "SOL",
@@ -97,6 +100,7 @@ export async function POST(request: Request) {
       interval: typeof body.interval === "string" ? body.interval : "1h",
       hasPosition: body.hasPosition === true,
     }),
+    heldQty,
   );
 
   if (!outcome.ok) {

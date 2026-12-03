@@ -14,6 +14,7 @@ import json, pathlib, random, re, sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from seeds import ROWS, SOL, BONK, buy, usd, tok, at, dd, ex, o, s  # noqa: E402
+import seeds2  # noqa: E402,F401  (second batch, appends to ROWS)
 
 # ── the classics from the first 80, not covered by a seed ───────────────────
 o("yo grab me like 50 bucks of sol", SOL, buy("SOL", usd(50)), "slang")

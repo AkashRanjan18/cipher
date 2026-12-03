@@ -15,6 +15,7 @@ import { askForMissing, askForMissingTrigger } from "./missing.ts";
 import { unconsumed } from "./unconsumed.ts";
 import { rephrase, leftOpen } from "./rephrase.ts";
 import { normaliseSpeech } from "../voice/normalise.ts";
+import { fixSpelling } from "../voice/spelling.ts";
 import { resolveMarket, namesToken } from "../market/markets.ts";
 
 /**
@@ -38,7 +39,7 @@ import { resolveMarket, namesToken } from "../market/markets.ts";
 
 /** Cheap normalisation shared by every matcher: lowercase, collapsed spaces. */
 function flatten(raw: string): string {
-  return fixTypos(normaliseSpeech(raw).toLowerCase().replace(/\s+/g, " ").trim());
+  return fixTypos(fixSpelling(normaliseSpeech(raw).toLowerCase().replace(/\s+/g, " ").trim()));
 }
 
 /**
@@ -210,6 +211,9 @@ function screen(text: string): Compiled | null {
    * not ownership. "my" and "mine" are the words that mean the account.
    */
   if (/\b(my|mine)\b/.test(text) || /\bdo i\b/.test(text)) return null;
+  /* "what's the price of sol" asks about ONE coin, not for a ranking of all
+     of them. Without a ranking word it is a question (street exam, 4 Dec 2026). */
+  if (/\b(price|market ?cap|mcap|volume)\s+(of|for|on)\b/.test(text) && !/\b(which|top|best|worst|biggest|most|least|gainers?|losers?)\b/.test(text)) return null;
 
   const metric = SCREEN_METRIC.find(([re]) => re.test(text))?.[1];
   if (!metric) return null;

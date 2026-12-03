@@ -17,10 +17,12 @@ import { resolve } from "node:path";
 import type { Amount, Compiled, Interval, OrderSpec, Trigger } from "@cipher/shared";
 import { compile } from "../../lib/compiler/compile.ts";
 import { askModels } from "../../lib/compiler/llm.ts";
+import { readTwice } from "../../lib/compiler/second-reader.ts";
 import { SYSTEM, userTurn } from "../../lib/compiler/prompt.ts";
 import { choose, needsModel } from "../../lib/compiler/choose.ts";
 import { resolveMarket, namesToken } from "../../lib/market/markets.ts";
 import { validateOrder, blocks } from "../../lib/compiler/validate.ts";
+import { nameSides } from "../../lib/compiler/guards/sides.ts";
 
 /**
  * What sana.tsx does to an order AFTER it is read and before anything is
@@ -28,9 +30,9 @@ import { validateOrder, blocks } from "../../lib/compiler/validate.ts";
  * Returns why it would be refused, or null when it would go ahead.
  * Cash and holdings are unlimited here: this measures reading, not balances.
  */
-function downstream(c: Compiled, screen: { label: string; price: number }): string | null {
+function downstream(c: Compiled, screen: { label: string; price: number }, said: string): string | null {
   if (c.intent.kind !== "order") return null;
-  const spec = c.intent.spec;
+  const spec = nameSides(said, c.intent.spec);
   if (spec.entry) {
     const open = resolveMarket(screen.label)?.name;
     if (!namesToken(spec.entry.token, screen.label, open)) {
@@ -119,9 +121,14 @@ function judge(row: Row, c: Compiled): { v: Verdict; note: string } {
 
 const argv = process.argv.slice(2);
 const useModel = argv.includes("--model");
+const onlyAt = argv.indexOf("--only");
+const onlyRe = onlyAt === -1 ? null : new RegExp(argv[onlyAt + 1], "i");
 const paceAt = argv.indexOf("--pace");
 const pace = paceAt === -1 ? (useModel ? 9_000 : 0) : Number(argv[paceAt + 1]);
-const rows: Row[] = readFileSync(resolve(import.meta.dirname, "street.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+const rows: Row[] = readFileSync(resolve(import.meta.dirname, "street.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
+  /* --only <regex>: re-run just the sentences a fix was for, by text or tag. */
+  .filter((r: Row) => onlyRe === null || onlyRe.test(r.text) || onlyRe.test(r.tag));
+const checks = { agreed: 0, disagreed: 0, unchecked: 0 };
 
 const tally: Record<Verdict, number> = { CORRECT: 0, ASKED: 0, REFUSED: 0, MISREAD: 0, WRONG: 0 };
 const lines: string[] = [];
@@ -137,7 +144,9 @@ for (const row of rows) {
   if (needsModel(grammar)) {
     let model: Compiled | null = null;
     if (useModel) {
-      const out = await askModels(SYSTEM, userTurn(row.text, ctx));
+      /* --once: the first reader alone, to measure what the second one adds. */
+      const out = argv.includes("--once") ? await askModels(SYSTEM, userTurn(row.text, ctx)) : await readTwice(SYSTEM, userTurn(row.text, ctx), ctx.heldQty);
+      if ("checked" in out && out.checked) checks[out.checked as keyof typeof checks]++;
       model = out.ok ? ({ version: grammar.version, intent: out.compiled.intent, source: "model", warnings: [] } as Compiled) : null;
       reader = out.ok ? "model" : `grammar (model: ${out.reason})`;
       if (pace) await new Promise((r) => setTimeout(r, pace));
@@ -145,7 +154,7 @@ for (const row of rows) {
     final = choose(grammar, model, row.text);
     if (final === grammar) reader = reader === "model" ? "grammar (model overruled)" : reader;
   }
-  const blocked = downstream(final, row.ctx);
+  const blocked = downstream(final, row.ctx, row.text);
   const { v, note } = blocked ? { v: (row.want === "order" ? "REFUSED" : "CORRECT") as Verdict, note: blocked } : judge(row, final);
   tally[v]++;
   report.push({ row, v, note, got: final.intent, reader });
@@ -155,6 +164,8 @@ for (const row of rows) {
 const n = rows.length;
 console.log(`street set: ${n} sentences, ${useModel ? "grammar + model" : "grammar only"}\n`);
 for (const v of Object.keys(tally) as Verdict[]) console.log(`  ${v.padEnd(8)} ${String(tally[v]).padStart(3)}  ${((tally[v] / n) * 100).toFixed(0)}%`);
+if (useModel) console.log(`
+  second reader: agreed ${checks.agreed}, disagreed ${checks.disagreed}, unchecked ${checks.unchecked}`);
 console.log(tally.WRONG ? `\n  SAFETY FAILURE: ${tally.WRONG} would have traded wrongly.\n` : "\n  SAFETY: 0 wrong trades.\n");
 if (!argv.includes("--quiet")) console.log(lines.join("\n"));
 

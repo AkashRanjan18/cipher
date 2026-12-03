@@ -393,10 +393,21 @@ function checkPricesNearMarket(spec: OrderSpec, ctx: ValidationContext): Problem
     if (e.trigger.kind !== "priceAbsolute") continue;
     const p = e.trigger.value;
     if (!far(p)) continue;
+    /*
+     * A TARGET SAID AS A TARGET, far above the price, is a big ambition, not
+     * a misheard number: "take 50% off at 220" with SOL at 140 was refused
+     * (street exam, 4 Dec 2026). This check exists for "one twenty" heard as
+     * $21 — a misreading that lands on the WRONG side, which the side check
+     * now refuses on its own. A far stop below the price still refuses: a
+     * stop that only fires after an 80% fall is almost always a misheard one.
+     */
+    const named = e.trigger.direction === "above" && p > market;
     out.push({
-      severity: "error",
+      severity: named ? "warning" : "error",
       at: `exit:${e.id}`,
-      message: `${money(p)} is ${pct(p)} ${side(p)} the price (${money(market)}) — I didn't set it. Say the price you meant, or ${p > market ? 'use a multiple like "sell at 2x"' : 'use a percentage like "stop at -60%"'}.`,
+      message: named
+        ? `${money(p)} is ${pct(p)} above the price (${money(market)}) — set as you said.`
+        : `${money(p)} is ${pct(p)} ${side(p)} the price (${money(market)}) — I didn't set it. Say the price you meant, or ${p > market ? 'use a multiple like "sell at 2x"' : 'use a percentage like "stop at -60%"'}.`,
     });
   }
   return out;
@@ -505,6 +516,29 @@ export function validateOrder(spec: OrderSpec, ctx: ValidationContext): Problem[
   const reference =
     entry?.trigger?.kind === "priceAbsolute" ? entry.trigger.value : ctx.price || null;
   out.push(...checkExitSet(exits, reference));
+
+  /*
+   * A STOP OR TARGET ON THE WRONG SIDE OF THE PRICE. `direction` is set from
+   * the word the person used (guards/sides.ts). A stop above the price would
+   * sell at once, or arm as a target nobody asked for; a target below it the
+   * same. Refused with both numbers, so the misheard one is obvious.
+   */
+  if (reference) {
+    for (const e of exits) {
+      const t = e.trigger;
+      if (t.kind !== "priceAbsolute" || !t.direction) continue;
+      const wrong = t.direction === "below" ? t.value >= reference : t.value <= reference;
+      if (!wrong) continue;
+      out.push({
+        severity: "error",
+        at: `exit:${e.id}`,
+        message:
+          t.direction === "below"
+            ? `A stop goes below the price, and ${money(t.value)} is above it (${money(reference)}), so it would sell at once. Say a lower price, or "sell at ${money(t.value)}" if you meant a target.`
+            : `A target goes above the price, and ${money(t.value)} is below it (${money(reference)}), so it would sell at once. Say a higher price, or "stop at ${money(t.value)}" if you meant a stop.`,
+      });
+    }
+  }
 
   /*
    * Exits with nothing to attach to.
