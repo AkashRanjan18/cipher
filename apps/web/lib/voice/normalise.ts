@@ -217,6 +217,19 @@ function digitiseNumbers(text: string): string {
       /* A zero synonym counts once the run has reached its decimal point, or
          when it is the digit immediately before one. Nowhere else. */
       const zeroish = ZEROISH.test(w) && (sawPoint || wordAt(j + 1) === "point");
+      /*
+       * "A HUNDRED AND FIFTY" IS ONE NUMBER. British and Indian English put
+       * an "and" after the hundreds, and the run stopped at it: "a hundred
+       * and fifty dollars" came out "100 and $50", two sizes where one was
+       * said, and the order was refused (street exam, 4 Dec 2026). The "and"
+       * is skipped only between a hundred/thousand/million and a number word
+       * that continues it — "buy 2 and sell 3" is untouched.
+       */
+      const prev = run[run.length - 1];
+      if (w === "and" && prev && (prev === "hundred" || prev in SCALES) && (wordAt(j + 1) in UNITS || wordAt(j + 1) in TENS)) {
+        j += 1;
+        continue;
+      }
       if (!isNumberWord(w) && !zeroish) break;
       if (w === "point") sawPoint = true;
       run.push(zeroish ? "zero" : w);
@@ -267,6 +280,12 @@ export function normaliseSpeech(raw: string): string {
 
   // Filler that recognisers faithfully transcribe and the grammar chokes on.
   t = t.replace(/\b(?:um|uh|erm|like|please|okay|ok|hey|yo)\b/g, " ");
+
+  /* "100$" is "$100": the sign after the number, as many people type it.
+     The grammar only knew the sign in front, read no size, and turned "buy
+     100$ of sol with a stop at 120" into a stop on coins already held
+     (street exam, 4 Dec 2026). */
+  t = t.replace(/(\d[\d,]*(?:\.\d+)?)\s*\$/g, "$$$1");
 
   // Homophones, whole words only.
   t = t.replace(/\b[a-z-]+\b/g, (w) => HOMOPHONES[w] ?? w);

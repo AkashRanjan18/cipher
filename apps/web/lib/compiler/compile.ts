@@ -71,10 +71,23 @@ const TYPOS: [RegExp, string][] = [
  */
 const SAID_STOP =
   /(?:\b(?:and|then)\s+)?(?:\bmake\s+sure\s+)?(?:\b(?:i|we|to|you)\s+)?\b(?:get\s+(?:me\s+)?out|exit|sell(?:\s+(?:it|everything|all|out|it\s+all))?|close(?:\s+(?:it|out))?|bail(?:\s+out)?|cut\s+(?:it|me|my\s+loss(?:es)?)|dump(?:\s+it)?|take\s+me\s+out|pull\s+(?:me\s+)?out)\s+(?:when|if|once|as\s+soon\s+as)\s+(?:(?:it|price|the\s+price)(?:'?s|\s+is|\s+goes|\s+gets|\s+hits|\s+reaches)?\s+)?(?:(?:to|at|by)\s+)?(?:-|(?:drops?|falls?|dips?|loses?|is\s+down|goes\s+down)\s+(?:by\s+)?-?)(\d+(?:\.\d+)?)\s*%/;
+/**
+ * THE SAME STOP, CONDITION FIRST. "buy $100 of sol, if it drops 10% sell it"
+ * puts the "if" before the "sell", which SAID_STOP does not match, and the
+ * grammar read the condition as one on the BUY: a limit buy 10% under the
+ * market, $126, with no stop at all (street exam, 4 Dec 2026). Only a fall
+ * followed by an exit verb is rewritten.
+ */
+const SAID_STOP_FIRST =
+  /,?\s*\b(?:and\s+)?(?:if|when|once)\s+(?:it|price|the\s+price)\s+(?:drops?|falls?|dips?|goes\s+down|is\s+down|loses?)\s+(?:by\s+)?-?(\d+(?:\.\d+)?)\s*%\s*,?\s*(?:sell|exit|dump|close|get\s+(?:me\s+)?out)(?:\s+(?:it|everything|all|it\s+all|out))?\b(?!\s*\d)(?!\s+(?:half|a\s+third|a\s+quarter|the\s+rest))/;
+
 function fixTypos(text: string): string {
   let out = text;
   for (const [from, to] of TYPOS) out = out.replace(from, to);
-  if (/\b(buy|ape|grab|cop|long)\b/.test(out)) out = out.replace(SAID_STOP, "stop at -$1%");
+  if (/\b(buy|ape|grab|cop|long)\b/.test(out)) {
+    out = out.replace(SAID_STOP, "stop at -$1%");
+    out = out.replace(SAID_STOP_FIRST, " stop at -$1%");
+  }
   return out;
 }
 

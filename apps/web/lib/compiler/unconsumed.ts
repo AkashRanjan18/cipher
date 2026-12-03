@@ -211,7 +211,13 @@ export function unplacedNumbers(text: string, spec: OrderSpec): string[] {
   const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * 0.005);
 
   const out: string[] = [];
-  for (const m of text.matchAll(/(\$)?\s*(\d[\d,]*(?:\.\d+)?)\s*([km])?\s*(%|x\b)?/g)) {
+  /*
+   * Two things that look like numbers and are not sizes (street exam, 4 Dec
+   * 2026): a digit glued to letters is a label — "tp1 160, tp2 200" said
+   * 1 and 2, and both were "unplaced" — and "k" means thousand only as a
+   * word of its own: "500 dollar ka sol" (Hindi "of") read as $500k.
+   */
+  for (const m of text.matchAll(/(\$)?\s*(?<![a-z])(\d[\d,]*(?:\.\d+)?)\s*(?:([km])(?![a-z]))?\s*(%|x\b)?/g)) {
     let n = Number(m[2].replace(/,/g, ""));
     if (!Number.isFinite(n) || n === 0) continue;
     if (m[3] === "k") n *= 1_000;
