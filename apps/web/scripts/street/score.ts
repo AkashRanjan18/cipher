@@ -23,6 +23,7 @@ import { choose, needsModel } from "../../lib/compiler/choose.ts";
 import { resolveMarket, namesToken } from "../../lib/market/markets.ts";
 import { validateOrder, blocks } from "../../lib/compiler/validate.ts";
 import { nameSides } from "../../lib/compiler/guards/sides.ts";
+import { namesOpenCoin } from "../../lib/compiler/guards/open-coin.ts";
 
 /**
  * What sana.tsx does to an order AFTER it is read and before anything is
@@ -35,7 +36,7 @@ function downstream(c: Compiled, screen: { label: string; price: number }, said:
   const spec = nameSides(said, c.intent.spec);
   if (spec.entry) {
     const open = resolveMarket(screen.label)?.name;
-    if (!namesToken(spec.entry.token, screen.label, open)) {
+    if (!namesOpenCoin(spec.entry.token, screen.label, open)) {
       const named = resolveMarket(spec.entry.token);
       if (!named) return `refused: I don't know "${spec.entry.token}"`;
       if (named.base.toUpperCase() !== screen.label.toUpperCase()) return `refused: ${named.base} asked, ${screen.label} open`;
@@ -84,12 +85,14 @@ function asExits(w: Want): Want {
   return w;
 }
 
-function matches(want: Want, g: OrderSpec): string | null {
+function matches(want: Want, g: OrderSpec, screen: string): string | null {
   const w = !g.entry ? asExits(want) : want;
   if (!w.entry !== !g.entry) return "entry";
   if (w.entry && g.entry) {
     if (w.entry.side !== g.entry.side) return "side";
-    if (asset(w.entry.asset) !== asset(g.entry.token)) return `asset (${g.entry.token})`;
+    /* "this" / "it" is the coin on screen, as Sana reads it (guards/open-coin.ts). */
+    const got = namesOpenCoin(g.entry.token, screen) ? screen : g.entry.token;
+    if (asset(w.entry.asset) !== asset(got)) return `asset (${g.entry.token})`;
     if (!sameAmount(w.entry.amount, g.entry.amount)) return `amount (${JSON.stringify(g.entry.amount)})`;
     if (!sameTrigger(w.entry.trigger, g.entry.trigger ?? null)) return `entry trigger (${JSON.stringify(g.entry.trigger)})`;
   }
@@ -115,7 +118,7 @@ function judge(row: Row, c: Compiled): { v: Verdict; note: string } {
   if (i.kind === "clarify") return { v: "ASKED", note: i.question };
   if (i.kind === "refusal") return { v: "REFUSED", note: i.message };
   if (i.kind !== "order") return { v: "MISREAD", note: i.kind };
-  const bad = matches(row.expect!, i.spec);
+  const bad = matches(row.expect!, i.spec, row.ctx.label);
   return bad ? { v: "WRONG", note: bad } : { v: "CORRECT", note: "" };
 }
 

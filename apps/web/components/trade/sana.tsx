@@ -16,6 +16,7 @@ import { useLiveToken } from "@/lib/auth/use-live-token";
 import { fetchPreview, COSTLY_PCT } from "./use-trade-preview";
 import { choose, needsModel, ORDERS_ONLY } from "@/lib/compiler/choose";
 import { nameSides } from "@/lib/compiler/guards/sides";
+import { namesOpenCoin } from "@/lib/compiler/guards/open-coin";
 import { logPrompt } from "@/lib/compiler/log";
 import { resolveMarket, marketOf, namesToken, type Major } from "@/lib/market";
 import { validateOrder, blocks } from "@/lib/compiler/validate";
@@ -743,7 +744,7 @@ export function Sana({
      * know bonk". Plurals count: "six solanas" is SOL.
      */
     const openName = resolveMarket(market)?.name;
-    if (spec.entry && namesToken(spec.entry.token, market, openName)) {
+    if (spec.entry && namesOpenCoin(spec.entry.token, market, openName)) {
       spec.entry.mint = symbol;
     } else if (spec.entry) {
       const named = resolveMarket(spec.entry.token);

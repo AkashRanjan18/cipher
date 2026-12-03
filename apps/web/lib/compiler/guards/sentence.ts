@@ -74,6 +74,49 @@ function unitless(said: string, spec: OrderSpec): string | null {
   return found ? n : null;
 }
 
+/**
+ * EVERY PRICE IN THE ORDER MUST BE ONE THE PERSON SAID.
+ *
+ * unplacedNumbers() checks the other direction — every number said lands in
+ * the order. This checks that nothing landed in the order that was never
+ * said. "yo exit my sol" came back as a sell resting at $140, today's price,
+ * which nobody mentioned (street exam, 4 Dec 2026): a reader filling an empty
+ * slot with a plausible number, the exact thing a transcriber never does.
+ *
+ * Checked: every trigger value (a limit, a stop, a target, a multiple, a
+ * percentage). A multiple may have been said as a percentage ("+30%" is
+ * 1.3x) or a word ("doubles"). Sizes are not checked here — "sell my sol" is
+ * 100% without saying 100 — and an order the compiler converted (spec
+ * .conversions, e.g. a market cap read as a price) is trusted as converted.
+ * Returns the invented value, or null.
+ */
+function inventedPrice(said: string, spec: OrderSpec): string | null {
+  if (spec.conversions?.length) return null;
+  const nums: number[] = [];
+  for (const m of said.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*([km])?(?![a-wyz])/g)) {
+    let n = Number(m[1].replace(/,/g, ""));
+    if (m[2] === "k") n *= 1_000;
+    if (m[2] === "m") n *= 1_000_000;
+    if (Number.isFinite(n)) nums.push(n);
+  }
+  if (/\bdoubles?\b|\bdoubled\b/.test(said)) nums.push(2);
+  if (/\btriples?\b|\btripled\b/.test(said)) nums.push(3);
+  if (/\bhalf\b|\bhalves\b/.test(said)) nums.push(50);
+  const saidIt = (v: number) => nums.some((n) => Math.abs(n - v) <= Math.max(1e-9, Math.abs(v) * 0.001));
+
+  const values: { v: number; ok: (v: number) => boolean }[] = [];
+  const triggers = [spec.entry?.trigger, ...spec.exits.map((x) => x.trigger)];
+  for (const t of triggers) {
+    if (!t) continue;
+    if (t.kind === "priceAbsolute") values.push({ v: t.value, ok: saidIt });
+    else if (t.kind === "priceMultiple")
+      values.push({ v: t.value, ok: (v) => saidIt(v) || saidIt(Math.round((v - 1) * 10000) / 100) || saidIt(Math.round((1 - v) * 10000) / 100) });
+    else if (t.kind === "drawdownFromEntry" || t.kind === "trailingStop") values.push({ v: t.percent, ok: saidIt });
+  }
+  for (const { v, ok } of values) if (!ok(v)) return `${v}`;
+  return null;
+}
+
 /** The coin as the person would say it, for the question. */
 function coinWord(spec: OrderSpec): string {
   const t = spec.entry?.token ?? "it";
@@ -99,6 +142,11 @@ export function guardSentence(said: string, picked: Compiled): Compiled | null {
   if (advice(s)) return say("I can't tell you what to do — I place the orders you decide on. Say it as an order, like \"buy $50 of SOL\", and I'll do it.");
 
   const spec = picked.intent.spec;
+
+  const made = s.trim() === "" ? null : inventedPrice(s, spec);
+  if (made !== null) {
+    return say(`That would use a price you didn't say (${made}), so I did nothing. Say it again with the price, or say "now" to sell at the market.`);
+  }
 
   /*
    * TWO COINS IN ONE BUY. "buy $100 of sol and eth" bought SOL and dropped
