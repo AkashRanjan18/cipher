@@ -59,7 +59,11 @@ interface Row {
 }
 
 const same = (a: number, b: number) => a === b || Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), 1e-12) < 1e-6;
-const sameAmount = (a: Amount, b: Amount) => a.kind === b.kind && same(a.value, b.value);
+/* "A third" is 33 to one reader and 33.33 to another: a third of a percent
+   of the position, not a different trade. Percentages within half a point
+   are the same answer. */
+const sameAmount = (a: Amount, b: Amount) =>
+  a.kind === b.kind && (a.kind === "percentOfPosition" ? Math.abs(a.value - b.value) <= 0.5 : same(a.value, b.value));
 const valueOf = (t: Trigger) => ("value" in t ? t.value : "percent" in t ? t.percent : "seconds" in t ? t.seconds : NaN);
 const sameTrigger = (a: Trigger | null, b: Trigger | null) =>
   a == null || b == null ? a == null && b == null : a.kind === b.kind && same(valueOf(a), valueOf(b));

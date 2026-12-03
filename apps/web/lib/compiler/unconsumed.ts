@@ -192,7 +192,15 @@ export function unplacedNumbers(text: string, spec: OrderSpec): string[] {
   const placed: number[] = [];
   const e = spec.entry;
   if (e) {
-    placed.push(e.amount.value, e.slippageBps / 100);
+    placed.push(e.amount.value);
+    /*
+     * The DEFAULT slippage is 3%, so counting it unasked let it answer for any
+     * 3 in the sentence: "buy $100 of sol, sell everything at 3x" came back
+     * from the model with no target at all, and the 3 of "3x" was marked as
+     * placed by a slippage nobody mentioned (street exam, 4 Dec 2026). Only
+     * slippage that was said can account for a number.
+     */
+    if (/\bslippage\b|\bslip\b/.test(text)) placed.push(e.slippageBps / 100);
     if (e.tipSol != null) placed.push(e.tipSol);
     if (e.trigger && "value" in e.trigger) placed.push(e.trigger.value);
   }

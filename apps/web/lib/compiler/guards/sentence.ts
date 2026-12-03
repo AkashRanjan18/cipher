@@ -101,6 +101,35 @@ export function guardSentence(said: string, picked: Compiled): Compiled | null {
   const spec = picked.intent.spec;
 
   /*
+   * A BUY THAT NAMES NO COIN. "buy $100" — the model filled in the coin on
+   * screen and bought it (street exam, 4 Dec 2026). The person may well mean
+   * that coin, but they did not say so, and a coin is the one thing never
+   * guessed. Asked, with the coin on screen as the one-tap answer.
+   */
+  const buyClause = s.split(/,(?!\d)|;|\band\b|\bwith\b|\b(?:stop|sell|sl|tp|take|target|trail|then)\b/)[0];
+  const leftover = buyClause
+    .replace(/\$\s*[\d.,]+\s*[km]?|\b[\d.,]+\s*[km]?\b/g, " ")
+    .replace(/\b(hey|sana|pls|please|can|could|you|i|want|wanna|to|me|just|now|quickly|quick|some|worth|of|for|buy|get|grab|ape|put|in|into|a|an|the|dollars?|bucks?|usd|usdc|at|market|okay|ok|yo)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, "");
+  /* No sentence at all (a caller with only the orders) has nothing to check. */
+  if (s.trim() !== "" && spec.entry?.side === "buy" && spec.entry.amount.kind === "usd" && leftover === "") {
+    const token = (spec.entry.token ?? "").toLowerCase();
+    const name = /^(this|it|that|)$/.test(token) ? "this coin" : token.toUpperCase();
+    const coinWordSaid = /^(this|it|that|)$/.test(token) ? "this" : token;
+    const tail = s.slice(buyClause.length).trim();
+    return {
+      version: picked.version,
+      intent: {
+        kind: "clarify",
+        question: `Buy $${spec.entry.amount.value} of which coin? ${name === "this coin" ? "" : `${name} is on screen.`}`.trim(),
+        options: [{ label: `$${spec.entry.amount.value} of ${name}`, sentence: `buy $${spec.entry.amount.value} of ${coinWordSaid}${tail ? ` ${tail}` : ""}` }],
+      },
+      source: picked.source,
+      warnings: [],
+    } as Compiled;
+  }
+
+  /*
    * SIZED IN SOL, FOR ANOTHER COIN. "ape 0.5 sol into this" means spend
    * 0.5 SOL — the most common way memecoins are sized on Axiom — and an
    * order has no amount in SOL yet, so a reader can only turn it into 0.5
