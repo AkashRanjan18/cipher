@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { fetchLiveAccount, liveSwap, type LiveAccount } from "@/lib/live/client";
+import { fetchLiveAccount, type LiveAccount } from "@/lib/live/client";
+import { runLiveOrder } from "@/lib/live/run";
 import { LiveMount } from "@/components/live/live-mount";
 import { SAY_EVENT, sayOf, takeSay } from "@/lib/social/say";
 import { baseSymbol, mintFor } from "@/lib/chain/markets";
@@ -943,39 +944,24 @@ export function Sana({
    *   exits only        binds to the position already held.
    */
   /**
-   * A real swap, signed by the person's own wallet.
-   *
-   * MARKET ORDERS ONLY. A stop or a limit needs something that can sign
-   * while the tab is closed, and nothing can yet — so a sentence that asks
-   * for one is refused WHOLE. Buying now and quietly dropping the stop
-   * would be the bug this product exists not to have.
+   * Real money: lib/live/run.ts, the same code the ticket's buttons run.
+   * Stops, targets and limits are placed with Jupiter, which holds the coins
+   * and fires with the tab closed.
    */
   async function runLive(spec: OrderSpec, sentence: string): Promise<string> {
-    const entry = spec.entry;
-    if (!entry || entry.trigger || spec.exits.length > 0) {
-      return (
-        `${FAILED}With real money I can buy or sell right now, and nothing else yet. ` +
-        `Stops, targets and limits are not live, so I did nothing. Say just the buy or the sell.`
-      );
-    }
     if (!mint) return `${FAILED}${market} can't be traded on cipher.`;
-    const r = await liveSwap({
+    const e = spec.entry;
+    const r = await runLiveOrder({
       mint,
       label: market,
-      side: entry.side,
-      amount: entry.amount,
-      slippageBps: entry.slippageBps,
+      entry: e ? { side: e.side, trigger: e.trigger, amount: e.amount, slippageBps: e.slippageBps } : null,
+      exits: spec.exits,
       said: sentence.slice(0, 280),
       token: await liveToken(),
+      wallet: live.address ?? "",
     });
     refreshLive.current();
-    if (r.kind === "refused") return `${FAILED}${r.message}`;
-    if (r.kind === "unknown") return `${FAILED}${r.message}`;
-    const qty = r.outQty.toLocaleString("en-US", { maximumFractionDigits: 6 });
-    const fee = r.feeUsd > 0 ? ` Fee ${money(r.feeUsd)}.` : "";
-    return entry.side === "buy"
-      ? `Bought ${qty} ${market} for ${money(r.usd)} of SOL.${fee} Real money. solscan.io/tx/${r.signature}`
-      : `Sold ${market} worth ${money(r.usd)} for ${qty} SOL.${fee} Real money. solscan.io/tx/${r.signature}`;
+    return r.ok ? r.text : `${FAILED}${r.text}`;
   }
 
   async function run(spec: OrderSpec, acceptedCost = false, sentence = ""): Promise<string> {

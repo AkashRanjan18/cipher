@@ -3,6 +3,9 @@
 import { useState } from "react";
 import { mintFor } from "@/lib/chain/markets";
 import { usePaperAccount } from "@/lib/account/store";
+import { useLiveAccount } from "@/lib/live/use-live-account";
+import { runLiveOrder } from "@/lib/live/run";
+import { LiveOrders } from "@/components/live/live-orders";
 import { useTriggers } from "@/lib/triggers/store";
 import {
   quote,
@@ -86,6 +89,16 @@ export function Ticket({
 }) {
   const { account, hydrated, trade } = usePaperAccount();
   const { armEntry, armExits } = useTriggers();
+  /*
+   * REAL MONEY for the people the server lists. The buttons then run
+   * lib/live/run.ts, the same code as the prompt bar: a swap signed by the
+   * wallet, and stops, targets and limits placed with Jupiter. The balances
+   * shown are the wallet's, not the paper ledger's.
+   */
+  const { live, refresh: refreshLive, token: liveToken } = useLiveAccount();
+  const real = live.live === true && typeof live.address === "string";
+  /* A real order takes seconds of signing; a second press must not place it twice. */
+  const [sending, setSending] = useState(false);
   const [side, setSide] = useState<Side>("buy");
   const [orderType, setOrderType] = useState<OrderType>("market");
   /* Defaults come from packages/shared, not from a literal here, so the ticket
@@ -163,7 +176,14 @@ export function Ticket({
   const limitGapPct =
     price && limitPrice > 0 ? ((limitPrice - price) / price) * 100 : null;
 
-  const held = mint ? positionOf(account, mint).qty : 0;
+  const liveHolding = real && mint ? live.tokens?.[mint] : undefined;
+  const held = mint
+    ? real
+      ? liveHolding
+        ? Number(liveHolding.amount) / 10 ** liveHolding.decimals
+        : 0
+      : positionOf(account, mint).qty
+    : 0;
   /* A buy spends exactly the dollars typed, fee included (qtyForBudget). */
   const qty = !price
     ? 0
@@ -254,7 +274,8 @@ export function Ticket({
    */
   const qAccepted =
     costly && price && mint ? quote(account, mint, side, qty, price, { depthUsd, symbol: market }) : null;
-  const blocked = hydrated ? (resting ? null : ((qAccepted ?? q)?.refusal ?? null)) : null;
+  /* The paper ledger has nothing to say about a wallet: the server refuses real orders. */
+  const blocked = real ? null : hydrated ? (resting ? null : ((qAccepted ?? q)?.refusal ?? null)) : null;
 
   /* "Wait for a better price": the Limit tab, one percent the right side of
      the market, for the user to adjust. The order then rests and fills only
@@ -266,8 +287,14 @@ export function Ticket({
   }
 
   /** What you can spend on a buy, what the position is worth on a sell. */
-  const available =
-    !hydrated || !price
+  const available = real
+    ? !price || live.sol == null || !live.solUsd
+      ? null
+      : buying
+        ? /* 0.01 SOL stays back for network fees and token accounts. */
+          Math.max(0, (live.sol - 0.01) * live.solUsd)
+        : held * price
+    : !hydrated || !price
       ? null
       : buying
         ? maxSpendUsd(account, mint ?? undefined)
@@ -305,6 +332,43 @@ export function Ticket({
 
   async function submit() {
     if (!price) return;
+
+    if (real) {
+      if (!mint || sending) return;
+      setSending(true);
+      try {
+      const amt = buying
+        ? { kind: "usd" as const, value }
+        : sellAll
+          ? { kind: "percentOfPosition" as const, value: 100 }
+          : { kind: "usd" as const, value };
+      setReceipt({ ok: true, text: "Sending… your wallet signs each step." });
+      const r = await runLiveOrder({
+        mint,
+        label: market,
+        entry: {
+          side,
+          trigger: resting ? { kind: "priceAbsolute", value: limitPrice } : null,
+          amount: amt,
+          slippageBps: costly ? undefined : slippageBps,
+        },
+        exits: buying ? exitRules : [],
+        said: `ticket: ${side} ${sellAll && !buying ? "all" : money(value)} of ${market}${resting ? ` at ${usd(limitPrice)}` : ""}`,
+        token: await liveToken(),
+        wallet: live.address ?? "",
+      });
+      refreshLive();
+      if (r.ok) {
+        setSellAll(false);
+        setAmount("");
+        setRows([]);
+      }
+      setReceipt(r);
+      } finally {
+        setSending(false);
+      }
+      return;
+    }
 
     /*
      * A limit on the wrong side of the market does not trade — it waits.
@@ -802,7 +866,7 @@ export function Ticket({
         // A limit order with no limit price would fall through and submit as
         // a market order — the one substitution a ticket must never make.
         disabled={
-          !tradable || !price || !!blocked || !!exitProblem || value <= 0 || (limiting && limitPrice <= 0)
+          sending || !tradable || !price || !!blocked || !!exitProblem || value <= 0 || (limiting && limitPrice <= 0)
         }
         onClick={() => void submit()}
         /*
@@ -876,6 +940,10 @@ export function Ticket({
         >
           {receipt.text}
         </p>
+      )}
+
+      {real && live.address && (
+        <LiveOrders wallet={live.address} token={liveToken} label={(m) => (m === mint ? market : `${m.slice(0, 4)}…`)} />
       )}
 
     </div>

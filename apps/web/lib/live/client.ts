@@ -49,9 +49,19 @@ function toB64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
+/** Sign a base64 transaction with this tab's wallet, or null if it would not. */
+export async function signBase64(b64: string): Promise<string | null> {
+  if (!signer) return null;
+  try {
+    return toB64(await signer(fromB64(b64)));
+  } catch {
+    return null;
+  }
+}
+
 export type LiveOutcome =
   | { kind: "refused"; message: string }
-  | { kind: "filled"; signature: string; usd: number; feeUsd: number; outQty: number }
+  | { kind: "filled"; signature: string; usd: number; feeUsd: number; outQty: number; outBase: string }
   /* Signed and sent, and no answer came back. Neither a fill nor a refusal. */
   | { kind: "unknown"; message: string };
 
@@ -135,6 +145,7 @@ export async function liveSwap(req: {
         feeUsd: order.feeUsd ?? 0,
         /* What ARRIVED when the execution reports it; the quote otherwise. */
         outQty: r.outAmount ? Number(r.outAmount) / 10 ** outDecimals : (order.out ?? 0),
+        outBase: r.outAmount && /^\d+$/.test(r.outAmount) ? r.outAmount : BigInt(Math.floor((order.out ?? 0) * 10 ** outDecimals)).toString(),
       };
     }
     if (r.unknown) return { kind: "unknown", message: r.error ?? "I can't confirm whether it went through." };
