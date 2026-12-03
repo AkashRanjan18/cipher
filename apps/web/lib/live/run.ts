@@ -22,7 +22,15 @@ import { money } from "../format.ts";
 export interface LiveOrderRequest {
   mint: string;
   label: string;
-  entry: { side: "buy" | "sell"; trigger: Trigger | null; amount: Amount; slippageBps?: number } | null;
+  entry: {
+    side: "buy" | "sell";
+    trigger: Trigger | null;
+    amount: Amount;
+    slippageBps?: number;
+    /* Said in the sentence; Jupiter sets both itself on a real swap. */
+    priority?: "normal" | "high" | "turbo";
+    tipSol?: number | null;
+  } | null;
   exits: ExitRule[];
   said: string;
   /** Privy's token, and the wallet the server says is theirs. */
@@ -71,13 +79,22 @@ export async function runLiveOrder(req: LiveOrderRequest): Promise<LiveResult> {
 
   const r = await liveSwap({ mint, label, side: entry.side, amount: entry.amount, slippageBps: entry.slippageBps, said, token });
   if (r.kind !== "filled") return { ok: false, text: r.message };
+  /*
+   * A WARNING, so it is done and then said (CLAUDE.md): Jupiter's /execute
+   * picks the priority fee and sends with its own MEV protection, so a
+   * named speed or tip is not what set this trade's fee.
+   */
+  const speed =
+    (entry.priority && entry.priority !== "normal") || entry.tipSol != null
+      ? ` Jupiter set the priority fee and MEV protection itself; the ${entry.tipSol != null ? "tip" : `"${entry.priority}" speed`} you named was not applied.`
+      : "";
   const qty = r.outQty.toLocaleString("en-US", { maximumFractionDigits: 6 });
   const fee = r.feeUsd > 0 ? ` Fee ${money(r.feeUsd)}.` : "";
   const done =
     entry.side === "buy"
       ? `Bought ${qty} ${label} for ${money(r.usd)} of SOL.${fee} Real money. solscan.io/tx/${r.signature}`
       : `Sold ${label} worth ${money(r.usd)} for ${qty} SOL.${fee} Real money. solscan.io/tx/${r.signature}`;
-  if (exits.length === 0) return { ok: true, text: done };
+  if (exits.length === 0) return { ok: true, text: done + speed };
 
   const placed = await placeResting(token, wallet, {
     mint,
@@ -90,5 +107,5 @@ export async function runLiveOrder(req: LiveOrderRequest): Promise<LiveResult> {
   if (!placed.placed.length && !placed.unknown.length) {
     return { ok: false, text: `${done} BUT THE STOP AND TARGET WERE NOT PLACED: ${placed.refusal ?? "no answer"} You hold the coins with no exit set.` };
   }
-  return receipt(placed, done);
+  return receipt(placed, done + speed);
 }

@@ -6,6 +6,7 @@ import { usePaperAccount } from "@/lib/account/store";
 import { useLiveAccount } from "@/lib/live/use-live-account";
 import { runLiveOrder } from "@/lib/live/run";
 import { LiveOrders } from "@/components/live/live-orders";
+import { LivePositions } from "@/components/live/live-positions";
 import { useTriggers } from "@/lib/triggers/store";
 import {
   quote,
@@ -99,6 +100,8 @@ export function Ticket({
   const real = live.live === true && typeof live.address === "string";
   /* A real order takes seconds of signing; a second press must not place it twice. */
   const [sending, setSending] = useState(false);
+  /* Bumped after every real trade so the positions panel re-reads at once. */
+  const [traded, setTraded] = useState(0);
   const [side, setSide] = useState<Side>("buy");
   const [orderType, setOrderType] = useState<OrderType>("market");
   /* Defaults come from packages/shared, not from a literal here, so the ticket
@@ -364,6 +367,7 @@ export function Ticket({
         setRows([]);
       }
       setReceipt(r);
+      setTraded((n) => n + 1);
       } finally {
         setSending(false);
       }
@@ -942,6 +946,9 @@ export function Ticket({
         </p>
       )}
 
+      {real && live.address && (
+        <LivePositions wallet={live.address} token={liveToken} version={traded} onTraded={refreshLive} />
+      )}
       {real && live.address && (
         <LiveOrders wallet={live.address} token={liveToken} label={(m) => (m === mint ? market : `${m.slice(0, 4)}…`)} />
       )}

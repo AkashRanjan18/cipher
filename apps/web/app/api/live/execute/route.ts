@@ -5,6 +5,7 @@ import { walletOf } from "@/lib/live/wallet";
 import { liveExecute } from "@/lib/live/jupiter";
 import { hasDb } from "@/lib/db/client";
 import { recordLiveFill } from "@/lib/db/live";
+import { bookAndReport } from "@/lib/live/book";
 
 /**
  * Send a swap the person has signed, and write down what happened.
@@ -29,6 +30,10 @@ export async function POST(request: Request) {
     side?: unknown;
     usd?: unknown;
     said?: unknown;
+    quotedOut?: unknown;
+    feeBps?: unknown;
+    cipherFee?: unknown;
+    startedAt?: unknown;
   };
   try {
     body = await request.json();
@@ -65,10 +70,11 @@ export async function POST(request: Request) {
      happened or not, and a failed insert changes neither. */
   if (hasDb()) {
     try {
-      await recordLiveFill({
+      const wallet = (await walletOf(session.userId)) ?? "";
+      const fillId = await recordLiveFill({
         userId: session.userId,
         at: Date.now(),
-        wallet: (await walletOf(session.userId)) ?? "",
+        wallet,
         mint,
         side,
         inAmount: result.inAmount,
@@ -79,6 +85,9 @@ export async function POST(request: Request) {
         error: result.error,
         said: typeof body.said === "string" ? body.said : null,
       });
+      if (result.ok && fillId != null) {
+        await bookAndReport({ userId: session.userId, wallet, fillId, mint, side, result, body });
+      }
     } catch (e) {
       console.error("[cipher] live fill not recorded:", result.signature, e);
     }

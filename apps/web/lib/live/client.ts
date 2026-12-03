@@ -85,6 +85,9 @@ export async function liveSwap(req: {
     out?: number;
     outDecimals?: number;
     feeUsd?: number;
+    outBase?: string;
+    feeBps?: number;
+    cipherFee?: boolean;
   };
   try {
     const res = await fetch("/api/live/order", {
@@ -107,6 +110,7 @@ export async function liveSwap(req: {
     return { kind: "refused", message: `Not placed (${order.error ?? "no order came back"}). Nothing was traded.` };
   }
 
+  const startedAt = Date.now();
   let signed: Uint8Array;
   try {
     signed = await signer(fromB64(order.transaction));
@@ -126,6 +130,11 @@ export async function liveSwap(req: {
         side: req.side,
         usd: order.usd,
         said: req.said,
+        /* For the execution report only: the quote, the fee rate, the clock. */
+        quotedOut: order.outBase,
+        feeBps: order.feeBps,
+        cipherFee: order.cipherFee,
+        startedAt,
       }),
     });
     const r = (await res.json()) as {

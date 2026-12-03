@@ -106,6 +106,7 @@ export async function POST(request: Request) {
       usd: sized.usd,
       /* What the quote says will arrive, in human units, for the receipt. */
       out: fromBase(order.outAmount, outDecimals),
+      outBase: order.outAmount,
       outDecimals,
       feeBps: order.feeBps,
       /* The fee in dollars, all of it: cipher's and Jupiter's together. */

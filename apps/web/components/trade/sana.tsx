@@ -954,7 +954,7 @@ export function Sana({
     const r = await runLiveOrder({
       mint,
       label: market,
-      entry: e ? { side: e.side, trigger: e.trigger, amount: e.amount, slippageBps: e.slippageBps } : null,
+      entry: e ? { side: e.side, trigger: e.trigger, amount: e.amount, slippageBps: e.slippageBps, priority: e.priority, tipSol: e.tipSol } : null,
       exits: spec.exits,
       said: sentence.slice(0, 280),
       token: await liveToken(),
