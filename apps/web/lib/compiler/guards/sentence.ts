@@ -142,6 +142,39 @@ export function guardSentence(said: string, picked: Compiled): Compiled | null {
   }
 
   /*
+   * A BARE "SELL" OR "BUY". "Sell." — one reader asked what and how much,
+   * the other sold everything, and they agreed often enough for it to go
+   * through (street exam, 4 Dec 2026). With no coin, no size and nothing
+   * else, the sentence says nothing to act on: always asked, never left to
+   * how a model feels that minute.
+   */
+  /* "close" and "exit" alone are not here: they already mean "sell
+     everything" in the grammar (TYPOS in compile.ts), the user's call. */
+  if (/^\s*(sell|buy|sell it|buy it|dump|dump it|ape)\s*[.!?]?\s*$/.test(s) && spec.entry) {
+    const token = (spec.entry.token ?? "").toLowerCase();
+    const coin = /^(this|it|that|)$/.test(token) ? "this coin" : token.toUpperCase();
+    const word = /^(this|it|that|)$/.test(token) ? "this" : token;
+    return {
+      version: picked.version,
+      intent: {
+        kind: "clarify",
+        question: spec.entry.side === "sell" ? `Sell how much of ${coin}?` : `Buy how much of ${coin}?`,
+        options:
+          spec.entry.side === "sell"
+            ? [
+                { label: `All my ${coin}`, sentence: `sell all my ${word}` },
+                { label: `Half my ${coin}`, sentence: `sell half my ${word}` },
+              ]
+            : [],
+        /* A buy's size is never suggested: typed, into the sentence. */
+        ...(spec.entry.side === "buy" ? { fill: { template: `buy {} of ${word}`, expects: "size", example: "$50" } } : {}),
+      },
+      source: picked.source,
+      warnings: [],
+    } as Compiled;
+  }
+
+  /*
    * SIZED IN SOL, FOR ANOTHER COIN. "ape 0.5 sol into this" means spend
    * 0.5 SOL — the most common way memecoins are sized on Axiom — and an
    * order has no amount in SOL yet, so a reader can only turn it into 0.5
