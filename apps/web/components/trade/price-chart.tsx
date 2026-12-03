@@ -453,6 +453,9 @@ export function PriceChart({
          * cent needs five more places, whatever the number in front.
          */
         priceFormatter: (p: number) => {
+          // The bottom margin is room for the volume bars, and the scale
+          // labels it as if price ran on below zero. No price is negative.
+          if (p < 0) return "";
           if (p >= 1_000_000_000) return `${(p / 1_000_000_000).toFixed(2)}B`;
           if (p >= 1_000_000) return `${(p / 1_000_000).toFixed(1)}M`;
           if (p >= 1_000) return `${(p / 1_000).toFixed(1)}k`;
