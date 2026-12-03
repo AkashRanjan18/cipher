@@ -197,7 +197,7 @@ export function MarketSearch({ onSelect }: { onSelect: (symbol: string) => void 
   };
 
   return (
-    <div ref={box} className="relative hidden w-full md:block">
+    <div ref={box} className="relative w-full">
       <div className="flex items-center gap-2 rounded-xl border border-line bg-slate px-3 py-1.5 focus-within:border-action">
         <span aria-hidden className="font-mono text-[12px] text-mute">
           ⌕

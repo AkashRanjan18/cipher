@@ -90,8 +90,9 @@ export function SidePanel({
   symbol: string;
   onSelect: (symbol: string) => void;
   split: "bottom" | "right";
-  onSplit: (s: "bottom" | "right") => void;
-  onCollapse: () => void;
+  /* Both absent on a phone: one panel at a time, nothing to split or fold. */
+  onSplit?: (s: "bottom" | "right") => void;
+  onCollapse?: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("tokens");
   const [filter, setFilter] = useState<Filter>("Trending");
@@ -138,13 +139,15 @@ export function SidePanel({
         ))}
         </div>
 
-        <button
-          onClick={onCollapse}
-          aria-label="Collapse panel"
-          className="panel-toggle panel__collapse-pos font-mono"
-        >
-          «
-        </button>
+        {onCollapse && (
+          <button
+            onClick={onCollapse}
+            aria-label="Collapse panel"
+            className="panel-toggle panel__collapse-pos font-mono"
+          >
+            «
+          </button>
+        )}
       </div>
 
       {tab === "tokens" && (
@@ -211,6 +214,7 @@ export function SidePanel({
           fomo's split buttons, wired to the one split cipher actually has:
           whether the tape sits under the chart or the chart takes the height.
           A control that does nothing is worse than no control. */}
+      {onSplit && (
       <div className="panel__foot shrink-0">
         {(
           [
@@ -229,6 +233,7 @@ export function SidePanel({
           </button>
         ))}
       </div>
+      )}
     </section>
   );
 }

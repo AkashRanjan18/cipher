@@ -375,7 +375,7 @@ function Open({
   if (held.length === 0) {
     return (
       <Quiet>
-        No open positions. Buy something on the ticket above, or tell Sana what you want.
+        No open positions. Buy something on the ticket, or tell Sana what you want.
       </Quiet>
     );
   }

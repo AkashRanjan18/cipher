@@ -1,5 +1,6 @@
 "use client";
 
+import { useTouch } from "@/lib/ui/use-phone";
 import { useEffect, useRef, useState } from "react";
 import { fetchLiveAccount, type LiveAccount } from "@/lib/live/client";
 import { runLiveOrder } from "@/lib/live/run";
@@ -312,6 +313,7 @@ export function Sana({
    * as the user's own turn before the result, and the receipt names the size
    * that actually traded.
    */
+  const touch = useTouch();
   const speech = useSpeech(
     (heard) => {
       const said = heard.trim();
@@ -1670,8 +1672,12 @@ export function Sana({
               speech.transcribing
                 ? "Transcribing…"
                 : speech.listening
-                  ? "Listening — let go of Ctrl when you're done"
-                  : "Hold Ctrl and talk, or type — buy $500 of SOL and stop at 10%"
+                  ? touch
+                    ? "Listening — tap the mic when you're done"
+                    : "Listening — let go of Ctrl when you're done"
+                  : touch
+                    ? "Tap the mic and talk, or type — buy $500 of SOL, stop at 10%"
+                    : "Hold Ctrl and talk, or type — buy $500 of SOL and stop at 10%"
             }
             aria-label="Place a trade"
             className="min-w-0 flex-1 bg-transparent font-sans text-sm text-ink placeholder:text-ink/45 focus:outline-none"
@@ -1782,15 +1788,17 @@ export function Sana({
         * guessable at best, and this one does something people will want on
         * their first session.
         */}
-      <div className="flex justify-center px-1 pt-2">
-        <button
-          onClick={onCollapse}
-          aria-label="Close Sana"
-          className="font-sans text-[10.5px] text-mute transition-colors hover:text-champagne"
-        >
-          Close
-        </button>
-      </div>
+      {onCollapse && (
+        <div className="flex justify-center px-1 pt-2">
+          <button
+            onClick={onCollapse}
+            aria-label="Close Sana"
+            className="font-sans text-[10.5px] text-mute transition-colors hover:text-champagne"
+          >
+            Close
+          </button>
+        </div>
+      )}
     </div>
   );
 }

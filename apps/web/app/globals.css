@@ -1254,3 +1254,22 @@ body {
  */
 .panel .text-up { color: color-mix(in srgb, var(--color-up) 62%, var(--color-ink)); }
 .panel .text-down { color: color-mix(in srgb, var(--color-down) 62%, var(--color-ink)); }
+
+/*
+ * PHONES. iOS Safari zooms the whole page into any text field under 16px
+ * the moment it is tapped, and leaves it zoomed: on a trading screen that
+ * hides the price while you type the amount. 16px is the size it accepts.
+ * Touch screens only, so a narrow desktop window keeps the design's sizes.
+ */
+@media (max-width: 1023px) and (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* A tap should not flash a grey box over buttons on iOS and Android. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}

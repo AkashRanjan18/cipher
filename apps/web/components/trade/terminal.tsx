@@ -19,6 +19,8 @@ import { useMajors } from "./use-majors";
 import { Scroller } from "@/components/ui/scroller";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { NotificationBell } from "@/components/auth/notification-bell";
+import { PhoneShell } from "@/components/trade/phone-shell";
+import { usePhone } from "@/lib/ui/use-phone";
 import { SettingsMenu } from "./settings-menu";
 import { TokenTabs } from "./token-tabs";
 import { Ticket } from "./ticket";
@@ -170,6 +172,7 @@ function TerminalBody({
    * component cannot resize its own sibling.
    */
   const [sanaFolded, setSanaFolded] = useState(false);
+  const phone = usePhone();
   const [pending, startTransition] = useTransition();
   /* Stable by construction (use-live-token.ts), so the []-deps effect below
      may hold it — CLAUDE.md's rule about callbacks on an empty dep list. */
@@ -738,6 +741,199 @@ function TerminalBody({
           .reduce((sum, c) => sum + c.volume * c.close, 0)
       : null;
 
+  /* Shared by the desktop and phone layouts: one chart, one Sana. */
+  const chartPanel = (
+        <section className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-panel">
+          <ChartHeader
+            market={market}
+            icon={token?.icon ?? null}
+            price={last}
+            marketCap={marketCap}
+            change={change}
+            volumeUsd={dayVolumeUsd}
+            /*
+             * An AMM has no order book, so `depth` is null on a Solana market
+             * — but "how much is in the pool" is a real and better answer to
+             * the same question, and Jupiter has been returning it in the
+             * price response all along while the header printed a dash.
+             */
+            depthUsd={onChain ? (openMark?.liquidityUsd ?? null) : depth}
+            interval={interval}
+            onInterval={setInterval}
+            pending={pending}
+            denom={denom}
+            onDenom={setDenom}
+            canMcap={supply !== null}
+            /* Only when there is something to reopen: the chevron IS the
+               panel's absence, so it must not sit there while it is open. */
+            onExpand={panelOpen ? undefined : () => setPanelOpen(true)}
+            zone={zone}
+            onZone={setZone}
+          />
+
+          {/*
+            * A real height again. The column no longer fills the viewport —
+            * it is content inside a scrolling region — so there is nothing for
+            * flex-1 to take a share of.
+            *
+            * data-wheel-lock: the chart owns the wheel over itself. Without it
+            * a zoom also scrolled the region, so the candles came closer and
+            * the whole column slid at the same time. See Scroller.
+            */}
+          {/*
+            * A CROSSFADE, NOT A SNAP.
+            *
+            * Switching coins reads as a blip because three things land on
+            * different frames: the header swaps instantly, the old candles sit
+            * frozen while the fetch is in flight, then setData plus resetView
+            * replaces a thousand bars in one paint. Nothing is broken and it
+            * still feels broken.
+            *
+            * Dimming while the fetch is pending turns that into one motion:
+            * the old series recedes, the new one arrives at full strength.
+            * 180ms out and 260ms back — leaving is quicker than arriving, so
+            * the chart never looks like it is hesitating.
+            *
+            * Opacity only. Moving or scaling the canvas would make the bars
+            * themselves appear to shift, which is the one thing a price chart
+            * must never do.
+            */}
+          <div
+            data-wheel-lock
+            className={`h-[46dvh] min-h-[260px] lg:h-[55vh] lg:min-h-[320px] transition-opacity ${
+              otherMarket ? "opacity-[0.45] duration-150" : "opacity-100 duration-300"
+            } ease-out`}
+          >
+            <PriceChart
+              resetSignal={chartReset}
+              /*
+                * NEVER ANOTHER TOKEN'S BARS. This was the opposite rule, and
+                * the reasoning behind it was sound and the result was not: an
+                * empty chart looks broken, so the previous coin's series was
+                * held and faded until the new one landed.
+                *
+                * What it actually produced was USDC's header, USDC's legend
+                * reading O/H/L/C 0.99974, and SOL's candles underneath on a
+                * price axis reading 100 to 110 — with the right-hand scale
+                * still quoting the last token's dollars for one at $0.0005.
+                * A faded chart is not read as "loading", it is read as the
+                * price of the thing named above it. Being briefly blank is a
+                * smaller lie than being briefly wrong.
+                */
+              candles={otherMarket ? [] : shownCandles}
+              pending={otherMarket}
+              /*
+                * THE KEY NAMES THE MARKET THE BARS CAME FROM, not the row
+                * that is highlighted.
+                *
+                * Those differ for the second between a click and its
+                * response, and this is where the two screenshots came from.
+                * The key changed on the click, so the chart decided it was
+                * looking at a new series and ran setData — with the OLD
+                * candles, the only ones in hand — and then recorded USDC's
+                * key as the identity of SOL's bars. When USDC's series did
+                * arrive the key matched, so it took the update() path and
+                * appended USDC's $1 bars to SOL's $108 history. One series,
+                * two assets, autoscaled from -60 to 140, which is the flat
+                * line in the screenshot.
+                *
+                * Keyed on the data's own market, the two can never disagree.
+                */
+              seriesKey={`${drawnKey}|${denom}`}
+              onNeedOlder={otherMarket ? undefined : loadOlder}
+              /*
+                * NO LIVE PRICE INTO A SERIES THAT IS NOT THIS MARKET'S.
+                *
+                * Redundant now that foreign bars are never drawn, and kept
+                * because it is the second lock on the same door: the chart
+                * once folded one token's price into another's history and
+                * drew a single bar from $0.00253 to $0.02122 — PAID opening
+                * at +738% on wifout's history, every time you clicked a coin.
+                */
+              livePrice={otherMarket || live === undefined ? undefined : live * mult}
+              barSeconds={intervalSeconds(interval)}
+              /* The token's NAME, not its ticker — "Solana" reads as a market
+                 and "SOL" reads as the thing beside it in the header. */
+              name={market.name || market.base}
+              interval={interval}
+              zone={zone}
+            />
+          </div>
+
+          {/*
+            * THE MARK OVERLAYS. It takes no layout space at all.
+            *
+            * It used to be a centred row of its own, so folding the bar
+            * swapped a 90px block for a 60px one rather than removing it — a
+            * gap where the bar had been, with a dot floating in it. Absolute,
+            * so the chart and the table close right up and the mark sits on
+            * whatever happens to be underneath.
+            *
+            * At the bottom edge of the chart because that is exactly where the
+            * bar collapses from: clicking it expands in place rather than
+            * making the page jump to somewhere the mark was not.
+            *
+            * pointer-events-none on the layer, or the full-width strip either
+            * side of the mark would steal clicks from the candles behind it.
+            * Auto back on for the mark itself.
+            */}
+          {/*
+            * ALWAYS RENDERED, scaled to nothing when the bar is open.
+            *
+            * Mounting it on fold would pop it in at full size with no way to
+            * animate the arrival — an element cannot transition from not
+            * existing. It is absolute either way, so keeping it costs no
+            * layout.
+            *
+            * Delays mirror the bar's: appearing waits for the bar to be mostly
+            * gone, disappearing goes first.
+            */}
+          <div
+            aria-hidden={!sanaFolded}
+            className={`pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center transition-all duration-300 ease-out ${
+              sanaFolded
+                ? "scale-100 opacity-100 delay-[120ms]"
+                : "scale-50 opacity-0"
+            }`}
+          >
+            <div className={sanaFolded ? "pointer-events-auto" : ""}>
+              <SanaMark onOpen={() => setSanaFolded(false)} />
+            </div>
+          </div>
+        </section>
+  );
+
+  const sanaBar = (collapse?: () => void) => (
+            <Sana
+              price={last}
+              market={market.base}
+              symbol={symbol}
+              interval={interval}
+              majors={majors}
+              /* The terminal owns the market, the interval and the layout, so
+                 Sana asks rather than sets — a component cannot change its
+                 parent's state, and "show me BTC on the daily" has to work. */
+              onNavigate={(to) => {
+                if (to.symbol) setSymbol(to.symbol);
+                if (to.interval) setInterval(to.interval);
+                if (to.panel) setPanelOpen(true);
+              }}
+              onUi={(action) => {
+                if (action === "collapsePanel") setPanelOpen(false);
+                else if (action === "expandPanel") setPanelOpen(true);
+                else if (action === "splitBottom") setSplit("bottom");
+                else if (action === "splitRight") setSplit("right");
+                else if (action === "resetChart") setChartReset((n) => n + 1);
+              }}
+              depthUsd={depth}
+              onCollapse={collapse}
+            />
+  );
+
+  const tokenTabs = (
+    <TokenTabs token={token} symbol={market.base} mint={onChain ? symbol : null} />
+  );
+
   return (
     /*
      * The engine sits inside the account and outside the UI.
@@ -756,7 +952,12 @@ function TerminalBody({
      * layout must not have — the header and the ticker are meant to be fixed
      * points, and the three columns are meant to move independently.
      */}
-    <div className="terminal-shell relative flex h-dvh flex-col gap-2 overflow-hidden bg-ink p-2">
+    <div
+      className="terminal-shell relative flex h-dvh flex-col gap-1.5 overflow-hidden bg-ink p-1.5 lg:gap-2 lg:p-2"
+      /* An iPhone opened from the Home Screen draws under the notch and the
+         home bar; these keep the header and the tab bar clear of both. */
+      style={{ paddingTop: "max(env(safe-area-inset-top), 6px)", paddingLeft: "max(env(safe-area-inset-left), 6px)", paddingRight: "max(env(safe-area-inset-right), 6px)" }}
+    >
       {/* ---------------- header ---------------- */}
       {/*
         * Sticky, and wrapped.
@@ -781,7 +982,7 @@ function TerminalBody({
       {/* z-30: with a wallpaper on, the frosted blur makes the header its own
           stacking layer, and the settings and account menus that drop out of
           it were painted UNDER the columns below. */}
-      <header className="relative z-30 grid shrink-0 grid-cols-[1fr_minmax(0,28rem)_1fr] items-center gap-3 rounded-2xl border border-line bg-panel px-3 py-2">
+      <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-3 py-2 lg:grid lg:grid-cols-[1fr_minmax(0,28rem)_1fr] lg:gap-3">
         <div className="flex items-center gap-3">
           <a href="/" className="shrink-0 font-display text-xl lowercase text-champagne">
             cipher
@@ -793,11 +994,14 @@ function TerminalBody({
 
         {/* On a platform with more markets than fit a list, search is the
             primary navigation — so it takes the centre. */}
-        <MarketSearch onSelect={setSymbol} />
+        {/* Its own full-width row on a phone, under the logo and buttons. */}
+        <div className="order-last w-full lg:order-none lg:w-auto">
+          <MarketSearch onSelect={setSymbol} />
+        </div>
 
-        <div className="flex items-center justify-end gap-3">
+        <div className="flex items-center justify-end gap-2 lg:gap-3">
           <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 font-sans text-[9px] font-extrabold uppercase tracking-[0.1em] text-accent">
-            Paper money
+            Paper<span className="hidden sm:inline"> money</span>
           </span>
 
           <Cash />
@@ -814,6 +1018,31 @@ function TerminalBody({
       </header>
 
       {/* ---------------- body ---------------- */}
+      {phone ? (
+        <PhoneShell
+          chart={chartPanel}
+          details={tokenTabs}
+          sana={sanaBar()}
+          trade={
+            <>
+              <Ticket price={last} symbol={symbol} market={market.base} depthUsd={depth} />
+              {onChain && <AboutToken token={token} symbol={market.base} />}
+            </>
+          }
+          positions={<Positions />}
+          markets={(picked) => (
+            <SidePanel
+              majors={majors}
+              symbol={symbol}
+              onSelect={(s) => {
+                setSymbol(s);
+                picked();
+              }}
+              split={split}
+            />
+          )}
+        />
+      ) : (
       <div
         ref={bodyRef}
         /* `relative`, so the reopen chevron below anchors to THIS grid rather
@@ -922,164 +1151,7 @@ function TerminalBody({
           * height above a floor.
           */}
         <div className="relative flex flex-col gap-2">
-        <section className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-panel">
-          <ChartHeader
-            market={market}
-            icon={token?.icon ?? null}
-            price={last}
-            marketCap={marketCap}
-            change={change}
-            volumeUsd={dayVolumeUsd}
-            /*
-             * An AMM has no order book, so `depth` is null on a Solana market
-             * — but "how much is in the pool" is a real and better answer to
-             * the same question, and Jupiter has been returning it in the
-             * price response all along while the header printed a dash.
-             */
-            depthUsd={onChain ? (openMark?.liquidityUsd ?? null) : depth}
-            interval={interval}
-            onInterval={setInterval}
-            pending={pending}
-            denom={denom}
-            onDenom={setDenom}
-            canMcap={supply !== null}
-            /* Only when there is something to reopen: the chevron IS the
-               panel's absence, so it must not sit there while it is open. */
-            onExpand={panelOpen ? undefined : () => setPanelOpen(true)}
-            zone={zone}
-            onZone={setZone}
-          />
-
-          {/*
-            * A real height again. The column no longer fills the viewport —
-            * it is content inside a scrolling region — so there is nothing for
-            * flex-1 to take a share of.
-            *
-            * data-wheel-lock: the chart owns the wheel over itself. Without it
-            * a zoom also scrolled the region, so the candles came closer and
-            * the whole column slid at the same time. See Scroller.
-            */}
-          {/*
-            * A CROSSFADE, NOT A SNAP.
-            *
-            * Switching coins reads as a blip because three things land on
-            * different frames: the header swaps instantly, the old candles sit
-            * frozen while the fetch is in flight, then setData plus resetView
-            * replaces a thousand bars in one paint. Nothing is broken and it
-            * still feels broken.
-            *
-            * Dimming while the fetch is pending turns that into one motion:
-            * the old series recedes, the new one arrives at full strength.
-            * 180ms out and 260ms back — leaving is quicker than arriving, so
-            * the chart never looks like it is hesitating.
-            *
-            * Opacity only. Moving or scaling the canvas would make the bars
-            * themselves appear to shift, which is the one thing a price chart
-            * must never do.
-            */}
-          <div
-            data-wheel-lock
-            className={`h-[55vh] min-h-[320px] transition-opacity ${
-              otherMarket ? "opacity-[0.45] duration-150" : "opacity-100 duration-300"
-            } ease-out`}
-          >
-            <PriceChart
-              resetSignal={chartReset}
-              /*
-                * NEVER ANOTHER TOKEN'S BARS. This was the opposite rule, and
-                * the reasoning behind it was sound and the result was not: an
-                * empty chart looks broken, so the previous coin's series was
-                * held and faded until the new one landed.
-                *
-                * What it actually produced was USDC's header, USDC's legend
-                * reading O/H/L/C 0.99974, and SOL's candles underneath on a
-                * price axis reading 100 to 110 — with the right-hand scale
-                * still quoting the last token's dollars for one at $0.0005.
-                * A faded chart is not read as "loading", it is read as the
-                * price of the thing named above it. Being briefly blank is a
-                * smaller lie than being briefly wrong.
-                */
-              candles={otherMarket ? [] : shownCandles}
-              pending={otherMarket}
-              /*
-                * THE KEY NAMES THE MARKET THE BARS CAME FROM, not the row
-                * that is highlighted.
-                *
-                * Those differ for the second between a click and its
-                * response, and this is where the two screenshots came from.
-                * The key changed on the click, so the chart decided it was
-                * looking at a new series and ran setData — with the OLD
-                * candles, the only ones in hand — and then recorded USDC's
-                * key as the identity of SOL's bars. When USDC's series did
-                * arrive the key matched, so it took the update() path and
-                * appended USDC's $1 bars to SOL's $108 history. One series,
-                * two assets, autoscaled from -60 to 140, which is the flat
-                * line in the screenshot.
-                *
-                * Keyed on the data's own market, the two can never disagree.
-                */
-              seriesKey={`${drawnKey}|${denom}`}
-              onNeedOlder={otherMarket ? undefined : loadOlder}
-              /*
-                * NO LIVE PRICE INTO A SERIES THAT IS NOT THIS MARKET'S.
-                *
-                * Redundant now that foreign bars are never drawn, and kept
-                * because it is the second lock on the same door: the chart
-                * once folded one token's price into another's history and
-                * drew a single bar from $0.00253 to $0.02122 — PAID opening
-                * at +738% on wifout's history, every time you clicked a coin.
-                */
-              livePrice={otherMarket || live === undefined ? undefined : live * mult}
-              barSeconds={intervalSeconds(interval)}
-              /* The token's NAME, not its ticker — "Solana" reads as a market
-                 and "SOL" reads as the thing beside it in the header. */
-              name={market.name || market.base}
-              interval={interval}
-              zone={zone}
-            />
-          </div>
-
-          {/*
-            * THE MARK OVERLAYS. It takes no layout space at all.
-            *
-            * It used to be a centred row of its own, so folding the bar
-            * swapped a 90px block for a 60px one rather than removing it — a
-            * gap where the bar had been, with a dot floating in it. Absolute,
-            * so the chart and the table close right up and the mark sits on
-            * whatever happens to be underneath.
-            *
-            * At the bottom edge of the chart because that is exactly where the
-            * bar collapses from: clicking it expands in place rather than
-            * making the page jump to somewhere the mark was not.
-            *
-            * pointer-events-none on the layer, or the full-width strip either
-            * side of the mark would steal clicks from the candles behind it.
-            * Auto back on for the mark itself.
-            */}
-          {/*
-            * ALWAYS RENDERED, scaled to nothing when the bar is open.
-            *
-            * Mounting it on fold would pop it in at full size with no way to
-            * animate the arrival — an element cannot transition from not
-            * existing. It is absolute either way, so keeping it costs no
-            * layout.
-            *
-            * Delays mirror the bar's: appearing waits for the bar to be mostly
-            * gone, disappearing goes first.
-            */}
-          <div
-            aria-hidden={!sanaFolded}
-            className={`pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center transition-all duration-300 ease-out ${
-              sanaFolded
-                ? "scale-100 opacity-100 delay-[120ms]"
-                : "scale-50 opacity-0"
-            }`}
-          >
-            <div className={sanaFolded ? "pointer-events-auto" : ""}>
-              <SanaMark onOpen={() => setSanaFolded(false)} />
-            </div>
-          </div>
-        </section>
+        {chartPanel}
 
         {/*
           * SANA SITS BETWEEN THE CHART AND THE TABLE.
@@ -1114,30 +1186,7 @@ function TerminalBody({
           aria-hidden={sanaFolded}
         >
           <div className="overflow-hidden">
-            <Sana
-              price={last}
-              market={market.base}
-              symbol={symbol}
-              interval={interval}
-              majors={majors}
-              /* The terminal owns the market, the interval and the layout, so
-                 Sana asks rather than sets — a component cannot change its
-                 parent's state, and "show me BTC on the daily" has to work. */
-              onNavigate={(to) => {
-                if (to.symbol) setSymbol(to.symbol);
-                if (to.interval) setInterval(to.interval);
-                if (to.panel) setPanelOpen(true);
-              }}
-              onUi={(action) => {
-                if (action === "collapsePanel") setPanelOpen(false);
-                else if (action === "expandPanel") setPanelOpen(true);
-                else if (action === "splitBottom") setSplit("bottom");
-                else if (action === "splitRight") setSplit("right");
-                else if (action === "resetChart") setChartReset((n) => n + 1);
-              }}
-              depthUsd={depth}
-              onCollapse={() => setSanaFolded(true)}
-            />
+            {sanaBar(() => setSanaFolded(true))}
           </div>
         </div>
 
@@ -1167,7 +1216,7 @@ function TerminalBody({
                   what looksLikeMint() above decides — so a Binance major
                   passes null and the tabs say there is nothing behind the
                   chart rather than showing an empty table. */}
-              <TokenTabs token={token} symbol={market.base} mint={onChain ? symbol : null} />
+              {tokenTabs}
             </div>
           </section>
         )}
@@ -1235,11 +1284,12 @@ function TerminalBody({
           </div>
         </Scroller>
       </div>
+      )}
 
       {/* Sticky to the bottom for the same reason the header is sticky to the
           top: it is the only thing on the page saying what the rest of the
           market is doing. */}
-      <StatusBar majors={majors} onSelect={setSymbol} />
+      {!phone && <StatusBar majors={majors} onSelect={setSymbol} />}
     </div>
     </TriggerProvider>
   );

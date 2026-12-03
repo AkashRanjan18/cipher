@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import localFont from "next/font/local";
 import { Privy } from "./providers/privy";
@@ -47,6 +47,20 @@ const sans = localFont({
 export const metadata: Metadata = {
   title: "cipher",
   description: "From thoughts to trade.",
+  /* Opened from an iPhone's Home Screen: full screen, no Safari bars. */
+  appleWebApp: { capable: true, title: "cipher", statusBarStyle: "black-translucent" },
+};
+
+/*
+ * viewport-fit=cover lets the page use the whole screen around the notch;
+ * the terminal pads itself back in with env(safe-area-inset-*). Zoom is
+ * NOT disabled: people who need it must keep it.
+ */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#06070a",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

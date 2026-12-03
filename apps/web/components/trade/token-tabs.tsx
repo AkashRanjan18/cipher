@@ -136,13 +136,13 @@ function Holders({
 
   if (!mint) {
     return (
-      <p className="empty">
+      <p className="empty sticky left-0 max-w-[calc(100vw-2.5rem)]">
         {symbol} is a chart, not a token — there is no mint behind it and so
         nobody holds it.
       </p>
     );
   }
-  if (!token) return <p className="empty">Looking {symbol} up…</p>;
+  if (!token) return <p className="empty sticky left-0 max-w-[calc(100vw-2.5rem)]">Looking {symbol} up…</p>;
   /*
    * "You do not hold this" is a CLAIM ABOUT YOUR MONEY, so it waits for the
    * account to arrive. Before hydration the ledger is empty by construction —
@@ -150,7 +150,7 @@ function Holders({
    * row rendered a confident denial for anyone holding the coin they were
    * looking at. The same reason the header shows "—" rather than a balance.
    */
-  if (!hydrated) return <p className="empty">Reading your account…</p>;
+  if (!hydrated) return <p className="empty sticky left-0 max-w-[calc(100vw-2.5rem)]">Reading your account…</p>;
 
   const supply =
     token.fdv && token.priceUsd > 0 ? token.fdv / token.priceUsd : null;
@@ -268,7 +268,7 @@ function Holders({
         ) : (
           <tr>
             <td colSpan={5}>
-              <p className="empty">
+              <p className="empty sticky left-0 max-w-[calc(100vw-2.5rem)]">
                 You do not hold {token.symbol || symbol}. Buy some and your
                 position appears here, in the same columns everyone else&rsquo;s
                 will.
