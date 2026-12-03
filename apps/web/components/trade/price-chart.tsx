@@ -459,7 +459,11 @@ export function PriceChart({
           if (p >= 1_000_000_000) return `${(p / 1_000_000_000).toFixed(2)}B`;
           if (p >= 1_000_000) return `${(p / 1_000_000).toFixed(1)}M`;
           if (p >= 1_000) return `${(p / 1_000).toFixed(1)}k`;
-          return p.toFixed(axisPlaces.current);
+          // The places come from the span of the whole series, which history
+          // stretches: a coin that fell from 0.003 to 0.000002 drew its own
+          // price as 0.00000. Every label keeps four significant digits too.
+          const own = p > 0 ? 3 - Math.floor(Math.log10(p)) : 0;
+          return p.toFixed(Math.min(12, Math.max(axisPlaces.current, own)));
         },
       },
       rightPriceScale: { borderColor: LINE },
