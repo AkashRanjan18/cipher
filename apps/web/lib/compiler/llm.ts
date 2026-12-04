@@ -82,6 +82,13 @@ export function providers(env: Record<string, string | undefined> = process.env)
        * guard, and validate.
        */
       model: env.OPENROUTER_MODEL || "openrouter/free",
+      /*
+       * Speed, measured 4 Dec 2026: with no hints a third of the calls ran
+       * past the 8-second limit (363 of a 1,073-sentence exam), which drops
+       * the trader to the grammar alone. Short reasoning, as on Groq, and the
+       * fastest host serving the model.
+       */
+      extra: { reasoning: { effort: "low" }, provider: { sort: "throughput" } },
     });
   }
   return list;
