@@ -1,46 +1,57 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { readBoard, type RelayLaunch } from "@/lib/chain/launches";
+import { openRelay } from "@/components/live-prices/relay-stream";
 
 /**
- * Pump.fun launches from cipher's own relay, about a second after they happen.
+ * Pump.fun launches from cipher's own relay, the moment they happen.
  *
- * Polled, every 1.5s, only while the New column is open. /board is a list
- * the relay already holds in memory, so a read costs it nothing — no chain
- * call, no Helius credit — and the browser talks to the relay directly, the
- * same way the live prices do (use-live-marks.ts). With no relay configured,
- * or the relay down, this returns an empty list and the column is Jupiter's
- * alone, exactly as before.
+ * PUSHED, not polled: the relay sends the whole list on connect and then
+ * each launch as PumpPortal reports it. relay-stream.ts keeps the line up
+ * through relay restarts and dead connections.
+ *
+ * TRUSTED ONLY WHILE THE RELAY VOUCHES FOR IT. Every 2s the relay says
+ * whether its launch feed is alive. If it is not — or the line itself is down
+ * — this returns nothing and the New column is Jupiter's alone, as it was
+ * before the relay existed. A frozen list is never shown as a live one: that
+ * is exactly what happened for 34 hours on 3-4 Dec 2026.
  */
 const RELAY = process.env.NEXT_PUBLIC_PRICE_RELAY ?? "";
 
-export function useLaunches(enabled: boolean, intervalMs = 1_500): RelayLaunch[] {
+/* Past this a launch is Jupiter's to list; the relay row only covers the gap. */
+const KEEP_MS = 30 * 60_000;
+
+export function useLaunches(enabled: boolean): RelayLaunch[] {
   const [rows, setRows] = useState<RelayLaunch[]>([]);
+  const [trusted, setTrusted] = useState(false);
 
   useEffect(() => {
-    if (!enabled || !RELAY) {
-      setRows([]);
-      return;
-    }
-    let alive = true;
-    const load = async () => {
-      try {
-        const res = await fetch(`${RELAY}/board`, { cache: "no-store", signal: AbortSignal.timeout(4_000) });
-        if (!res.ok || !alive) return;
-        const next = readBoard(await res.json());
-        if (alive) setRows(next);
-      } catch {
-        /* A missed poll keeps the last list. Jupiter's rows are still there. */
-      }
-    };
-    void load();
-    const id = setInterval(load, intervalMs);
+    if (!enabled || !RELAY) return;
+    const close = openRelay(RELAY, "/board/stream", {
+      onHealth: (h) => setTrusted(!!h && h.launches),
+      on: {
+        board: (d) => setRows(readBoard(d)),
+        launch: (d) => {
+          const [r] = readBoard({ new: [d] });
+          if (r) setRows((prev) => [r, ...prev.filter((x) => x.mint !== r.mint)].slice(0, 100));
+        },
+        graduated: (d) => {
+          const mint = (d as { mint?: unknown })?.mint;
+          if (typeof mint === "string") setRows((prev) => prev.filter((x) => x.mint !== mint));
+        },
+      },
+    });
     return () => {
-      alive = false;
-      clearInterval(id);
+      close();
+      setTrusted(false);
+      setRows([]);
     };
-  }, [enabled, intervalMs]);
+  }, [enabled]);
 
-  return rows;
+  return useMemo(() => {
+    if (!trusted) return [];
+    const cutoff = Date.now() - KEEP_MS;
+    return rows.filter((r) => r.seenAt >= cutoff);
+  }, [rows, trusted]);
 }

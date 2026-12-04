@@ -81,3 +81,15 @@ test("the board is bounded", () => {
   assert.equal(b.size, 3);
   assert.deepEqual(b.fresh().map((r) => r.mint), ["D", "C", "B"]);
 });
+
+test("the board survives a restart, minus anything over an hour old", () => {
+  const now = 10_000_000;
+  const a = new Board(10);
+  a.apply({ kind: "launch", mint: "OLD", symbol: "O", name: "O" } as never, now - 2 * 60 * 60_000);
+  a.apply({ kind: "launch", mint: "NEW", symbol: "N", name: "N" } as never, now - 60_000);
+  const b = new Board(10);
+  assert.equal(b.load(JSON.parse(JSON.stringify(a.dump())), now), 1);
+  assert.deepEqual(b.fresh().map((r) => r.mint), ["NEW"]);
+  assert.equal(new Board().load("garbage", now), 0);
+  assert.equal(new Board().load(null, now), 0);
+});

@@ -61,6 +61,42 @@ export class Board {
     return [...known, ...other].sort((a, b) => b.graduatedAt - a.graduatedAt).slice(0, limit);
   }
 
+  /*
+   * SURVIVES A RESTART. The board is in memory on purpose, but a restart
+   * (a deploy, a crash, the self-heal in relay.ts) used to empty the New
+   * column for as long as it took launches to refill it. relay.ts writes
+   * this to disk every few seconds and reads it back on start; anything
+   * older than maxAgeMs is left behind, because a list that old is history,
+   * not "just launched".
+   */
+  dump(): { rows: Row[]; orphans: [string, number][] } {
+    return { rows: [...this.rows.values()], orphans: [...this.orphans] };
+  }
+
+  load(saved: unknown, now: number, maxAgeMs = 60 * 60_000): number {
+    const d = saved as { rows?: unknown; orphans?: unknown } | null;
+    if (!d || !Array.isArray(d.rows)) return 0;
+    let n = 0;
+    for (const r of d.rows as Row[]) {
+      if (!r || typeof r.mint !== "string" || typeof r.seenAt !== "number" || now - r.seenAt > maxAgeMs) continue;
+      if (this.rows.has(r.mint)) continue;
+      this.rows.set(r.mint, r);
+      n++;
+    }
+    if (Array.isArray(d.orphans)) {
+      for (const o of d.orphans as [string, number][]) {
+        if (Array.isArray(o) && typeof o[0] === "string" && typeof o[1] === "number" && now - o[1] <= maxAgeMs) this.orphans.set(o[0], o[1]);
+      }
+    }
+    this.trim(this.rows);
+    this.trim(this.orphans);
+    return n;
+  }
+
+  has(mint: string): boolean {
+    return this.rows.has(mint);
+  }
+
   get size(): number {
     return this.rows.size;
   }

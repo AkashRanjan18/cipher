@@ -38,6 +38,9 @@ function fakeWatcher() {
     unwatch: (a) => void set.delete(a),
     get watching() { return set.size; },
     bytes: 0,
+    lastHeard: 0,
+    healthy: true,
+    redials: 0,
     close() {},
   };
   return { w, set };

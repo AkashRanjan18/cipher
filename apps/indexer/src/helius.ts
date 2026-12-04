@@ -11,6 +11,8 @@
  * cipher: one socket, capped at MAX accounts (Helius free: 1,000). Past that the upgrade is a
  * second socket, or Helius's paid streaming.
  */
+import { keep } from "./keeper.ts";
+
 const MAX = 900; // Helius allows 1,000 subscriptions on one socket
 
 /*
@@ -88,6 +90,10 @@ export interface Watcher {
   unwatch(account: string): void;
   readonly watching: number;
   readonly bytes: number;
+  /** When anything last arrived on the line, ms. */
+  readonly lastHeard: number;
+  readonly healthy: boolean;
+  readonly redials: number;
   close(): void;
 }
 
@@ -96,51 +102,51 @@ export function connectHelius(
   onUpdate: (u: Update) => void,
   log: (line: string) => void = () => {},
 ): Watcher {
-  const url = `wss://mainnet.helius-rpc.com/?api-key=${apiKey}`;
   const wanted = new Set<string>();
   /* request id -> account while a subscribe is in flight; then sub id -> account */
   const pending = new Map<number, string>();
   const subOf = new Map<string, number>();
   const accountOf = new Map<number, string>();
-  let ws: WebSocket | null = null;
   let nextId = 1;
-  let backoff = 1000;
-  let closed = false;
   let bytes = 0;
-  let ping: ReturnType<typeof setInterval> | null = null;
+  let send: (text: string) => boolean = () => false;
 
-  const send = (method: string, params: unknown[]) => {
-    if (ws?.readyState !== WebSocket.OPEN) return 0;
+  const call = (method: string, params: unknown[]) => {
     const id = nextId++;
-    ws.send(JSON.stringify({ jsonrpc: "2.0", id, method, params }));
-    return id;
+    return send(JSON.stringify({ jsonrpc: "2.0", id, method, params })) ? id : 0;
   };
 
   const subscribe = (account: string) => {
     /* processed: the earliest moment a validator has the change. The same
        level fomo's screen moves at; a reverted slot is corrected next update. */
-    const id = send("accountSubscribe", [account, { encoding: "base64", commitment: "processed" }]);
+    const id = call("accountSubscribe", [account, { encoding: "base64", commitment: "processed" }]);
     if (id) pending.set(id, account);
   };
 
-  const open = () => {
-    if (closed || ws) return;
-    const sock = new WebSocket(url);
-    ws = sock;
-
-    sock.onopen = () => {
-      backoff = 1000;
+  /*
+   * keeper.ts holds the line. A quiet board can go a minute with no account
+   * changing, so silence alone proves nothing here: every 20s a ping goes out
+   * that Helius always answers (unsubscribing a subscription that does not
+   * exist returns `false`, checked 4 Dec 2026; getHealth is not served on the
+   * socket). Two missed answers and the line is replaced, every account
+   * resubscribed on the new one.
+   */
+  const line = keep({
+    name: "helius",
+    url: `wss://mainnet.helius-rpc.com/?api-key=${apiKey}`,
+    silentMs: 50_000,
+    connectMs: 15_000,
+    ping: { everyMs: 20_000, text: () => JSON.stringify({ jsonrpc: "2.0", id: 0, method: "slotUnsubscribe", params: [0] }) },
+    log,
+    onOpen: (s) => {
+      send = s;
       pending.clear();
       subOf.clear();
       accountOf.clear();
       for (const a of wanted) subscribe(a);
-      /* Helius drops a socket that is silent for ten minutes. */
-      ping = setInterval(() => send("getHealth", []), 30_000);
-      log(`connected, watching ${wanted.size}`);
-    };
-
-    sock.onmessage = (msg) => {
-      const raw = String(msg.data);
+      log(`watching ${wanted.size}`);
+    },
+    onMessage: (raw) => {
       bytes += raw.length;
       let m: any;
       try {
@@ -164,27 +170,13 @@ export function connectHelius(
       }
       /* Unwatched while the subscribe was in flight: undo it. */
       if (!wanted.has(account)) {
-        send("accountUnsubscribe", [m.result]);
+        call("accountUnsubscribe", [m.result]);
         return;
       }
       subOf.set(account, m.result);
       accountOf.set(m.result, account);
-    };
-
-    /* As in pumpportal.ts: the only place that reconnects. */
-    sock.onclose = (ev) => {
-      if (ws === sock) ws = null;
-      if (ping) clearInterval(ping);
-      ping = null;
-      if (closed) return;
-      log(`closed (${ev.code}); retrying in ${backoff / 1000}s`);
-      setTimeout(open, backoff);
-      backoff = Math.min(backoff * 2, 30_000);
-    };
-    sock.onerror = () => {};
-  };
-
-  open();
+    },
+  });
 
   return {
     watch(account) {
@@ -198,7 +190,7 @@ export function connectHelius(
       if (sub === undefined) return;
       subOf.delete(account);
       accountOf.delete(sub);
-      send("accountUnsubscribe", [sub]);
+      call("accountUnsubscribe", [sub]);
     },
     get watching() {
       return wanted.size;
@@ -206,10 +198,15 @@ export function connectHelius(
     get bytes() {
       return bytes;
     },
-    close() {
-      closed = true;
-      if (ping) clearInterval(ping);
-      ws?.close();
+    get lastHeard() {
+      return line.lastHeard;
     },
+    get healthy() {
+      return line.healthy;
+    },
+    get redials() {
+      return line.redials;
+    },
+    close: () => line.close(),
   };
 }

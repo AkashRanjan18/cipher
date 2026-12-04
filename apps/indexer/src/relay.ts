@@ -26,13 +26,14 @@
  * once; the upgrade past one machine is a shared bus (Redis), not a rewrite.
  */
 import { createServer, type ServerResponse } from "node:http";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { connectHelius, rpc, readMany } from "./helius.ts";
 import { connectLaunches } from "./pumpportal.ts";
 import { connectSolUsd } from "./sol-usd.ts";
 import { Board } from "./board.ts";
 import { LivePrices } from "./live-prices.ts";
 import { PoolPrices } from "./pool-prices.ts";
+import { health, shouldRestart, type Health } from "./health.ts";
 
 function env(name: string): string {
   if (process.env[name]) return process.env[name]!;
@@ -50,8 +51,30 @@ const FLUSH_MS = 50;
 
 const key = env("HELIUS_API_KEY");
 const log = (l: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${l}`);
-const sol = connectSolUsd(log);
+const sol = connectSolUsd((l) => log(`[sol-usd] ${l}`));
 const board = new Board();
+const startedAt = Date.now();
+
+/* The board from before the last restart, so a deploy or a self-heal does not
+   empty the New column (see Board.load). A missing or broken file is a
+   fresh start, nothing worse. */
+const BOARD_FILE = new URL("../board.json", import.meta.url);
+try {
+  log(`board: ${board.load(JSON.parse(readFileSync(BOARD_FILE, "utf8")), Date.now())} launches restored`);
+} catch {
+  log("board: starting empty");
+}
+function saveBoard(): void {
+  try {
+    /* Written aside and renamed: a crash mid-write cannot leave half a file. */
+    const tmp = new URL("../board.json.tmp", import.meta.url);
+    writeFileSync(tmp, JSON.stringify(board.dump()));
+    renameSync(tmp, BOARD_FILE);
+  } catch (e) {
+    log(`board: save failed: ${(e as Error).message}`);
+  }
+}
+setInterval(saveBoard, 5_000).unref();
 
 /* ---- what is known: the latest price of every watched mint, in SOL ---- */
 const latest = new Map<string, { sol: number; slot: number }>();
@@ -66,8 +89,11 @@ const curves = new LivePrices(watcher);
 const pools = new PoolPrices(watcher, key);
 
 const recentGraduations: string[] = [];
-connectLaunches((e) => {
+const launches = connectLaunches((e) => {
+  /* PumpPortal can repeat itself across a reconnect: a screen hears each launch once. */
+  const repeat = e.kind === "launch" && board.has(e.mint);
   board.apply(e, Date.now());
+  if (!repeat) announce(e);
   curves.apply(e);
   if (e.kind === "launch") {
     const p = curves.get(e.mint);
@@ -79,6 +105,68 @@ connectLaunches((e) => {
   /* The pool is made in the graduation's own transaction; give it a moment. */
   setTimeout(() => void follow(e.mint), 2000);
 }, (l) => log(`[feed] ${l}`));
+
+/* ---- launch streams: every New column, told the moment a token launches ---- */
+const MAX_STREAMS = 2_000; // a micro VM; past this a screen keeps Jupiter's list
+const boardStreams = new Set<ServerResponse>();
+function boardSnapshot() {
+  const usd = sol.usd;
+  const row = (mint: string) => {
+    const p = latest.get(mint);
+    return p && usd ? { priceSol: p.sol, usd: p.sol * usd, marketCapUsd: p.sol * usd * 1e9, slot: p.slot } : null;
+  };
+  return {
+    new: board.fresh(50).map((r) => ({ mint: r.mint, symbol: r.symbol, name: r.name, uri: r.uri, seenAt: r.seenAt, price: row(r.mint) })),
+    graduated: board.graduated(50).map((g) => ({ mint: g.mint, symbol: g.row?.symbol ?? null, graduatedAt: g.graduatedAt, price: row(g.mint) })),
+  };
+}
+function announce(e: { kind: string; mint: string }): void {
+  if (boardStreams.size === 0) return;
+  const r = e.kind === "launch" ? board.fresh(5).find((x) => x.mint === e.mint) : null;
+  const msg = r
+    ? `event: launch\ndata: ${JSON.stringify({ mint: r.mint, symbol: r.symbol, name: r.name, uri: r.uri, seenAt: r.seenAt, price: null })}\n\n`
+    : `event: graduated\ndata: ${JSON.stringify({ mint: e.mint })}\n\n`;
+  for (const res of boardStreams) res.write(msg);
+}
+
+/* ---- health ---- */
+function signals() {
+  return {
+    now: Date.now(),
+    startedAt,
+    launches: { healthy: launches.healthy, lastHeard: launches.lastHeard, lastLaunch: launches.lastLaunch, redials: launches.redials },
+    helius: { healthy: watcher.healthy, lastHeard: watcher.lastHeard, redials: watcher.redials },
+    solUsd: { usd: sol.usd, updatedAt: sol.updatedAt, streamHealthy: sol.streamHealthy },
+  };
+}
+let current: Health = health(signals());
+const downSince = new Map<string, number>();
+let lastProblems = "";
+setInterval(() => {
+  current = health(signals());
+  const p = current.problems.join("; ");
+  if (p !== lastProblems) log(p ? `UNHEALTHY: ${p}` : "healthy");
+  lastProblems = p;
+  /* The last resort: every feed redials itself, so a feed still down after
+     ten minutes is a failure nobody predicted. Exit and let systemd start a
+     clean process; the board is saved first and comes back with it. */
+  const why = shouldRestart(current, Date.now(), downSince);
+  if (why) {
+    log(`SELF-HEAL: ${why}; restarting`);
+    saveBoard();
+    process.exit(1);
+  }
+}, 2_000).unref();
+const healthEvent = () =>
+  `event: health\ndata: ${JSON.stringify({ ok: current.ok, launches: current.launches, prices: current.prices, solUsd: current.solUsd })}\n\n`;
+
+/* A clean stop (a deploy) saves the board first. */
+for (const sig of ["SIGTERM", "SIGINT"] as const) {
+  process.on(sig, () => {
+    saveBoard();
+    process.exit(0);
+  });
+}
 
 /* ---- screens ---- */
 interface Screen {
@@ -124,8 +212,9 @@ setInterval(() => {
       for (const m of s.mints) enqueue(s, m);
       s.solUsdSent = usd;
     }
-    s.res.write(": ping\n\n");
+    s.res.write(healthEvent());
   }
+  for (const res of boardStreams) res.write(healthEvent());
 }, 2000);
 
 /* ---- following tokens on request ---- */
@@ -253,9 +342,16 @@ createServer((req, res) => {
   const cors = { "access-control-allow-origin": "*" };
 
   if (url.pathname === "/prices") {
+    if (screens.size >= MAX_STREAMS) {
+      res.writeHead(503, { ...cors, "retry-after": "10" });
+      res.end();
+      return;
+    }
     const mints = (url.searchParams.get("mints") ?? "").split(",").filter((m) => MINT.test(m)).slice(0, MAX_PER_SCREEN);
     res.writeHead(200, { ...cors, "content-type": "text/event-stream", "cache-control": "no-cache, no-transform", connection: "keep-alive" });
     res.write("retry: 2000\n\n");
+    res.write(healthEvent());
+    res.on("error", () => screens.delete(s));
     const s: Screen = { res, mints: new Set(mints), queue: new Map(), solUsdSent: sol.usd };
     screens.add(s);
     for (const m of mints) enqueue(s, m);
@@ -265,24 +361,41 @@ createServer((req, res) => {
   }
 
   if (url.pathname === "/board") {
-    const usd = sol.usd ?? 0;
-    const row = (mint: string) => {
-      const p = latest.get(mint);
-      return p ? { priceSol: p.sol, usd: p.sol * usd, marketCapUsd: p.sol * usd * 1e9, slot: p.slot } : null;
-    };
-    res.writeHead(200, { ...cors, "content-type": "application/json" });
-    res.end(JSON.stringify({
-      new: board.fresh(50).map((r) => ({ mint: r.mint, symbol: r.symbol, name: r.name, uri: r.uri, seenAt: r.seenAt, price: row(r.mint) })),
-      graduated: board.graduated(50).map((g) => ({ mint: g.mint, symbol: g.row?.symbol ?? null, graduatedAt: g.graduatedAt, price: row(g.mint) })),
-    }));
+    res.writeHead(200, { ...cors, "content-type": "application/json", "cache-control": "no-store" });
+    res.end(JSON.stringify(boardSnapshot()));
+    return;
+  }
+
+  /*
+   * The New column, pushed. The whole list once on connect, then each launch
+   * the moment PumpPortal reports it, and a health event every 2s so the
+   * screen knows the list is live. Pushed rather than polled: a poll every
+   * 1.5s from a thousand screens is 700 requests a second at a micro VM.
+   */
+  if (url.pathname === "/board/stream") {
+    if (boardStreams.size >= MAX_STREAMS) {
+      res.writeHead(503, { ...cors, "retry-after": "10" });
+      res.end();
+      return;
+    }
+    res.writeHead(200, { ...cors, "content-type": "text/event-stream", "cache-control": "no-cache, no-transform", connection: "keep-alive" });
+    res.write("retry: 2000\n\n");
+    res.write(healthEvent());
+    res.write(`event: board\ndata: ${JSON.stringify(boardSnapshot())}\n\n`);
+    boardStreams.add(res);
+    const drop = () => boardStreams.delete(res);
+    req.on("close", drop);
+    res.on("error", drop);
     return;
   }
 
   if (url.pathname === "/health") {
-    res.writeHead(200, { ...cors, "content-type": "application/json" });
+    /* 503 when anything is wrong: an outside monitor needs nothing but the code. */
+    res.writeHead(current.ok ? 200 : 503, { ...cors, "content-type": "application/json", "cache-control": "no-store" });
     res.end(JSON.stringify({
-      screens: screens.size, priced: latest.size, curves: curves.all().length, pools: pools.size,
-      watching: watcher.watching, solUsd: sol.usd, mb: +(watcher.bytes / 1e6).toFixed(2), uptimeS: Math.round(process.uptime()),
+      ...current,
+      screens: screens.size, boardStreams: boardStreams.size, priced: latest.size, curves: curves.all().length, pools: pools.size,
+      watching: watcher.watching, solUsd: sol.usd, board: board.size, mb: +(watcher.bytes / 1e6).toFixed(2), uptimeS: Math.round(process.uptime()),
     }));
     return;
   }

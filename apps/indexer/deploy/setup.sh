@@ -36,15 +36,21 @@ sudo tee /etc/systemd/system/cipher-relay.service >/dev/null <<UNIT
 Description=cipher price relay
 After=network-online.target
 Wants=network-online.target
+# Never stop trying: the default gives up after 5 restarts in 10s.
+StartLimitIntervalSec=0
 
 [Service]
 User=$USER
 WorkingDirectory=/opt/cipher-relay
 EnvironmentFile=/etc/cipher-relay.env
 Environment=PORT=8787
-ExecStart=/usr/bin/node --experimental-strip-types src/relay.ts
+ExecStart=/usr/bin/node --max-old-space-size=400 --experimental-strip-types src/relay.ts
 Restart=always
 RestartSec=2
+# A leak restarts the relay before it can starve the box (1 GB + 2 GB swap).
+MemoryMax=700M
+# The relay saves its board on SIGTERM; give it a moment, then stop it.
+TimeoutStopSec=10
 
 [Install]
 WantedBy=multi-user.target

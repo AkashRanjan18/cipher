@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import type { Mark } from "@/components/trade/sol-prices";
+import { openRelay } from "./relay-stream";
 
 /**
  * Live prices from cipher's relay, laid over the five-second Jupiter poll.
@@ -12,8 +13,9 @@ import type { Mark } from "@/components/trade/sol-prices";
  * relay, the moment a trade lands. Everything else (24h change, liquidity,
  * and every coin the relay does not price, like SOL itself) stays Jupiter's.
  *
- * If the relay is not configured, or its stream is down, the poll's own
- * prices pass through untouched: the screen is never worse than before.
+ * If the relay is not configured, its line is down, or it reports one of
+ * its own feeds down, the poll's own prices pass through untouched: the
+ * screen is never worse than before.
  *
  * NEXT_PUBLIC_PRICE_RELAY is the relay's address, e.g. http://localhost:8787.
  */
@@ -29,50 +31,54 @@ interface Live {
 
 export function useLiveMarks<C extends { marks: Record<string, Mark> }>(base: C, wanted: string): C {
   const [live, setLive] = useState<Record<string, Live>>({});
-  const [open, setOpen] = useState(false);
+  /* True only while the line is up AND the relay says its chain feed and its
+     SOL rate are both fresh (relay-stream.ts). Anything else: Jupiter's prices. */
+  const [trusted, setTrusted] = useState(false);
 
   useEffect(() => {
     if (!RELAY || !wanted) return;
-    const es = new EventSource(`${RELAY}/prices?mints=${wanted}`);
     let pending: Record<string, Live> = {};
     let timer: ReturnType<typeof setTimeout> | null = null;
-
-    es.onopen = () => setOpen(true);
-    /* EventSource reconnects by itself; until it does, Jupiter's prices show. */
-    es.onerror = () => setOpen(false);
-    es.onmessage = (ev) => {
-      try {
-        for (const p of JSON.parse(ev.data) as { m: string; usd: number; slot: number }[]) {
-          if (typeof p.usd === "number" && Number.isFinite(p.usd) && p.usd > 0) pending[p.m] = { usd: p.usd, slot: p.slot };
-        }
-      } catch {
-        return;
-      }
-      timer ??= setTimeout(() => {
-        timer = null;
-        const batch = pending;
-        pending = {};
-        setLive((prev) => ({ ...prev, ...batch }));
-      }, BATCH_MS);
-    };
-
+    const close = openRelay(RELAY, `/prices?mints=${wanted}`, {
+      onHealth: (h) => setTrusted(!!h && h.prices && h.solUsd),
+      on: {
+        message: (d) => {
+          if (!Array.isArray(d)) return;
+          for (const p of d as { m: string; usd: number; slot: number }[]) {
+            if (typeof p?.m === "string" && typeof p.usd === "number" && Number.isFinite(p.usd) && p.usd > 0 && typeof p.slot === "number") {
+              pending[p.m] = { usd: p.usd, slot: p.slot };
+            }
+          }
+          timer ??= setTimeout(() => {
+            timer = null;
+            const batch = pending;
+            pending = {};
+            setLive((prev) => ({ ...prev, ...batch }));
+          }, BATCH_MS);
+        },
+      },
+    });
     return () => {
-      es.close();
+      close();
       if (timer) clearTimeout(timer);
-      setOpen(false);
+      setTrusted(false);
     };
   }, [wanted]);
 
   return useMemo(() => {
-    if (!open) return base;
+    if (!trusted) return base;
     const watched = new Set(wanted.split(","));
     const marks = { ...base.marks };
     for (const [mint, p] of Object.entries(live)) {
       /* A mint nobody is showing any more keeps no live override. */
       if (!watched.has(mint)) continue;
       const b = base.marks[mint];
+      /* NEWEST SLOT WINS. Both numbers carry the chain slot they were read
+         at; a relay price older than Jupiter's (a quiet token, a lagging
+         line) gives way rather than paint over a fresher one. */
+      if (b && b.blockId > p.slot) continue;
       marks[mint] = { usd: p.usd, change24h: b?.change24h ?? 0, blockId: p.slot, liquidityUsd: b?.liquidityUsd ?? null };
     }
     return { ...base, marks };
-  }, [base, live, open, wanted]);
+  }, [base, live, trusted, wanted]);
 }
