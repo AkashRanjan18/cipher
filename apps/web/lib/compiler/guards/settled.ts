@@ -26,8 +26,13 @@ export function settledQuestion(said: string, grammar: Compiled, model: Compiled
     if (written.includes(usd)) return true;
   }
 
-  if (/\b(whole|entire|full|split|both)\b/.test(q) && spec.exits.length > 1 && !NO_EXIT_SIZE.test(said)) {
-    if (spec.exits.every((x) => x.amount.kind === "percentOfPosition" && x.amount.value === 100)) return true;
+  /* "how should they be sized?", "what amount of SOL?" — for exits, or a
+     sell of "my sol", with no size anywhere in the words: all of it. */
+  if (/\b(whole|entire|full|split|both|sized?|allocat\w*|how much|what amount|how many)\b/.test(q) && !NO_EXIT_SIZE.test(said)) {
+    const all = (a: { kind: string; value: number }) => a.kind === "percentOfPosition" && a.value === 100;
+    if (spec.exits.length > 1 && spec.exits.every((x) => all(x.amount))) return true;
+    const sellsAll = spec.entry?.side === "sell" && all(spec.entry.amount) && /\b(my|all|everything)\b/.test(said);
+    if (sellsAll && spec.exits.length === 0) return true;
   }
   return false;
 }

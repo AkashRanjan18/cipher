@@ -112,3 +112,14 @@ test("the last seven of the 4 Dec exam", () => {
   /* …but not when the sentence did leave it open. */
   assert.equal(choose(compile("buy 500 of sol", SOL), ask("$500 or 500 SOL?"), "buy 500 of sol").intent.kind, "clarify");
 });
+
+test("'how should the stop and take profit be sized?' and 'what amount?' are answered by the words", () => {
+  const ask = (question: string) => ({ ...compile("buy 500 of sol", SOL), intent: { kind: "clarify", question, options: [] } }) as never;
+  for (const st of ["pls buy $100 sol sl 120 tp 180", "Buy $100 of sol, take profit at 180 and stop loss at 120."]) {
+    assert.equal(choose(compile(st, SOL), ask("How should the stop loss and take profit be sized?"), st).intent.kind, "order", st);
+  }
+  assert.equal(choose(compile("i want to sell my sol at 180", SOL), ask("What amount of SOL do you want to sell at $180?"), "i want to sell my sol at 180").intent.kind, "order");
+  /* A size in the words means the question was real. */
+  const half = "buy $100 of sol, sell half at 180, stop at 120";
+  assert.equal(choose(compile(half, SOL), ask("How should the stop be sized?"), half).intent.kind, "clarify");
+});
