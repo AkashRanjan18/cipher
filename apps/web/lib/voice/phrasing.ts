@@ -12,6 +12,10 @@ export function beforeNumbers(text: string): string {
      looks for it, or the size is left with no unit. */
   let t = fixSpelling(text);
 
+  /* "dolasr", "dolars", "dollasr": dollars, two letters swapped past what
+     the one-edit speller reaches. */
+  t = t.replace(/\bdoll?(?:asr|ars|ras|lars|alrs|arss)\b/g, "dollars");
+
   /* "do one thing, buy $40 of sol" — a figure of speech, not a number. */
   t = t.replace(/\bdo\s+one\s+(?:thing|hting|thign)\b\s*,?/g, " ");
 
@@ -85,6 +89,14 @@ export function afterNumbers(text: string): string {
   /* A buy with no coin is the coin on screen: "buy $100", "buy $35 of it". */
   t = t.replace(/\b(buy|ape|grab|get\s+me|put)\s+(\$\d+(?:,\d{3})*(?:\.\d+)?)\s+(?:of|in|into)\s+it\b/g, "$1 $2 of this");
   t = t.replace(/\b(buy|ape|grab|get\s+me)\s+(\$\d+(?:,\d{3})*(?:\.\d+)?)(?![\d.]|,\d)(?=\s*$|\s*[,;]|\s+(?:and|with|stop|then|sell|now)\b)/g, "$1 $2 of this");
+
+  /* "100$ of sol": the sign written after the number. */
+  t = t.replace(/(?<![\w$.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*\$/g, "$$$1");
+
+  /* A whole sentence that is only an amount and a coin, "$50 sol",
+     "100$ of sol pls": the buy box, typed. A sell always says sell. */
+  t = t.replace(/^\s*(?:(?:pls|please|yo|hey sana)\s+)*(\$\d+(?:,\d{3})*(?:\.\d+)?)\s+(?:of\s+|in\s+|worth\s+of\s+)?([a-z][a-z0-9]*)(?:\s+(?:pls|please|now))*\s*[.!]*\s*$/, (m, amt: string, coin: string) =>
+    /^(buy|sell|stop|of|in|now|pls|please|it|this)$/.test(coin) ? m : `buy ${amt} of ${coin}`);
 
   /* "take profit on half" with no price at all is selling half now. */
   if (!/\d/.test(t)) t = t.replace(/\btake\s+(?:profits?|some\s+profits?)\s+(?:on\s+)?(half|a\s+third|a\s+quarter|everything|all)\b/g, "sell $1");

@@ -3,6 +3,7 @@ import { unplacedNumbers, unsupported } from "./unconsumed.ts";
 import { normaliseSpeech } from "../voice/normalise.ts";
 import { guardSentence } from "./guards/sentence.ts";
 import { yesICan } from "./guards/can-you.ts";
+import { settledQuestion } from "./guards/settled.ts";
 
 /**
  * The one sentence cipher says to anything that is not an order — from the
@@ -94,7 +95,7 @@ function decide(grammar: Compiled, model: Compiled | null, text: string): Compil
    * that came with it (the user's rule, 19 Sep 2026). A model question that
    * loses one gives way to the grammar's reading.
    */
-  if (model && model.intent.kind === "clarify") {
+  if (model && model.intent.kind === "clarify" && !(complete(grammar) && grammar.warnings.length === 0 && settledQuestion(said, grammar, model))) {
     const numbers = [...said.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => m[0].replace(/,/g, ""));
     const answers = [
       ...(model.intent.options ?? []).map((o) => o.sentence),

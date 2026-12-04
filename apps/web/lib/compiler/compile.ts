@@ -18,6 +18,7 @@ import { normaliseSpeech } from "../voice/normalise.ts";
 import { fixSpelling } from "../voice/spelling.ts";
 import { canYou, yesICan } from "./guards/can-you.ts";
 import { spellOpenCoin } from "./guards/open-coin.ts";
+import { bareStop } from "./guards/bare-stop.ts";
 import { resolveMarket, namesToken } from "../market/markets.ts";
 
 /**
@@ -582,10 +583,10 @@ export function compile(raw: string, ctx: CompileContext): Compiled {
   /* "can you buy …" is asked, never done: see guards/can-you.ts. */
   const instruction = canYou(raw);
   if (instruction) {
-    const read = compileSentence(instruction, ctx);
+    const read = bareStop(normaliseSpeech(instruction), compileSentence(instruction, ctx), ctx.price);
     return yesICan(raw, read) ?? read;
   }
-  return compileSentence(raw, ctx);
+  return bareStop(normaliseSpeech(raw), compileSentence(raw, ctx), ctx.price);
 }
 
 function compileSentence(raw: string, ctx: CompileContext): Compiled {

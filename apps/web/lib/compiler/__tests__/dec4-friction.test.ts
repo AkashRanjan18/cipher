@@ -93,3 +93,22 @@ test("a sell above the price only waits: up to 10x it is placed with a note, not
   const far = entry("buy $100 of sol at 21");
   assert.ok(validateOrder(far, ctx).some((p) => p.severity === "error"));
 });
+
+test("the last seven of the 4 Dec exam", () => {
+  for (const [said, usd] of [["$50 sol.", 50], ["fifty dollars sol", 50], ["one hundred$ of sol pls", 100], ["by 50 dolasr of sol", 50]] as const) {
+    const e = entry(said).entry!;
+    assert.deepEqual([e.side, e.amount.kind, e.amount.value], ["buy", "usd", usd], said);
+  }
+  /* "sl 10" on a coin at 140 can only be 10%; "sl 120" stays a price. */
+  assert.deepEqual(entry("i want to buy $100 sol sl 10").exits[0].trigger, { kind: "drawdownFromEntry", percent: 10 });
+  assert.equal(entry("buy $100 sol sl 120").exits[0].trigger.kind, "priceAbsolute");
+  assert.equal(entry("buy $100 sol sl $10").exits[0].trigger.kind, "priceAbsolute");
+  /* A question the words already answered gives way to the complete reading. */
+  const ask = (question: string) => ({ ...compile("buy 500 of sol", SOL), intent: { kind: "clarify", question, options: [] } }) as never;
+  const g = compile("buy 2.5k of sol", SOL);
+  assert.equal(choose(g, ask("Do you want $2500 worth of SOL or 2500 SOL tokens?"), "buy 2.5k of sol").intent.kind, "order");
+  const st = "buy $100 of sol with stop at 120 and target at 180";
+  assert.equal(choose(compile(st, SOL), ask("Should the stop and target apply to the whole position or split it?"), st).intent.kind, "order");
+  /* …but not when the sentence did leave it open. */
+  assert.equal(choose(compile("buy 500 of sol", SOL), ask("$500 or 500 SOL?"), "buy 500 of sol").intent.kind, "clarify");
+});
