@@ -9,6 +9,8 @@ import { Scroller } from "@/components/ui/scroller";
 import { useDragScroll } from "@/components/ui/use-drag-scroll";
 import { AlertsList } from "./alerts";
 import { useUniverse, type Feed, type UniverseToken } from "./use-universe";
+import { useLaunches } from "./use-launches";
+import { mergeLaunches } from "@/lib/chain/launches";
 import { CoinMark } from "./coin-mark";
 import { useSolPrices, type Mark } from "./sol-prices";
 import { displayCap, type Lifecycle } from "@/lib/chain/tokens";
@@ -269,7 +271,14 @@ function TokenList({
    * cost is nil — the route caches, and both static filters return before
    * the result is ever read.
    */
-  const universe = useUniverse(query?.feed ?? "organic", query?.stage ?? null);
+  const jupiter = useUniverse(query?.feed ?? "organic", query?.stage ?? null);
+  /* New: cipher's own relay hears a Pump.fun launch in about a second;
+     Jupiter's list arrives 10-25s later and takes over each row once it does. */
+  const launches = useLaunches(filter === "New");
+  const universe =
+    filter === "New" && launches.length > 0
+      ? { ...jupiter, loaded: true, error: null, tokens: mergeLaunches(jupiter.tokens, launches) as UniverseToken[] }
+      : jupiter;
 
   if (filter === "Majors") {
     return <MajorList majors={majors} symbol={symbol} onSelect={onSelect} />;

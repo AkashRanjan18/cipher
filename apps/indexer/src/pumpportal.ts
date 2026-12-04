@@ -25,6 +25,27 @@ export function connectLaunches(
   let backoff = 1000;
   let closed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let heard = Date.now();
+
+  /*
+   * A SOCKET CAN DIE WITHOUT CLOSING. Found 4 Dec 2026: the relay ran for 34
+   * hours with its last launch 34 hours old — the connection was gone and
+   * onclose never fired, so nothing reconnected and the New list froze with
+   * no error anywhere. Pump.fun launches several a minute, so three minutes
+   * of silence means the line is dead: drop it and dial again. The old
+   * socket is detached first, so it can never reconnect a second time.
+   */
+  const SILENT_MS = 180_000;
+  const watchdog = setInterval(() => {
+    if (closed || !ws || Date.now() - heard < SILENT_MS) return;
+    const dead = ws;
+    dead.onclose = dead.onmessage = dead.onerror = null;
+    try { dead.close(); } catch { /* already gone */ }
+    ws = null;
+    log(`silent for ${Math.round((Date.now() - heard) / 1000)}s; reconnecting`);
+    heard = Date.now();
+    open();
+  }, 15_000);
 
   const open = () => {
     if (closed || ws) return;
@@ -33,12 +54,14 @@ export function connectLaunches(
 
     sock.onopen = () => {
       backoff = 1000;
+      heard = Date.now();
       sock.send(JSON.stringify({ method: "subscribeNewToken" }));
       sock.send(JSON.stringify({ method: "subscribeMigration" }));
       log("connected");
     };
 
     sock.onmessage = (msg) => {
+      heard = Date.now();
       let data: unknown;
       try {
         data = JSON.parse(String(msg.data));
@@ -70,6 +93,7 @@ export function connectLaunches(
   return {
     close() {
       closed = true;
+      clearInterval(watchdog);
       if (timer) clearTimeout(timer);
       ws?.close();
     },
