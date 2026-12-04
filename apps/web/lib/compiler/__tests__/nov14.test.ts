@@ -139,7 +139,7 @@ test("a stop moved up into profit does not sell the position", () => {
 
 test("a stop said as a sentence is a stop, not a question about the buy", () => {
   for (const [s, pct] of [
-    ["can you buy me $100 of hype, and make sure i get out when it's down 10 percentage", 10],
+    ["buy me $100 of hype, and make sure i get out when it's down 10 percentage", 10],
     ["buy $50 of bonk and sell it if it drops 15%", 15],
     ["ape 20 bucks into wif, bail if it falls by 25 percent", 25],
   ] as const) {

@@ -161,7 +161,7 @@ test("when no reading has every number, nothing executes and the lost number is 
 test("answering '$ or tokens?' keeps every other part of the sentence", () => {
   // Found live, 19 Sep 2026: the answer bought 5 SOL and both sells vanished.
   const ctx = { symbol: "x", label: "SOL", interval: "1h" as const, hasPosition: false };
-  const said = "buy me 5 solanas and sell 30 percantage at 100 and the rest 70 percentage at 95";
+  const said = "buy me 5 of solana and sell 30 percantage at 100 and the rest 70 percentage at 95";
   const q = compile(said, ctx);
   assert.equal(q.intent.kind, "clarify");
   if (q.intent.kind !== "clarify") return;

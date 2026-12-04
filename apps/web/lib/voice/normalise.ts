@@ -26,6 +26,8 @@
  * thing to type and the grammar rejects it today for want of a $.
  */
 
+import { afterNumbers, beforeNumbers } from "./phrasing.ts";
+
 /* Ones and teens. */
 const UNITS: Record<string, number> = {
   zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7,
@@ -316,6 +318,7 @@ export function normaliseSpeech(raw: string): string {
    */
   t = t.replace(/(^\s*|[,;]\s*|\b(?:and|then)\s+)by\b/g, "$1buy");
 
+  t = beforeNumbers(t);
   t = digitiseNumbers(t);
 
   // "five hundred dollars" → "$500". Also "bucks", and "usd" as spoken.
@@ -386,5 +389,6 @@ export function normaliseSpeech(raw: string): string {
   // sentences, and a full stop mid-order splits nothing useful.
   t = t.replace(/[.](?=\s|$)/g, " ");
 
+  t = afterNumbers(t);
   return t.replace(/\s+/g, " ").trim();
 }

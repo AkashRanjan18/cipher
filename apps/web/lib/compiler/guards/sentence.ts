@@ -154,40 +154,15 @@ export function guardSentence(said: string, picked: Compiled): Compiled | null {
    * One coin per order; the person says them separately. Anything that is a
    * command word after the "and" ("and hold", "and stop at…") is not a coin.
    */
-  const NOT_A_COIN = /^(hold|stop|sell|set|take|trail|put|add|then|wait|keep|also|place|target|tp|sl|cut|exit|get|dump|close|it|that|this|me|my|the|a|an|if|when|once|make|let|sit|ride|forget|leave|watch)$/;
+  const NOT_A_COIN = /^(hold|stop|sell|set|take|trail|trailing|put|add|then|wait|keep|also|place|target|tp|sl|cut|exit|get|dump|close|it|that|this|me|my|the|a|an|if|when|once|make|let|sit|ride|forget|leave|watch)$/;
   const pair = s.match(/\b(?:of|into|in|on)\s+([a-z][a-z0-9]{1,14})\s+(?:and|&|\+|n)\s+([a-z][a-z0-9]{1,14})\b/);
   if (spec.entry?.side === "buy" && pair && pair[1] !== pair[2] && !NOT_A_COIN.test(pair[2])) {
     return say(`One coin per order, so I did nothing. Say each one separately, like "buy $100 of ${pair[1].toUpperCase()}".`);
   }
 
-  /*
-   * A BUY THAT NAMES NO COIN. "buy $100" — the model filled in the coin on
-   * screen and bought it (street exam, 4 Dec 2026). The person may well mean
-   * that coin, but they did not say so, and a coin is the one thing never
-   * guessed. Asked, with the coin on screen as the one-tap answer.
-   */
-  const buyClause = s.split(/,(?!\d)|;|\band\b|\bwith\b|\b(?:stop|sell|sl|tp|take|target|trail|then)\b/)[0];
-  const leftover = buyClause
-    .replace(/\$\s*[\d.,]+\s*[km]?|\b[\d.,]+\s*[km]?\b/g, " ")
-    .replace(/\b(hey|sana|pls|please|can|could|you|i|want|wanna|to|me|just|now|quickly|quick|some|worth|of|for|buy|get|grab|ape|put|in|into|a|an|the|dollars?|bucks?|usd|usdc|at|market|okay|ok|yo)\b/g, " ")
-    .replace(/[^a-z0-9]+/g, "");
-  /* No sentence at all (a caller with only the orders) has nothing to check. */
-  if (s.trim() !== "" && spec.entry?.side === "buy" && spec.entry.amount.kind === "usd" && leftover === "") {
-    const token = (spec.entry.token ?? "").toLowerCase();
-    const name = /^(this|it|that|)$/.test(token) ? "this coin" : token.toUpperCase();
-    const coinWordSaid = /^(this|it|that|)$/.test(token) ? "this" : token;
-    const tail = s.slice(buyClause.length).trim();
-    return {
-      version: picked.version,
-      intent: {
-        kind: "clarify",
-        question: `Buy $${spec.entry.amount.value} of which coin? ${name === "this coin" ? "" : `${name} is on screen.`}`.trim(),
-        options: [{ label: `$${spec.entry.amount.value} of ${name}`, sentence: `buy $${spec.entry.amount.value} of ${coinWordSaid}${tail ? ` ${tail}` : ""}` }],
-      },
-      source: picked.source,
-      warnings: [],
-    } as Compiled;
-  }
+  /* A buy that names no coin ("buy $100") is the coin on screen — the
+     user's rule, 4 Dec 2026. It is written in as "of this" in
+     voice/phrasing.ts, so every reader sees the same coin. */
 
   /*
    * A BARE "SELL" OR "BUY". "Sell." — one reader asked what and how much,

@@ -2,6 +2,7 @@ import type { Compiled } from "@cipher/shared";
 import { unplacedNumbers, unsupported } from "./unconsumed.ts";
 import { normaliseSpeech } from "../voice/normalise.ts";
 import { guardSentence } from "./guards/sentence.ts";
+import { yesICan } from "./guards/can-you.ts";
 
 /**
  * The one sentence cipher says to anything that is not an order — from the
@@ -52,6 +53,9 @@ export function needsModel(grammar: Compiled): boolean {
  */
 export function choose(grammar: Compiled, model: Compiled | null, text = ""): Compiled {
   const picked = decide(grammar, model, text);
+  /* Whichever reader found the order, "can you …" only gets "Yes, I can." */
+  const asked = yesICan(text, picked);
+  if (asked) return asked;
   /*
    * ASKED FOR SOMETHING CIPHER CANNOT DO, AND AN ORDER CAME OUT ANYWAY. Both
    * readers drop what they have no slot for: the grammar bought now for

@@ -103,7 +103,12 @@ for r in ROWS:
         if text.lower() in seen:
             continue
         seen.add(text.lower())
-        rows.append({**r, "text": text, "variant": i > 0})
+        row = {**r, "text": text, "variant": i > 0}
+        # The user's rule, 4 Dec 2026: "can you buy ..." is a question. Sana
+        # answers "Yes, I can." and trades nothing.
+        if re.match(r"^(hey sana |pls |yo )?(can|could) (you|u) ", text.lower()) and r["want"] == "order":
+            row = {**row, "want": "kind:clarify", "expect": None}
+        rows.append(row)
 
 out = pathlib.Path(__file__).with_name("street.jsonl")
 out.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")

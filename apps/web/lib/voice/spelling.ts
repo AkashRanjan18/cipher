@@ -26,12 +26,23 @@ const WORDS = [
   "market", "drops", "falls", "third", "quarter", "worth", "dollars", "sell", "stop loss",
   "trades", "fills", "delete", "losses", "after", "until", "reaches", "below", "above",
   "armed", "gainers", "losers", "trailing", "position", "holding", "holdings",
+  /* Units and numbers, so "50 bukcs" and "fitfy dollars" keep their size —
+     street exam, 4 Dec 2026. */
+  "dollar", "bucks", "tokens", "token", "grand", "million", "thousand", "hundred",
+  "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+  "trail", "close", "double", "doubles", "triple", "minus", "percent",
+  /* The majors by name. A misspelt meme coin is still never guessed: only
+     the coin on screen is matched loosely, in guards/open-coin.ts. */
+  "solana", "ethereum", "bitcoin",
 ].filter((w, i, all) => w.length >= 5 && !w.includes(" ") && all.indexOf(w) === i);
 
-const KNOWN = new Set(WORDS);
+/* Real words one letter away from a listed one, never rewritten:
+   "a fifth" is not "a fifty", "and so forth" is not "forty". */
+const KEEP = ["fifth", "forth", "sixth", "seventh", "eighth", "closed", "closer", "trails", "minute", "minutes", "tokens"];
+const KNOWN = new Set([...WORDS, ...KEEP]);
 
 /** True when a and b differ by one swap of neighbours, one change, one insert or one delete. */
-function oneEdit(a: string, b: string): boolean {
+export function oneEdit(a: string, b: string): boolean {
   if (a === b) return false;
   if (Math.abs(a.length - b.length) > 1) return false;
   if (a.length === b.length) {

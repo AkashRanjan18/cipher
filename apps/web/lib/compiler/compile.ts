@@ -16,6 +16,8 @@ import { unconsumed } from "./unconsumed.ts";
 import { rephrase, leftOpen } from "./rephrase.ts";
 import { normaliseSpeech } from "../voice/normalise.ts";
 import { fixSpelling } from "../voice/spelling.ts";
+import { canYou, yesICan } from "./guards/can-you.ts";
+import { spellOpenCoin } from "./guards/open-coin.ts";
 import { resolveMarket, namesToken } from "../market/markets.ts";
 
 /**
@@ -163,6 +165,18 @@ function ambiguousSize(text: string, label?: string): Compiled | null {
    */
   const major = resolveMarket(token);
   if (!major && !namesToken(token, label)) return null;
+  /*
+   * "BUY 2 SOL" IS TWO SOL. A number written straight against the coin's
+   * name, with no "of", is a count of coins — "buy 0.5 eth", "sell 1 sol",
+   * "buy 500k catboy" (the user's call, 4 Dec 2026: the street exam asked
+   * about every one of these). "buy 500 OF sol" still asks: "of" is how
+   * people say an amount of money. So does a count of a major too large to
+   * be one — 100 SOL or more is a dollar figure said without its sign more
+   * often than it is a $14,000 order.
+   */
+  if (!/\bof\s*$/.test(text.slice(0, (m.index ?? 0) + m[0].length - token.length)) && !(major && Number(number.replace(/,/g, "")) >= 100)) {
+    return null;
+  }
   const upper = major?.base ?? (label ?? token).toUpperCase();
   return ok({
     kind: "clarify",
@@ -565,7 +579,17 @@ function nameTheOpenCoin(text: string, ctx: CompileContext): string {
 }
 
 export function compile(raw: string, ctx: CompileContext): Compiled {
-  const text = nameTheOpenCoin(flatten(raw), ctx);
+  /* "can you buy …" is asked, never done: see guards/can-you.ts. */
+  const instruction = canYou(raw);
+  if (instruction) {
+    const read = compileSentence(instruction, ctx);
+    return yesICan(raw, read) ?? read;
+  }
+  return compileSentence(raw, ctx);
+}
+
+function compileSentence(raw: string, ctx: CompileContext): Compiled {
+  const text = nameTheOpenCoin(spellOpenCoin(flatten(raw), ctx.label), ctx);
   if (!text) return refuse("notUnderstood", "Say what you want and I'll do it.");
 
   /*

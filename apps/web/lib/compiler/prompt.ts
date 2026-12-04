@@ -1,4 +1,6 @@
 import { MARKETS } from "../market/markets.ts";
+import { normaliseSpeech } from "../voice/normalise.ts";
+import { spellOpenCoin } from "./guards/open-coin.ts";
 
 /**
  * What the model is told.
@@ -49,7 +51,10 @@ How people say prices and sizes (read them exactly this way):
 - Never put one clause's number into another clause: a stop's price is never the buy's limit.
 - "sell my SOL", "sell all my SOL", "sell everything" and "close it" with no other size are percentOfPosition 100. Never write the whole holding as a tokens count.
 - If two parts of the sentence give different sizes for the same order ("sell my sol at 100 as a stop and 50% of it": all of it, or half?), return clarify with one option for each reading.
-- A buy must name its coin. "buy $100" with no coin, no "this" and no "it" is clarify, with the open market as an option.`;
+- A buy with no coin ("buy $100", "buy $35 of it") is the open market.
+- A number written straight before a coin's name with no "of" and no "$" is a count of coins: "buy 2 sol" is tokens 2, "buy 0.5 eth" is tokens 0.5, "sell 1 sol" is tokens 1, "buy 500k catboy" is tokens 500000. "buy 500 of sol" (with "of") has no unit: clarify.
+- "a grand" or "2 grand" is usd 1000 or 2000. "2.5k of sol" is usd 2500. "2 and a half" is 2.5.
+- Slang and misspellings mean the word they are close to: "bukcs" and "dollasr" are dollars, "scoop"/"snag" are buy, "get me out of sol" is sell all SOL, "max loss 10%" and "sl 10%" are a stop at -10% from entry, "with a 15% trailing stop" is a trailing stop of 15%, "tp1 160 for 50%" is sell 50% at 160. A cleaned-up copy of the sentence is given under it when it differs; read the order from both.`;
 
 /**
  * The per-request half.
@@ -70,6 +75,9 @@ export function userTurn(
     heldQty?: number;
   },
 ): string {
+  /* The same spelling and slang fixes the grammar reads with, so both
+     readers start from one sentence ("50 bukcs" becomes "$50"). */
+  const cleaned = spellOpenCoin(normaliseSpeech(text), ctx.label);
   return [
     `Open market: ${ctx.label ? `${ctx.label} (${ctx.symbol})` : ctx.symbol}. Interval: ${ctx.interval}.`,
     ctx.price ? `Live price: $${ctx.price}.` : "Live price: unknown.",
@@ -79,5 +87,6 @@ export function userTurn(
     "",
     "Sentence:",
     text,
+    ...(cleaned !== text.toLowerCase().trim() ? ["", "Cleaned up:", cleaned] : []),
   ].join("\n");
 }

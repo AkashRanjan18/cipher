@@ -344,6 +344,8 @@ function checkExitSet(exits: ExitRule[], reference: number | null): Problem[] {
  * percentage ("stop at -60%"), which this does not question.
  */
 const FAR_FROM_MARKET = 0.5;
+/** How far above the price a sell is still taken as meant: ten times. */
+const SELL_ABOVE_LIMIT = 10;
 
 function checkPricesNearMarket(spec: OrderSpec, ctx: ValidationContext): Problem[] {
   if (ctx.price === null || !(ctx.price > 0)) return [];
@@ -381,11 +383,22 @@ function checkPricesNearMarket(spec: OrderSpec, ctx: ValidationContext): Problem
   /* Not on top of the refusal above: a buy at $130 with the market at $80
      is one mistake, and it was being answered twice in one breath — "has to
      be below the current price" and then "61% above the price". */
+  /*
+   * A SELL ABOVE THE PRICE ONLY WAITS. Placed at the wrong price it never
+   * fills, so it cannot lose anything, and "sell all my bonk at 0.00004"
+   * with BONK at 0.00002 is a plain double (street exam, 4 Dec 2026). Up to
+   * ten times the price it is placed and said so; beyond that it is more
+   * likely a misread number than a plan.
+   */
+  const waits = (p: number) => p > market && p / market <= SELL_ABOVE_LIMIT;
   if (limit !== null && far(limit) && !buyAbove) {
+    const sellWaits = spec.entry?.side === "sell" && waits(limit);
     out.push({
-      severity: "error",
+      severity: sellWaits ? "warning" : "error",
       at: "entry",
-      message: `${money(limit)} is ${pct(limit)} ${side(limit)} the price (${money(market)}) — I didn't place it. Say the price you meant.`,
+      message: sellWaits
+        ? `${money(limit)} is ${pct(limit)} above the price (${money(market)}) — placed as you said.`
+        : `${money(limit)} is ${pct(limit)} ${side(limit)} the price (${money(market)}) — I didn't place it. Say the price you meant.`,
     });
   }
 
@@ -401,7 +414,9 @@ function checkPricesNearMarket(spec: OrderSpec, ctx: ValidationContext): Problem
      * now refuses on its own. A far stop below the price still refuses: a
      * stop that only fires after an 80% fall is almost always a misheard one.
      */
-    const named = e.trigger.direction === "above" && p > market;
+    /* Every exit sells, so one above the price is a target that waits —
+       named "target" or not ("take 50% off at 220"). */
+    const named = (e.trigger.direction === "above" && p > market) || waits(p);
     out.push({
       severity: named ? "warning" : "error",
       at: `exit:${e.id}`,

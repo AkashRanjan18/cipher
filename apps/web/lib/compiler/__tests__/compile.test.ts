@@ -175,10 +175,16 @@ test("a sentence nobody can parse says what to try instead", () => {
   assert.ok(out.intent.kind === "refusal" && out.intent.message.includes("$250"));
 });
 
-test("the coin on screen is known by name, plurals included, and still asks $ or tokens", () => {
+test("the coin on screen is known by name, plurals included; a count against its name is coins", () => {
+  /* The user's rule, 4 Dec 2026: "buy 100 bonk" is 100 BONK. "of" still
+     asks, and so does a count of a major too large to be one. */
   const ctx = { symbol: "DezX", label: "BONK", interval: "1h" as const, hasPosition: false };
-  assert.equal(compile("buy 100 bonk", ctx).intent.kind, "clarify");
-  assert.equal(compile("buy me six solanas", { ...ctx, label: "SOL" }).intent.kind, "clarify");
+  const a = compile("buy 100 bonk", ctx).intent;
+  assert.ok(a.kind === "order" && a.spec.entry?.amount.kind === "tokens" && a.spec.entry.amount.value === 100);
+  const b = compile("buy me six solanas", { ...ctx, label: "SOL" }).intent;
+  assert.ok(b.kind === "order" && b.spec.entry?.amount.kind === "tokens" && b.spec.entry.amount.value === 6);
+  assert.equal(compile("buy 100 of bonk", ctx).intent.kind, "clarify");
+  assert.equal(compile("buy 500 sol", { ...ctx, label: "SOL" }).intent.kind, "clarify");
 });
 
 test("a sentence the grammar only half read goes to the model, not to a half order", () => {

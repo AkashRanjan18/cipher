@@ -225,7 +225,7 @@ s("set a stop", SOL, "ask-level", "where")
 s("put a stop loss on it", SOL, "ask-level", "where")
 s("take profit", SOL, "ask-level", "where and how much")
 s("buy $100 of sol with a stop", SOL, "ask-level", "stop where")
-s("buy $100", SOL, "ask-coin?", "coin on screen is SOL - asking is safe")
+o("buy $100", SOL, buy("SOL", usd(100)), "coin-on-screen")  # the user's rule, 4 Dec 2026: no coin named is the coin on screen
 s("buy the dip", SOL, "ask-everything", "how much, where")
 
 # ── L. must REFUSE: cipher cannot do it ──────────────────────────────────────
