@@ -123,3 +123,34 @@ test("'how should the stop and take profit be sized?' and 'what amount?' are ans
   const half = "buy $100 of sol, sell half at 180, stop at 120";
   assert.equal(choose(compile(half, SOL), ask("How should the stop be sized?"), half).intent.kind, "clarify");
 });
+
+test("'take profit on half' with no price is a sell of half now, not a question", () => {
+  const ask = (question: string) => ({ ...compile("buy 500 of sol", SOL), intent: { kind: "clarify", question, options: [] } }) as never;
+  const q = ask("What price or condition should the take profit use for selling half?");
+  for (const st of ["take profit on half", "Take profit on half.", "take some profits off 30%"]) {
+    assert.equal(choose(compile(st, SOL), q, st).intent.kind, "order", st);
+  }
+  /* A price in the words: the question stands. */
+  const at = "take profit on half at 180";
+  assert.equal(choose(compile(at, SOL), q, at).intent.kind, "clarify");
+});
+
+test("the coin on screen misspelt by one moved letter is still that coin; others are not", () => {
+  assert.equal(misspeltOpenCoin("lsoana", "solana"), true);
+  assert.equal(misspeltOpenCoin("sloana", "solana"), true);
+  assert.equal(misspeltOpenCoin("actboy", "catboy"), true);
+  assert.equal(misspeltOpenCoin("stream", "scream"), false); // a changed letter, two real coins
+  assert.equal(misspeltOpenCoin("sonala", "solana"), false); // letters far apart
+  assert.equal(misspeltOpenCoin("lsoan", "solan"), false); // a move only in six letters or more
+});
+
+test("'stop loss at $120' is a stop; asking 'stop or take profit?' is answered by the words", () => {
+  const ask = (question: string) => ({ ...compile("buy 500 of sol", SOL), intent: { kind: "clarify", question, options: [] } }) as never;
+  const q = ask("Is the $120 meant as a stop loss (price below entry) or a take profit (price above entry)?");
+  const st = "Buy $100 of sol, stop loss at $120.";
+  assert.equal(choose(compile(st, SOL), q, st, 140).intent.kind, "order");
+  /* Without the price, or with the "stop" above the market, it still asks. */
+  assert.equal(choose(compile(st, SOL), q, st).intent.kind, "clarify");
+  const above = "buy $100 of sol, stop loss at $160";
+  assert.equal(choose(compile(above, SOL), q, above, 140).intent.kind, "clarify");
+});

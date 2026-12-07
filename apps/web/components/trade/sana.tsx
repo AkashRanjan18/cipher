@@ -637,7 +637,7 @@ export function Sana({
     if (controller.signal.aborted) return;
 
     setTurns((prev) => prev.filter((t) => t.id !== id));
-    dispatch(choose(grammar, answer.unavailable ? null : answer, text));
+    dispatch(choose(grammar, answer.unavailable ? null : answer, text, ctx.price));
   }
 
   function dispatch(compiled: Compiled) {

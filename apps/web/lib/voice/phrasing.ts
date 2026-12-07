@@ -99,6 +99,9 @@ export function afterNumbers(text: string): string {
     /^(buy|sell|stop|of|in|now|pls|please|it|this)$/.test(coin) ? m : `buy ${amt} of ${coin}`);
 
   /* "take profit on half" with no price at all is selling half now. */
-  if (!/\d/.test(t)) t = t.replace(/\btake\s+(?:profits?|some\s+profits?)\s+(?:on\s+)?(half|a\s+third|a\s+quarter|everything|all)\b/g, "sell $1");
+  if (!/\d/.test(t)) t = t.replace(/\btake\s+(?:profits?|some\s+profits?)\s+(?:on\s+|off\s+)?(half|a\s+third|a\s+quarter|everything|all)\b/g, "sell $1");
+  /* "take some profits off 30%": the one number is the share, so it is the
+     same sentence. Whole sentence only — any other number may be a price. */
+  t = t.replace(/^(\s*(?:pls\s+|please\s+)?)take\s+(?:some\s+)?profits?\s+(?:on|off)\s+(\d{1,3}(?:\.\d+)?)\s*%(\s+of\s+(?:it|my\s+[a-z$]+))?(\s*[.!]?\s*)$/, "$1sell $2%$3$4");
   return t;
 }

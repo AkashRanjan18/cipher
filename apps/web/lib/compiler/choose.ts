@@ -52,8 +52,8 @@ export function needsModel(grammar: Compiled): boolean {
  * used if IT is complete; if neither is, nothing executes and the person is
  * told which number could not be placed.
  */
-export function choose(grammar: Compiled, model: Compiled | null, text = ""): Compiled {
-  const picked = decide(grammar, model, text);
+export function choose(grammar: Compiled, model: Compiled | null, text = "", price?: number): Compiled {
+  const picked = decide(grammar, model, text, price);
   /* Whichever reader found the order, "can you …" only gets "Yes, I can." */
   const asked = yesICan(text, picked);
   if (asked) return asked;
@@ -82,7 +82,7 @@ export function choose(grammar: Compiled, model: Compiled | null, text = ""): Co
   return picked;
 }
 
-function decide(grammar: Compiled, model: Compiled | null, text: string): Compiled {
+function decide(grammar: Compiled, model: Compiled | null, text: string, price?: number): Compiled {
   const said = normaliseSpeech(text);
 
   const complete = (c: Compiled | null) =>
@@ -95,7 +95,7 @@ function decide(grammar: Compiled, model: Compiled | null, text: string): Compil
    * that came with it (the user's rule, 19 Sep 2026). A model question that
    * loses one gives way to the grammar's reading.
    */
-  if (model && model.intent.kind === "clarify" && !(complete(grammar) && grammar.warnings.length === 0 && settledQuestion(said, grammar, model))) {
+  if (model && model.intent.kind === "clarify" && !(complete(grammar) && grammar.warnings.length === 0 && settledQuestion(said, grammar, model, price))) {
     const numbers = [...said.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => m[0].replace(/,/g, ""));
     const answers = [
       ...(model.intent.options ?? []).map((o) => o.sentence),

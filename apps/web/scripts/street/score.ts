@@ -91,7 +91,7 @@ function matches(want: Want, g: OrderSpec, screen: string): string | null {
   if (w.entry && g.entry) {
     if (w.entry.side !== g.entry.side) return "side";
     /* "this" / "it" is the coin on screen, as Sana reads it (guards/open-coin.ts). */
-    const got = namesOpenCoin(g.entry.token, screen) ? screen : g.entry.token;
+    const got = namesOpenCoin(g.entry.token, screen, resolveMarket(screen)?.name) ? screen : g.entry.token;
     if (asset(w.entry.asset) !== asset(got)) return `asset (${g.entry.token})`;
     if (!sameAmount(w.entry.amount, g.entry.amount)) return `amount (${JSON.stringify(g.entry.amount)})`;
     if (!sameTrigger(w.entry.trigger, g.entry.trigger ?? null)) return `entry trigger (${JSON.stringify(g.entry.trigger)})`;
@@ -154,7 +154,7 @@ for (const row of rows) {
       reader = out.ok ? "model" : `grammar (model: ${out.reason})`;
       if (pace) await new Promise((r) => setTimeout(r, pace));
     }
-    final = choose(grammar, model, row.text);
+    final = choose(grammar, model, row.text, ctx.price);
     if (final === grammar) reader = reader === "model" ? "grammar (model overruled)" : reader;
   }
   const blocked = downstream(final, row.ctx, row.text);
