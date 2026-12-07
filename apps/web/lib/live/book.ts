@@ -13,6 +13,7 @@ import { fetchPrices } from "../chain/prices.ts";
 import { SOL_MINT } from "../chain/jupiter.ts";
 import { bookLiveFill, recordExecutionReport } from "../db/live-positions.ts";
 import { slippageBps } from "./ledger.ts";
+import { feeSplit } from "./fee-split.ts";
 
 export async function bookAndReport(a: {
   userId: string;
@@ -37,8 +38,8 @@ export async function bookAndReport(a: {
   const now = Date.now();
   const feeBps = typeof a.body.feeBps === "number" ? a.body.feeBps : null;
   const feeUsd = feeBps != null ? (usd * feeBps) / 10_000 : 0;
-  /* Of the total fee, Jupiter's own is 10 bps; the rest is cipher's referral fee. */
-  const jupiterFee = feeBps != null ? (usd * Math.min(feeBps, 10)) / 10_000 : null;
+  /* cipher's share and Jupiter's (lib/live/fee-split.ts). */
+  const split = feeSplit(feeUsd, a.body.cipherFee === true);
 
   if (solUsd > 0 && qty > BigInt(0)) {
     await bookLiveFill({ userId: a.userId, wallet: a.wallet, mint: a.mint, decimals, side: a.side, qty, usd, feeUsd, at: now });
@@ -57,8 +58,8 @@ export async function bookAndReport(a: {
     quotedPriceUsd: coin?.usd ?? null,
     fillPriceUsd: coinQty > 0 && solUsd > 0 ? usd / coinQty : null,
     slippageBps: quoted ? slippageBps(Number(quoted), Number(outAmount)) : null,
-    cipherFeeUsd: feeBps != null && a.body.cipherFee === true ? feeUsd - (jupiterFee ?? 0) : feeBps != null ? 0 : null,
-    jupiterFeeUsd: jupiterFee,
+    cipherFeeUsd: feeBps != null ? split.cipher : null,
+    jupiterFeeUsd: feeBps != null ? split.jupiter : null,
     latencyMs: started && now - started > 0 && now - started < 600_000 ? now - started : null,
   });
 }
