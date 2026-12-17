@@ -1,5 +1,6 @@
 "use client";
 
+import { FeeTagIcon } from "@/components/ui/fee-tag-icon";
 import { useState } from "react";
 import type { Major } from "@/lib/market";
 import { MARKETS, marketOf } from "@/lib/market";
@@ -132,7 +133,7 @@ export function SidePanel({
             role="tab"
             className="navtab"
           >
-            {k === "alerts" && <span className="opacity-70">🔔</span>}
+            {k === "alerts" && <span className="navtab__bell opacity-70">🔔</span>}
             {label}
             {/* An underline rather than a pill: four tabs in 248px cannot each
                 carry a filled background without the row reading as a stack of
@@ -183,7 +184,7 @@ export function SidePanel({
               bands apply ($0.95 on a $100 buy), and a bare "0.50%" was a
               number most trades on this list do not pay. */}
           <div className="promo shrink-0">
-            <span className="text-[13px]">🏷</span>
+            <FeeTagIcon className="text-action" />
             <span>
               <b>0.50% fees from $190</b> · 10% off with a referral code
             </span>

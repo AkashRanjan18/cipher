@@ -235,6 +235,26 @@ test("the amount you can type spends the balance, and is never refused", () => {
   }
 });
 
+test("available is the cash to the cent, and spending it all always works", () => {
+  for (const balance of [10_000, 1_234.56, 500, 201, 150, 20, 7.77, 4.35, 4]) {
+    const a = openAccount(balance);
+    assert.equal(maxSpendUsd(a), balance);
+    for (let i = 1; i <= 2_000; i++) {
+      const mark = i * 0.0137;
+      const qty = qtyForBudget(balance, fillPrice(mark, "buy"));
+      const r = execute(a, { mint: MINT, side: "buy", qty, mark, ts: 1 });
+      if ("refusal" in r) assert.fail(`refused at $${balance}, price ${mark}: ${r.refusal}`);
+      assert.ok(r.account.usdc >= 0 && r.account.usdc < 1e-6, "all spent, never negative");
+    }
+  }
+});
+
+test("a buy a cent over the cash is still refused", () => {
+  const a = openAccount(100);
+  const qty = qtyForBudget(100.01, fillPrice(50, "buy"));
+  assert.match(quote(a, MINT, "buy", qty, 50).refusal ?? "", /you have \$100\.00/);
+});
+
 test("the quote and the execution agree on the price and the fee", () => {
   const a = openAccount(10_000);
   const q = quote(a, MINT, "buy", 10, 100);

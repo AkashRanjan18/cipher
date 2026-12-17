@@ -22,6 +22,14 @@ import type { Amount } from "@cipher/shared";
  * keyed by mint and cost basis moves inside it; nothing else here changes.
  */
 
+/**
+ * How far over the cash a buy may land and still be affordable: a millionth
+ * of a dollar. Budget -> quantity -> cost is a float round trip, and spending
+ * an exact balance came back ~1e-12 over it about one time in fourteen, so
+ * "$4" was refused with "That needs $4.00 with the fee and you have $4.00."
+ */
+const CASH_EPS = 1e-6;
+
 /** Below this many SOL the position is flat. Floating point never lands on 0. */
 export const DUST = 1e-9;
 
@@ -438,7 +446,7 @@ export function quote(
       `${(tolerance / 100).toFixed(2)}%. Trade smaller, or raise the tolerance in settings.`;
   } else if (!Number.isFinite(qty) || qty <= 0) {
     refusal = "That is not an amount.";
-  } else if (side === "buy" && cashUsd > a.usdc) {
+  } else if (side === "buy" && cashUsd > a.usdc + CASH_EPS) {
     refusal = `That needs $${cashUsd.toFixed(2)} with the fee and you have $${a.usdc.toFixed(2)}.`;
   } else if (side === "sell" && qty > positionOf(a, mint).qty + DUST) {
     const held = positionOf(a, mint).qty;
@@ -527,7 +535,8 @@ export function execute(
       qty: held.qty + q.qty,
       costBasis: (held.costBasis * held.qty + cost) / (held.qty + q.qty),
     };
-    next.usdc = a.usdc - cost;
+    /* quote() forgives a float's overrun (CASH_EPS); cash never goes below zero. */
+    next.usdc = Math.max(0, a.usdc - cost);
   } else {
     /*
      * Average cost, so a partial sale books its share of the basis and the
@@ -616,13 +625,13 @@ export function maxBuyUsd(a: Account, mint?: string): number {
  * $9,950.25 as a budget — which then took its own fee out again and stranded
  * about fifty dollars the account could have spent.
  *
- * Built from maxBuyUsd rather than read straight off the balance, so it
- * inherits that function's cent of headroom: the trade it leads to is the one
- * a test already proves is never refused. Rounded down, for the same reason.
+ * It IS the cash, down to the cent, so it matches the Cash figure in the
+ * header. It used to keep a cent back ($9,999.99 beside $10,000.00) because a
+ * budget of the exact balance could be refused over a float error; quote()
+ * now forgives that error (CASH_EPS). Zero when the cash cannot cover a fee.
  */
 export function maxSpendUsd(a: Account, mint?: string): number {
-  const into = maxBuyUsd(a, mint);
-  if (!(into > 0)) return 0;
-  const total = into + feeForAccount(a, into, mint);
-  return Math.max(0, Math.floor(Math.min(total, a.usdc) * 100 - 1e-6) / 100);
+  if (!(maxBuyUsd(a, mint) > 0)) return 0;
+  /* The 1e-6 stops a balance like $4.35 (434.99999… cents) losing a cent. */
+  return Math.floor(a.usdc * 100 + 1e-6) / 100;
 }

@@ -114,7 +114,20 @@ function LinkChip({ href, children }: { href: string; children: React.ReactNode 
   );
 }
 
-export function AboutToken({ token, symbol }: { token: TokenInfo | null; symbol: string }) {
+/*
+ * `name` is the market's own name when cipher has one. Jupiter calls the SOL
+ * mint "Wrapped SOL", so this card disagreed with the chart's "Solana" two
+ * inches above it.
+ */
+export function AboutToken({
+  token,
+  symbol,
+  name,
+}: {
+  token: TokenInfo | null;
+  symbol: string;
+  name?: string;
+}) {
   const [window, setWindow] = useState<WindowKey>("24h");
 
   /*
@@ -159,7 +172,10 @@ export function AboutToken({ token, symbol }: { token: TokenInfo | null; symbol:
           * sentence about somebody's coin would be worse than a blank.
           */}
         <p className="mt-0.5 text-[13px] text-mute">
-          {token.name && token.name !== token.symbol ? token.name : "No description found"}
+          {(() => {
+            const shown = name || token.name;
+            return shown && shown !== token.symbol ? shown : "No description found";
+          })()}
         </p>
       </div>
 

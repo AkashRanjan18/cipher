@@ -144,7 +144,10 @@ export function ChartHeader({
             </div>
           </div>
 
-          <div className="flex w-full min-w-0 items-center gap-[10px] overflow-x-auto [scrollbar-width:none] lg:w-auto lg:overflow-visible">
+          {/* Four across on a phone, never a strip: the sideways scroll cut the
+              fourth card in half and read as a layout bug. app/phone.css
+              shrinks the cards to fit. */}
+          <div className="grid w-full min-w-0 grid-cols-4 gap-1.5 lg:flex lg:w-auto lg:items-center lg:gap-[10px]">
             <Stat label="Market cap" value={compactUsd(marketCap)} />
             <Stat
               label="24H change"

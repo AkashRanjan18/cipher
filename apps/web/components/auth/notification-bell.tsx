@@ -68,8 +68,8 @@ export function NotificationBell() {
     const close = (e: MouseEvent) => {
       if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
     };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
   }, [open]);
 
   async function toggle() {
@@ -102,7 +102,7 @@ export function NotificationBell() {
         )}
       </button>
       {open && (
-        <div className="absolute right-0 top-11 z-50 w-80 rounded-xl border border-line bg-panel p-2 font-sans text-[13px] shadow-xl">
+        <div className="phone-dropdown absolute right-0 top-11 z-50 w-80 rounded-xl border border-line bg-panel p-2 font-sans text-[13px] shadow-xl">
           <div className="flex items-center justify-between px-1 pb-1">
             <span className="text-ash">Notifications</span>
             {(push === "on" || push === "off") && (

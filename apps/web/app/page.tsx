@@ -89,7 +89,10 @@ export default async function Home({
       <div className="landing-scrim" />
 
       <nav className="absolute inset-x-0 top-[clamp(18px,3vh,30px)] z-10 flex items-center justify-between px-[clamp(18px,3.2vw,46px)]">
-        <span className="landing-serif text-[30px] font-bold leading-none tracking-[-0.02em] text-white">
+        {/* Hidden on a phone, where the hero wordmark is the first thing on
+            screen anyway and two of them read as a mistake. The empty span
+            keeps Log in on the right. */}
+        <span className="landing-serif invisible text-[30px] font-bold leading-none tracking-[-0.02em] text-white sm:visible">
           cipher
         </span>
         {/* The real Privy button, not a link. Sizing only, so the header's own

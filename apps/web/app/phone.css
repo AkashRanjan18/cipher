@@ -1,0 +1,68 @@
+/*
+ * PHONE-ONLY OVERRIDES (under 1024px, where the terminal is one column).
+ *
+ * Kept out of globals.css so the desktop rules there stay exactly as they
+ * were: everything in this file is inside a max-width query and cannot reach
+ * a laptop. Imported after globals.css in app/layout.tsx, so these win at
+ * equal specificity.
+ */
+@media (max-width: 1023px) {
+  /* The four stat cards share the row (chart-header.tsx). At 390px each gets
+     ~85px, so the 110px card and its 14/16px type are scaled down to fit. */
+  .chead__stat {
+    min-width: 0;
+    height: 52px;
+    padding: 0 4px;
+  }
+  .chead__stat .label {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .chead__stat .value {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+
+/*
+ * IPHONE ONLY: no zoom when a text box is tapped.
+ *
+ * Safari zooms the whole page into any input whose text is under 16px, and
+ * does not zoom back out. Sana is 14px, search 12.5px, the stop and limit
+ * fields 11-13px, so every tap on them jumped the page. 16px is the size
+ * Safari leaves alone.
+ *
+ * `-webkit-touch-callout` exists only in iOS Safari (and every iOS browser,
+ * which are all Safari underneath), so Android and desktop keep their sizes.
+ */
+@supports (-webkit-touch-callout: none) {
+  /* #tk-amount is the ticket's 30px amount box: already over 16px, and it
+     would shrink if this rule reached it. */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(#tk-amount),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/*
+ * HEADER DROPDOWNS ON A PHONE: full width under the header.
+ *
+ * The gear menu (19rem) and the notifications list (20rem) hang from their
+ * button's right edge. Those buttons sit mid-header, so on a 360px Android
+ * or a 375px iPhone the menu ran off the LEFT edge of the screen — 66px of
+ * it on a 320px screen. Pinned to both sides here instead.
+ *
+ * The top is the header's own height: its safe-area padding (terminal.tsx)
+ * plus 49px of border, padding and the 32px buttons, plus the 8px gap.
+ */
+@media (max-width: 639px) {
+  .phone-dropdown {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    top: calc(max(env(safe-area-inset-top), 6px) + 49px);
+    margin-top: 0;
+  }
+}

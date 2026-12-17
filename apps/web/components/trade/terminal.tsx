@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import type { Candle, Interval } from "@/lib/market";
 import { MARKETS, SYMBOL, intervalSeconds, subscribeCandles, marketOf, type MarketDef } from "@/lib/market";
 import { usd, money } from "@/lib/format";
-import { PaperAccountProvider, usePaperAccount, OPENING_DEPOSIT } from "@/lib/account/store";
-import { TriggerProvider, useTriggers } from "@/lib/triggers/store";
+import { PaperAccountProvider, usePaperAccount } from "@/lib/account/store";
+import { TriggerProvider } from "@/lib/triggers/store";
 import { mintFor, marketByMint } from "@/lib/chain/markets";
 import { displayCap, looksLikeMint } from "@/lib/chain/tokens";
 import { useTokenInfo } from "./use-token-info";
@@ -22,6 +22,7 @@ import { NotificationBell } from "@/components/auth/notification-bell";
 import { PhoneShell } from "@/components/trade/phone-shell";
 import { usePhone } from "@/lib/ui/use-phone";
 import { SettingsMenu } from "./settings-menu";
+import { ResetPaperButton } from "./reset-paper";
 import { TokenTabs } from "./token-tabs";
 import { Ticket } from "./ticket";
 import { AboutToken } from "./about-token";
@@ -1026,7 +1027,7 @@ function TerminalBody({
           trade={
             <>
               <Ticket price={last} symbol={symbol} market={market.base} depthUsd={depth} />
-              {onChain && <AboutToken token={token} symbol={market.base} />}
+              {onChain && <AboutToken token={token} symbol={market.base} name={market.name} />}
             </>
           }
           positions={<Positions />}
@@ -1264,7 +1265,7 @@ function TerminalBody({
             * to buy. Only for a real mint — a Binance major has a chart and no
             * token behind it, so there is nothing to be about.
             */}
-          {onChain && <AboutToken token={token} symbol={market.base} />}
+          {onChain && <AboutToken token={token} symbol={market.base} name={market.name} />}
           {/*
             * LAST IN THE COLUMN, below About and its links.
             *
@@ -1324,9 +1325,7 @@ function TerminalBody({
  * the one number that answers "can I afford this order".
  */
 function Cash() {
-  const { account, hydrated, reset } = usePaperAccount();
-  const { clearAll } = useTriggers();
-  const [confirming, setConfirming] = useState(false);
+  const { account, hydrated } = usePaperAccount();
 
   return (
     <div className="flex items-center gap-3">
@@ -1339,34 +1338,8 @@ function Cash() {
         </div>
       </div>
 
-      {/* Two taps to wipe the account. One tap would be a $10,000 reset next to
-          a live P&L, which people would hit by accident exactly once. */}
-      <button
-        onClick={() => {
-          if (!confirming) {
-            setConfirming(true);
-            window.setTimeout(() => setConfirming(false), 4000);
-            return;
-          }
-          reset();
-          clearAll();
-          setConfirming(false);
-        }}
-        className={`rounded-lg border px-2 py-1 font-sans text-[9.5px] font-bold uppercase tracking-[0.08em] transition-colors ${
-          confirming
-            ? "border-down bg-down/15 text-down"
-            : "border-line text-ash hover:text-champagne"
-        }`}
-      >
-        {/* `$0k?` is what the old label rendered once the opening balance went
-            to zero. The confirmation has to name the number it is wiping TO,
-            because that is the whole question being asked. */}
-        {confirming
-          ? OPENING_DEPOSIT === 0
-            ? "Wipe to $0?"
-            : `Wipe to $${(OPENING_DEPOSIT / 1000).toLocaleString("en-US")}k?`
-          : "Reset"}
-      </button>
+      {/* Phone: behind the gear instead (settings-menu.tsx). */}
+      <ResetPaperButton className="hidden sm:inline-block" />
     </div>
   );
 }

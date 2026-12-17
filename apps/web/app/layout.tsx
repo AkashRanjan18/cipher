@@ -6,6 +6,8 @@ import { LoginModalProvider } from "@/components/auth/login-modal";
 import { EnsureWallet } from "@/components/auth/ensure-wallet";
 import { ReferralCapture } from "@/components/auth/referral-capture";
 import "./globals.css";
+import "./phone.css";
+import "./panel.css";
 
 /*
  * Caacupé One by Magdalena Alonso Rebollo, OFL.
@@ -61,6 +63,13 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: "#06070a",
+  /*
+   * Android Chrome draws the keyboard OVER the page by default, which hides
+   * anything pinned to the bottom — Sana's bar is exactly there. This makes
+   * the page shrink above the keyboard instead. iPhone ignores it and already
+   * scrolls the focused box into view.
+   */
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

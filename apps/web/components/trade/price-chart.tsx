@@ -136,6 +136,13 @@ const DEFAULT_BAR_SPACING = 9;
  */
 const RIGHT_OFFSET = 12;
 
+/*
+ * On a phone, 12 empty bars is a third of the plot: 108px of nothing beside
+ * a 390px screen's price axis. Four still keeps the live label off the
+ * forming candle, which is the only job the gap has.
+ */
+const rightOffsetFor = (width: number) => (width < 640 ? 4 : RIGHT_OFFSET);
+
 const volumeColor = (c: Candle, up: string, down: string) =>
   c.close >= c.open ? wash(up, VOLUME_ALPHA) : wash(down, VOLUME_ALPHA);
 
@@ -385,7 +392,10 @@ export function PriceChart({
   const resetView = useCallback(() => {
     const ts = chart.current?.timeScale();
     if (!ts) return;
-    ts.applyOptions({ barSpacing: DEFAULT_BAR_SPACING, rightOffset: RIGHT_OFFSET });
+    ts.applyOptions({
+      barSpacing: DEFAULT_BAR_SPACING,
+      rightOffset: rightOffsetFor(box.current?.clientWidth ?? 1024),
+    });
     ts.scrollToRealTime();
   }, []);
 
@@ -471,7 +481,7 @@ export function PriceChart({
         borderColor: LINE,
         timeVisible: true,
         barSpacing: DEFAULT_BAR_SPACING,
-        rightOffset: RIGHT_OFFSET,
+        rightOffset: rightOffsetFor(box.current.clientWidth),
       },
       autoSize: true,
     });
@@ -490,6 +500,10 @@ export function PriceChart({
       priceFormat: { type: "volume" },
       // Its own scale, so volume does not squash the price series.
       priceScaleId: "volume",
+      // Its last value was drawn as a label on the PRICE axis ("1.1M" over
+      // 54.00), where it reads as a price. Volume is in the legend instead.
+      lastValueVisible: false,
+      priceLineVisible: false,
     });
     /*
      * HOW MUCH OF THE PANE THE PRICES OCCUPY, which is what decides how long a

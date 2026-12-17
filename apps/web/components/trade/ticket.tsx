@@ -1,5 +1,6 @@
 "use client";
 
+import { FeeTagIcon } from "@/components/ui/fee-tag-icon";
 import { useState } from "react";
 import { mintFor } from "@/lib/chain/markets";
 import { usePaperAccount } from "@/lib/account/store";
@@ -253,6 +254,7 @@ export function Ticket({
    * share of the trade; with nothing typed it states the rate and where it
    * starts, and the tooltip beside it carries every band.
    */
+  const [feeInfo, setFeeInfo] = useState(false);
   const feeBase = buying ? intoPool : price ? qty * price : 0;
   const feeLine =
     cipherFee > 0 && feeBase > 0
@@ -601,7 +603,9 @@ export function Ticket({
             className="min-w-0 flex-1 bg-transparent font-display text-[30px] leading-none tabular-nums text-champagne placeholder:text-mute focus:outline-none"
           />
           <span className="shrink-0 text-[14px] tabular-nums text-mute">
-            {price && qty > 0 ? `${qty.toFixed(4)} ${market}` : "Enter amount"}
+            {/* Blank until there is a quantity: the "0" in the box already
+                asks for an amount, and saying it twice crowded the field. */}
+            {price && qty > 0 ? `${qty.toFixed(4)} ${market}` : ""}
           </span>
         </div>
       </div>
@@ -909,24 +913,32 @@ export function Ticket({
         * already written against the fee strip in the left panel.
         */}
       <div className="-mt-0.5 flex items-center gap-2 px-1.5">
-        <span className="text-[13px]">🏷</span>
+        <FeeTagIcon className="text-action" />
         <span className="text-[13px] font-semibold text-action">
           {feeLine}{" "}
           <span className="font-normal text-ash">
             {account.feeDiscount ? "· referral discount applied" : "· 10% off with a referral code"}
           </span>
         </span>
-        <span
-          className="ml-auto cursor-help font-mono text-[15px] text-ash"
-          title={
-            mint && MAJOR_MINTS.has(mint)
-              ? "SOL, BTC and ETH: 0.05% from $1,000; under $1,000 the usual fee, capped at $0.50. A referral code takes 10% off."
-              : "Under $5: $0.10 · $5–$47.50: 2% · $47.50–$190: $0.95 · $190 and up: 0.50%. A referral code takes 10% off."
-          }
+        {/* A button, not a hover tooltip: phones have no hover, so the
+            fee bands behind a `title` were unreachable on every phone. */}
+        <button
+          type="button"
+          onClick={() => setFeeInfo((o) => !o)}
+          aria-expanded={feeInfo}
+          aria-label="How the fee is worked out"
+          className={`ml-auto font-mono text-[15px] ${feeInfo ? "text-champagne" : "text-ash"}`}
         >
           ⓘ
-        </span>
+        </button>
       </div>
+      {feeInfo && (
+        <p className="-mt-1 px-1.5 font-sans text-[12px] leading-relaxed text-ash">
+          {mint && MAJOR_MINTS.has(mint)
+            ? "SOL, BTC and ETH: 0.05% from $1,000; under $1,000 the usual fee, capped at $0.50. A referral code takes 10% off."
+            : "Under $5: $0.10 · $5–$47.50: 2% · $47.50–$190: $0.95 · $190 and up: 0.50%. A referral code takes 10% off."}
+        </p>
+      )}
 
       {/* The refusal shows even while the button is disabled — a dead button
           with no reason beside it is the worst state a ticket has. */}

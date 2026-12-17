@@ -1198,8 +1198,8 @@ export function Sana({
       if (last?.choices && !last.resolved) return;
       setOpen(false);
     };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
   }, [open, turns]);
 
   function resolve(id: number, answer: string) {
@@ -1677,10 +1677,12 @@ export function Sana({
                 ? "Transcribing…"
                 : speech.listening
                   ? touch
-                    ? "Listening — tap the mic when you're done"
+                    ? "Listening — tap mic to stop"
                     : "Listening — let go of Ctrl when you're done"
                   : touch
-                    ? "Tap the mic and talk, or type — buy $500 of SOL, stop at 10%"
+                    ? /* A phone shows ~22 characters of this; the long version
+                         was cut at "Tap the mic and talk,". */
+                      "Talk or type an order"
                     : "Hold Ctrl and talk, or type — buy $500 of SOL and stop at 10%"
             }
             aria-label="Place a trade"
@@ -1796,10 +1798,9 @@ export function Sana({
         <div className="flex justify-center px-1 pt-2">
           <button
             onClick={onCollapse}
-            aria-label="Close Sana"
             className="font-sans text-[10.5px] text-mute transition-colors hover:text-champagne"
           >
-            Close
+            Hide Sana
           </button>
         </div>
       )}

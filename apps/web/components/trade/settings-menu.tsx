@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { WALLPAPERS } from "@/lib/wallpapers";
 import { useWallpaper } from "@/components/ui/use-wallpaper";
+import { ResetPaperButton } from "./reset-paper";
 
 /**
  * Terminal settings, behind the gear in the header.
@@ -23,17 +24,20 @@ export function SettingsMenu() {
   const [wallpaper, setWallpaper] = useWallpaper();
   const box = useRef<HTMLDivElement>(null);
 
-  /* Same closing rules as the account menu beside it. */
+  /* Same closing rules as the account menu beside it. pointerdown, not
+     mousedown: iPhone Safari sends no mouse event for a tap on a plain area
+     of the page, so a mousedown listener never heard the tap and the menu
+     stayed open. Pointer events fire for every touch, on every platform. */
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", onDown);
+    document.addEventListener("pointerdown", onDown);
     window.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("pointerdown", onDown);
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);
@@ -59,7 +63,7 @@ export function SettingsMenu() {
         <div
           role="dialog"
           aria-label="Settings"
-          className="absolute right-0 top-full z-40 mt-2 w-[19rem] rounded-xl border border-line bg-ink p-3 shadow-2xl"
+          className="phone-dropdown absolute right-0 top-full z-40 mt-2 w-[19rem] rounded-xl border border-line bg-ink p-3 shadow-2xl"
         >
           <div className="flex items-baseline justify-between">
             <span className="font-sans text-[10px] font-bold uppercase tracking-[0.11em] text-ash">
@@ -94,6 +98,15 @@ export function SettingsMenu() {
                 </button>
               );
             })}
+          </div>
+
+          {/* Phone only: the header has no room for Reset beside Log in, and
+              there it was one mis-tap from wiping the account. */}
+          <div className="mt-3 flex items-center justify-between border-t border-line pt-3 sm:hidden">
+            <span className="font-sans text-[10px] font-bold uppercase tracking-[0.11em] text-ash">
+              Paper account
+            </span>
+            <ResetPaperButton />
           </div>
         </div>
       )}
