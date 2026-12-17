@@ -128,7 +128,10 @@ const onlyAt = argv.indexOf("--only");
 const onlyRe = onlyAt === -1 ? null : new RegExp(argv[onlyAt + 1], "i");
 const paceAt = argv.indexOf("--pace");
 const pace = paceAt === -1 ? (useModel ? 9_000 : 0) : Number(argv[paceAt + 1]);
-const rows: Row[] = readFileSync(resolve(import.meta.dirname, "street.jsonl"), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
+/* --file <name>: another exam in this folder, e.g. fresh.jsonl (see fresh.py). */
+const fileAt = argv.indexOf("--file");
+const examFile = fileAt === -1 ? "street.jsonl" : argv[fileAt + 1];
+const rows: Row[] = readFileSync(resolve(import.meta.dirname, examFile), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
   /* --only <regex>: re-run just the sentences a fix was for, by text or tag. */
   .filter((r: Row) => onlyRe === null || onlyRe.test(r.text) || onlyRe.test(r.tag));
 const checks = { agreed: 0, disagreed: 0, unchecked: 0 };
@@ -188,6 +191,6 @@ ${report
 <td><pre>${esc(r.row.want === "order" ? JSON.stringify(r.row.expect) : r.row.want + (r.row.why ? ": " + r.row.why : ""))}</pre></td>
 <td><pre>${esc(JSON.stringify(r.got))}</pre></td><td>${esc(r.note)}<br><small>${esc(r.reader)}</small></td></tr>`)
   .join("\n")}</table>`;
-const outPath = resolve(import.meta.dirname, `results-${useModel ? "model" : "grammar"}.html`);
+const outPath = resolve(import.meta.dirname, `results-${examFile === "street.jsonl" ? "" : examFile.replace(/\.jsonl$/, "") + "-"}${useModel ? "model" : "grammar"}.html`);
 writeFileSync(outPath, html);
 console.log(`\nresults page: ${outPath}`);

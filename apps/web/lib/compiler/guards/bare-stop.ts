@@ -19,7 +19,10 @@ export function bareStop(text: string, read: Compiled, price: number | undefined
   let changed = false;
   const exits = read.intent.spec.exits.map((x) => {
     const t = x.trigger;
-    if (t.kind !== "priceAbsolute" || t.value >= 100 || t.value > price / 2) return x;
+    /* Under 1 it is a price, never a percent: "stop at 0.0002" on a coin at
+       0.0004 was read as a 0.0002% stop, which sells on the first tick.
+       Found by the fresh 1,000-sentence exam, 15 Dec 2026. */
+    if (t.kind !== "priceAbsolute" || t.value >= 100 || t.value < 1 || t.value > price / 2) return x;
     if (!BARE(t.value).test(said) || new RegExp(`\\$\\s*${String(t.value).replace(".", "\\.")}(?![\\d.])`).test(said)) return x;
     changed = true;
     return { ...x, trigger: { kind: "drawdownFromEntry" as const, percent: t.value } };

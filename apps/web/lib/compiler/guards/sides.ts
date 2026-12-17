@@ -26,7 +26,9 @@ const STOP = /\b(stop(?:\s*loss)?|stoploss|sl|cut(?:\s+(?:it|me|my\s+loss(?:es)?
 const TARGET = /\b(target(?:\s+price)?|tp\d?|take\s*profits?|profit)\b/;
 
 export function nameSides(said: string, spec: OrderSpec): OrderSpec {
-  const s = said.toLowerCase();
+  /* "$150,000" is the number 150000: without this a stop said with a comma
+     found no word beside it and armed as a target (fresh exam 2, 16 Dec 2026). */
+  const s = said.toLowerCase().replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
   for (const x of spec.exits) {
     const t = x.trigger;
     if (t.kind !== "priceAbsolute" || t.direction) continue;

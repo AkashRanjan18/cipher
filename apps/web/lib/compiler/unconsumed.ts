@@ -110,7 +110,9 @@ const CHECKS: Check[] = [
  */
 export function unsupported(text: string, spec: OrderSpec | null): string | null {
   const t = text.toLowerCase();
-  if (/\b(short|shorting|leverage|leveraged|margin|perps?|futures)\b/.test(t)) {
+  /* "bet against" is a short said in plain words; the model filled it as a
+     spot trade (fresh exam, 15 Dec 2026). */
+  if (/\b(short|shorting|leverage|leveraged|margin|perps?|futures)\b/.test(t) || /\b(bet|bets|betting|go|going|trade|trading)\s+against\b/.test(t)) {
     return "cipher is spot only — no shorting or leverage. I did nothing.";
   }
   if (
@@ -129,7 +131,10 @@ export function unsupported(text: string, spec: OrderSpec | null): string | null
   if (
     !timed &&
     (/\b(tomorrow|tonight|later|next\s+(week|month|hour|day)|at\s+\d{1,2}(:\d\d)?\s*(am|pm)|at\s+(noon|midnight))\b/.test(t) ||
-      /\b(in|after)\s+(\d+|a|an|one|two|three|five|ten|half an)\s+(min|mins|minute|minutes|hour|hours|hr|hrs|day|days|week|weeks)\b/.test(t))
+      /\b(in|after)\s+(\d+|a|an|one|two|three|five|ten|half an)\s+(min|mins|minute|minutes|hour|hours|hr|hrs|day|days|week|weeks)\b/.test(t) ||
+      /* "next monday", "on friday", "this weekend": dropped and bought now
+         until the fresh exam, 15 Dec 2026. */
+      /\b(on|next|this|by)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend)\b/.test(t))
   ) {
     return 'I can\'t schedule an order by time yet, so I did nothing. I can place it now, or wait for a price — like "buy $100 of SOL at $95".';
   }
@@ -190,9 +195,22 @@ export function unconsumed(text: string, spec: OrderSpec): string[] {
  */
 export function unplacedNumbers(text: string, spec: OrderSpec): string[] {
   const placed: number[] = [];
+  /*
+   * A SHARE OF THE POSITION ANSWERS ONLY FOR A NUMBER SAID AS A SHARE.
+   * "buy $500 of sol when it drops to $100, target $200": the model dropped
+   * the $100 limit and bought at once, and the target's implied "100% of the
+   * position" was counted as the $100 that was said — so nothing looked
+   * missing (fresh exam 2, 16 Dec 2026). A percentage nobody said ("all",
+   * or nothing at all) can never stand in for a price somebody did.
+   */
+  const pctSaid: number[] = [];
+  const share = (a: { kind: string; value: number }) => {
+    if (a.kind === "percentOfPosition") pctSaid.push(a.value);
+    else placed.push(a.value);
+  };
   const e = spec.entry;
   if (e) {
-    placed.push(e.amount.value);
+    share(e.amount);
     /*
      * The DEFAULT slippage is 3%, so counting it unasked let it answer for any
      * 3 in the sentence: "buy $100 of sol, sell everything at 3x" came back
@@ -205,7 +223,7 @@ export function unplacedNumbers(text: string, spec: OrderSpec): string[] {
     if (e.trigger && "value" in e.trigger) placed.push(e.trigger.value);
   }
   for (const x of spec.exits) {
-    placed.push(x.amount.value);
+    share(x.amount);
     const t = x.trigger as { value?: number; percent?: number; seconds?: number };
     for (const v of [t.value, t.percent]) if (typeof v === "number") placed.push(v);
     if (typeof t.seconds === "number") placed.push(t.seconds / 60, t.seconds / 3600, t.seconds / 86400);
@@ -237,7 +255,13 @@ export function unplacedNumbers(text: string, spec: OrderSpec): string[] {
      * and the limit was dropped without a word (found 14 Nov 2026). A number
      * said twice has to be placed twice.
      */
-    const at = placed.findIndex((p) => close(p, n));
+    /* A number said with % may also be answered by a share of the position. */
+    const pool = m[4] === "%" ? [...placed, ...pctSaid] : placed;
+    const at = pool.findIndex((p) => close(p, n));
+    if (at !== -1 && at >= placed.length) {
+      pctSaid.splice(at - placed.length, 1);
+      continue;
+    }
     if (at === -1) out.push(`${m[1] ?? ""}${m[2]}${m[3] ?? ""}${m[4] ?? ""}`);
     else placed.splice(at, 1);
   }

@@ -4,6 +4,7 @@ import { normaliseSpeech } from "../voice/normalise.ts";
 import { guardSentence } from "./guards/sentence.ts";
 import { yesICan } from "./guards/can-you.ts";
 import { settledQuestion } from "./guards/settled.ts";
+import { stopAbove } from "./guards/stop-above.ts";
 
 /**
  * The one sentence cipher says to anything that is not an order — from the
@@ -69,6 +70,8 @@ export function choose(grammar: Compiled, model: Compiled | null, text = "", pri
        past trade, a request for advice, or a size with no unit. */
     const guarded = guardSentence(normaliseSpeech(text), picked);
     if (guarded) return guarded;
+    const backwards = stopAbove(normaliseSpeech(text), picked, price);
+    if (backwards) return backwards;
     const cant = unsupported(normaliseSpeech(text), picked.intent.spec);
     if (cant) {
       return {

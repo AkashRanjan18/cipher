@@ -39,7 +39,7 @@ function narration(said: string): boolean {
 
 /** "should i buy?", "is now a good time to sell", "do you think bonk pumps". */
 function advice(said: string): boolean {
-  return /\b(should i|shall i|is (it|now|this) a good (time|idea)|do you think|will (it|this|sol|eth|btc) (go|pump|dump|moon)|is \w+ going to)\b/.test(said);
+  return /\b(should i|shall i|is (it|now|this) a good (time|idea)|is (it|now|this) (the )?(right )?time to|buy or sell\b|do you think|will (it|this|sol|eth|btc) (go|pump|dump|moon)|is \w+ going to)\b/.test(said);
 }
 
 /**
