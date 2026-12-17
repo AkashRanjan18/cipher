@@ -5,6 +5,7 @@ import { usePrivy } from "@privy-io/react-auth";
 import { useLiveToken } from "@/lib/auth/use-live-token";
 import type { Notice } from "@/lib/db/notifications";
 import { pushState, turnOff, turnOn, type PushState } from "@/lib/push/client";
+import { poll } from "@/components/trade/poll";
 
 /**
  * What happened while the tab was closed: a stop Jupiter fired, a limit
@@ -59,8 +60,8 @@ export function NotificationBell() {
   useEffect(() => {
     if (!authenticated) return;
     void load();
-    const id = setInterval(() => void load(), 30_000);
-    return () => clearInterval(id);
+    const stopPoll = poll(() => void load(), 30_000);
+    return () => stopPoll();
   }, [authenticated, load]);
 
   useEffect(() => {

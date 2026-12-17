@@ -1,4 +1,5 @@
 import postgres from "postgres";
+import { gate } from "./gate.ts";
 
 /**
  * The database connection.
@@ -54,6 +55,27 @@ export function useDriver(driver: Driver | null): void {
   sql = driver;
 }
 
+/*
+ * The production driver, behind the gate in gate.ts. CONNECTIONS is both the
+ * driver's `max` and the gate's limit, and the two must stay equal: the gate's
+ * whole job is that postgres.js never has a query queued with no connection
+ * free, because that is where the pooler hangs.
+ */
+const CONNECTIONS = 3;
+const QUERY_MS = 8_000;
+
+let raw: ReturnType<typeof postgres> | null = null;
+
+/** Throw away a stuck connection so the next query opens a fresh one. */
+function dropDriver(): void {
+  const old = raw;
+  raw = null;
+  sql = null;
+  void old?.end({ timeout: 0 }).catch(() => {});
+}
+
+const guard = gate(CONNECTIONS, QUERY_MS, dropDriver);
+
 export function db(): Driver {
   if (sql) return sql;
   const url = process.env.DATABASE_URL;
@@ -62,7 +84,15 @@ export function db(): Driver {
       "DATABASE_URL is not set. Rules cannot outlive the browser without it — see lib/db/schema.sql.",
     );
   }
-  sql = postgres(url, {
+  const driver = connect(url);
+  raw = driver;
+  sql = ((strings: TemplateStringsArray, ...values: unknown[]) =>
+    guard.run(() => (driver as unknown as Driver)(strings, ...values))) as Driver;
+  return sql;
+}
+
+function connect(url: string) {
+  return postgres(url, {
     /*
      * NO PREPARED STATEMENTS. The transaction pooler gives a different backend
      * connection to each transaction, so a statement prepared on one is not
@@ -71,15 +101,17 @@ export function db(): Driver {
      */
     prepare: false,
     /*
-     * One connection per invocation. A serverless function is its own process
-     * and postgres.js defaults to ten — which, multiplied by every warm
-     * instance, reaches Supavisor's client limit long before the traffic does.
+     * A few connections, not one, and never more queries than connections.
+     * WAS `max: 1` on the belief that a serverless function is its own process.
+     * Under Fluid compute it is not: one warm instance serves many requests at
+     * once, so one connection meant a queue, and a queue is what hangs on this
+     * pooler (gate.ts). Postgres.js's default of ten, times every warm
+     * instance, would still reach Supavisor's client limit, so it stays small.
      */
-    max: 1,
+    max: CONNECTIONS,
     idle_timeout: 20,
     connect_timeout: 10,
-  }) as unknown as Driver;
-  return sql;
+  });
 }
 
 /** True when a database is configured at all. */

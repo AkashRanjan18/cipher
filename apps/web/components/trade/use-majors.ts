@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Major } from "@/lib/market";
+import { poll } from "@/components/trade/poll";
 
 /**
  * Live prices for every market in the list.
@@ -36,10 +37,10 @@ export function useMajors(intervalMs = 10_000): Major[] {
     };
 
     load();
-    const id = setInterval(load, intervalMs);
+    const stopPoll = poll(load, intervalMs);
     return () => {
       alive = false;
-      clearInterval(id);
+      stopPoll();
     };
   }, [intervalMs]);
 

@@ -5,6 +5,7 @@ import { money } from "@/lib/format";
 import { runLiveOrder } from "@/lib/live/run";
 import { syncResting } from "@/lib/live/trigger/client";
 import type { PositionRow } from "@/lib/live/positions";
+import { poll } from "@/components/trade/poll";
 
 /**
  * Real positions: what the wallet holds, its value, and its P&L where cipher
@@ -42,8 +43,8 @@ export function LivePositions({
 
   useEffect(() => {
     void load();
-    const id = setInterval(() => void load(), 15_000);
-    return () => clearInterval(id);
+    const stopPoll = poll(() => void load(), 15_000);
+    return () => stopPoll();
   }, [load, version]);
 
   /*

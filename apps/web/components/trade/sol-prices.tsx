@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { useLiveMarks } from "@/components/live-prices/use-live-marks";
+import { poll } from "@/components/trade/poll";
 
 /**
  * ONE PRICE PER COIN, ON THE WHOLE SCREEN.
@@ -130,10 +131,10 @@ export function SolPriceProvider({ children }: { children: ReactNode }) {
     };
 
     void load();
-    const id = window.setInterval(load, EVERY_MS);
+    const stopPoll = poll(load, EVERY_MS);
     return () => {
       alive = false;
-      window.clearInterval(id);
+      stopPoll();
     };
   }, [wanted]);
 

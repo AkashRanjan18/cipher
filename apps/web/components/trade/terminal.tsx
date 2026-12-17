@@ -33,6 +33,7 @@ import { Sana, SanaMark } from "./sana";
 import { SAY_EVENT, sayInSana, sayOf } from "@/lib/social/say";
 import { logSay } from "@/lib/social/client";
 import { useLiveToken } from "@/lib/auth/use-live-token";
+import { poll } from "@/components/trade/poll";
 
 /**
  * The terminal shell.
@@ -587,10 +588,10 @@ function TerminalBody({
     };
     setDepth(null);
     void load();
-    const id = window.setInterval(load, 20_000);
+    const stopPoll = poll(load, 20_000);
     return () => {
       alive = false;
-      window.clearInterval(id);
+      stopPoll();
     };
   }, [symbol]);
 

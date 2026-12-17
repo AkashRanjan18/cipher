@@ -16,6 +16,10 @@ import type { LivePosition } from "@/lib/live/ledger";
  */
 export const dynamic = "force-dynamic";
 
+/* A ceiling, not a target: this route only talks to the database. Still running after
+   20s is stuck, and Vercel bills its memory until it is killed (18 Dec 2026). */
+export const maxDuration = 20;
+
 export async function GET(request: Request) {
   const session = await getSession(request);
   if (!session) return NextResponse.json({ error: "not signed in" }, { status: 401 });

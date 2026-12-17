@@ -34,6 +34,7 @@ import { positionOf } from "../account/paper";
 import { allInPrice } from "../account/paper";
 import { armRemote, cancelRemote, fetchSnapshotResult } from "../db/remote";
 import { fireRule, freezeAmount } from "./execute";
+import { poll } from "@/components/trade/poll";
 
 /**
  * The host. Where the engine actually runs.
@@ -315,11 +316,11 @@ export function TriggerProvider({
       if (alive && !unconfigured.current) void pull();
     };
     const first = window.setTimeout(run, 300);
-    const id = window.setInterval(run, 5_000);
+    const stopPoll = poll(run, 5_000);
     return () => {
       alive = false;
       window.clearTimeout(first);
-      window.clearInterval(id);
+      stopPoll();
     };
   }, [authenticated, pull]);
 

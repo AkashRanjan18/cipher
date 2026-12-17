@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Lifecycle, TokenInfo } from "@/lib/chain/tokens";
+import { poll } from "@/components/trade/poll";
 
 /**
  * The Solana universe, live.
@@ -81,10 +82,10 @@ export function useUniverse(
     };
 
     void load();
-    const id = setInterval(load, intervalMs);
+    const stopPoll = poll(load, intervalMs);
     return () => {
       alive = false;
-      clearInterval(id);
+      stopPoll();
     };
   }, [feed, stage, intervalMs]);
 

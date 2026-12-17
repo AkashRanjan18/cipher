@@ -22,6 +22,10 @@ import { cancelRule, insertRule, lastBeat, record, rulesFor, transitionsFor } fr
 
 export const dynamic = "force-dynamic";
 
+/* A ceiling, not a target: this route only talks to the database. Still running after
+   20s is stuck, and Vercel bills its memory until it is killed (18 Dec 2026). */
+export const maxDuration = 20;
+
 /**
  * How stale the heartbeat may get before the UI should stop claiming anything
  * is watched. Three missed minutes is a deploy or an outage, not jitter.

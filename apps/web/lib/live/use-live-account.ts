@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchLiveAccount, type LiveAccount } from "./client.ts";
 import { useLiveToken } from "../auth/use-live-token.ts";
+import { poll } from "@/components/trade/poll";
 
 /**
  * Is this person trading real money, and what does the wallet hold. Asked
@@ -20,8 +21,8 @@ export function useLiveAccount(): { live: LiveAccount; refresh: () => void; toke
   }, []);
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, 20_000);
-    return () => clearInterval(id);
+    const stopPoll = poll(refresh, 20_000);
+    return () => stopPoll();
   }, [refresh]);
   return { live, refresh, token };
 }

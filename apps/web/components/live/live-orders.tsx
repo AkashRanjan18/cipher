@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { listResting, cancelResting, syncResting, type RestingOrder } from "@/lib/live/trigger/client";
 import { usd } from "@/lib/format";
+import { poll } from "@/components/trade/poll";
 
 /**
  * The real resting orders Jupiter holds for this wallet, with Cancel.
@@ -33,8 +34,8 @@ export function LiveOrders({ wallet, token, label }: { wallet: string; token: ()
   useEffect(() => {
     if (!opened) return;
     void load();
-    const id = setInterval(() => void load(), 30_000);
-    return () => clearInterval(id);
+    const stopPoll = poll(() => void load(), 30_000);
+    return () => stopPoll();
   }, [opened, load]);
 
   async function cancel(id: string) {

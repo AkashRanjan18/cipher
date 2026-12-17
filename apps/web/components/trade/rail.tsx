@@ -12,6 +12,7 @@ import type { PublicTrade } from "@/lib/social/profiles";
 import { TradeRow } from "@/components/social/trade-row";
 import { useTokenMeta } from "./use-token-meta";
 import { useNow } from "./use-now";
+import { poll } from "@/components/trade/poll";
 
 /**
  * The social contents of the left panel: the feed, and the leaderboard.
@@ -90,10 +91,10 @@ export function FeedList() {
           setFailed((was) => ({ ...was, [scope]: !t }));
         });
     pull();
-    const id = window.setInterval(pull, 20_000);
+    const stopPoll = poll(pull, 20_000);
     return () => {
       alive = false;
-      window.clearInterval(id);
+      stopPoll();
     };
   }, [authenticated, liveToken, scope, locked]);
 
@@ -203,10 +204,10 @@ export function LeaderList() {
         setFailed(!r);
       });
     pull();
-    const id = window.setInterval(pull, 30_000);
+    const stopPoll = poll(pull, 30_000);
     return () => {
       live = false;
-      window.clearInterval(id);
+      stopPoll();
     };
   }, []);
 
