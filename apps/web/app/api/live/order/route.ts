@@ -13,6 +13,7 @@ import { walletOf } from "@/lib/live/wallet";
 import { holdings, liveOrder } from "@/lib/live/jupiter";
 import { fetchPrices } from "@/lib/chain/prices";
 import { SOL_MINT } from "@/lib/chain/jupiter";
+import { checkBuy } from "@/lib/live/safety-check";
 
 /**
  * Build a real swap for the person to sign. Nothing moves here.
@@ -66,6 +67,11 @@ export async function POST(request: Request) {
   try {
     const address = await walletOf(session.userId);
     if (!address) return NextResponse.json({ refusal: "Your wallet is not ready yet. Nothing was traded." });
+    /* Buys only. A sell is never refused: getting out must always be possible. */
+    if (side === "buy") {
+      const unsafe = await checkBuy(mint);
+      if (unsafe) return NextResponse.json({ refusal: unsafe });
+    }
 
     const [held, prices] = await Promise.all([holdings(address), fetchPrices([SOL_MINT, mint])]);
     const coin = prices.get(mint);

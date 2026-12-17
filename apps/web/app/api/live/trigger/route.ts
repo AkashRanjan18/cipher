@@ -6,6 +6,8 @@ import * as svc from "@/lib/live/trigger/service";
 import { recordLiveOrder } from "@/lib/db/live-orders";
 import { hasDb } from "@/lib/db/client";
 import { accessFor, keepSession } from "@/lib/live/trigger/watch";
+import { checkBuy } from "@/lib/live/safety-check";
+import { SOL_MINT } from "@/lib/chain/jupiter";
 
 /**
  * Real stop losses, targets and limit orders, held by Jupiter.
@@ -70,6 +72,9 @@ export async function POST(request: Request) {
         const mint = str(b.mint, 44);
         const buy = b.buy as { kind?: unknown; value?: unknown } | null;
         if (!mint || !Array.isArray(b.exits) || !buy || typeof buy.value !== "number") return bad;
+        /* A limit buy is a buy: the same safety refusal as the market one. */
+        const unsafe = await checkBuy(mint);
+        if (unsafe) return NextResponse.json({ refusal: unsafe });
         return NextResponse.json(
           await svc.check(address, { mint, label: str(b.label, 20) ?? "that coin", exits: b.exits as svc.PrepareRequest["exits"], buy: buy as never }),
         );
@@ -96,6 +101,12 @@ export async function POST(request: Request) {
         const signed = str(b.depositSignedTx);
         const order = b.order as Record<string, unknown> | null;
         if (!jwt || !reqId || !signed || !order || typeof order !== "object") return bad;
+        /* Checked again here, because this is the step that sends money. */
+        if (order.inputMint === SOL_MINT && typeof order.outputMint === "string") {
+          const unsafe = await checkBuy(order.outputMint);
+          /* `error`, because that is the key the client reads from create. */
+          if (unsafe) return NextResponse.json({ error: unsafe });
+        }
         const r = await svc.create(address, jwt, order, reqId, signed);
         /* The trail: sentence beside order, whatever Jupiter answered.
            A failed insert never changes what happened to the order. */

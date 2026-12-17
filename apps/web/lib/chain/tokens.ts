@@ -433,6 +433,13 @@ export function displayCap(t: Pick<TokenInfo, "fdv" | "mcap">): number | null {
 }
 
 /** Jupiter's search payload → our shape. Unknown fields are dropped, not trusted. */
+/** True when the authority is gone, false when it is live, null when unknown. */
+function authorityGone(flag: unknown, address: unknown): boolean | null {
+  if (typeof address === "string" && address.length > 0) return false;
+  if (typeof flag === "boolean") return flag;
+  return null;
+}
+
 export function fromJupiter(raw: Record<string, unknown>): TokenInfo {
   const n = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
   const audit = raw.audit as Record<string, unknown> | undefined;
@@ -468,10 +475,15 @@ export function fromJupiter(raw: Record<string, unknown>): TokenInfo {
     traders24h: field(raw.stats24h, "numTraders"),
     audit: audit
       ? {
-          mintAuthorityDisabled:
-            typeof audit.mintAuthorityDisabled === "boolean" ? audit.mintAuthorityDisabled : null,
-          freezeAuthorityDisabled:
-            typeof audit.freezeAuthorityDisabled === "boolean" ? audit.freezeAuthorityDisabled : null,
+          /*
+           * Jupiter sends `audit.xAuthorityDisabled: true` when the authority
+           * is gone and NEVER sends false: a live authority shows up instead
+           * as its address in the top-level `mintAuthority` /
+           * `freezeAuthority`. Checked on 100 trending tokens, 15 Dec 2026.
+           * Reading only the audit flag meant "can be frozen" never fired.
+           */
+          mintAuthorityDisabled: authorityGone(audit.mintAuthorityDisabled, raw.mintAuthority),
+          freezeAuthorityDisabled: authorityGone(audit.freezeAuthorityDisabled, raw.freezeAuthority),
           topHoldersPercentage:
             typeof audit.topHoldersPercentage === "number" ? audit.topHoldersPercentage : null,
           devBalancePercentage:
