@@ -65,6 +65,7 @@ const FRACTIONS: Record<string, number> = {
   "a quarter": 25,
   all: 100,
   everything: 100,
+  "it all": 100,
   "the rest": REST,
   rest: REST,
 };
@@ -149,7 +150,7 @@ export function parseWithGrammar(input: string): OrderSpec | null {
      */
     new RegExp(
       `\\b(${SIDES})\\s+(?:me\\s+)?(\\$\\s*[\\d.,]+\\s*[km]?)\\s+` +
-        `(?:of\\s+|worth\\s+of\\s+|into\\s+|in\\s+|on\\s+)?` +
+        `(?:of\\s+|worth\\s+of\\s+|into\\s+|in\\s+|on\\s+)?(?:my\\s+)?` +
         `(?!(?:and|then|once|when|if|at|with|for|to|the|an|my|it|is|in|into|of|on|worth)\\b)` +
         `([a-z0-9]{2,15})\\b`,
     ),
@@ -396,7 +397,7 @@ export function parseWithGrammar(input: string): OrderSpec | null {
      * the exits.
      */
     const limit = entryClause(text).match(
-      /\b(?:at|@|below|under|above|over|to|hits?|reaches|touches)\s*\$?\s*([\d.,]+)\b(?!\s*[x%])/,
+      /\b(?:at|@|below|under|above|over|to|hits?|reaches|touches)\s*\$?\s*([\d.,]*\d)\b(?![.,]?\d|\s*[x%])/,
     );
     if (limit) {
       const at = Number(limit[1].replace(/,/g, ""));
@@ -470,7 +471,7 @@ export function parseWithGrammar(input: string): OrderSpec | null {
    */
   if (/\b(sell|take\s+profit)\b/.test(text)) {
     for (const m of text.matchAll(
-      /(?:(a third|a half|half|third|quarter|a quarter|all|everything|the rest|rest|[\d.]+\s*%|\$\s*[\d.,]+\s*[km]?)\s+)?(?:at|@)\s*([\d.]+)\s*x\b/g,
+      /(?:(a third|a half|half|third|quarter|a quarter|it all|all|everything|the rest|rest|[\d.]+\s*%|\$\s*[\d.,]+\s*[km]?)\s+(?:of\s+)?(?:(?:it|them|that|these|those)\s+|(?:the|my)\s+[a-z][a-z0-9]{1,14}\s+)?)?(?:at|@)\s*([\d.]+)\s*x\b/g,
     )) {
       const trigger = parseMultiple(`${m[2]}x`);
       if (!trigger) continue;
@@ -592,7 +593,7 @@ export function parseWithGrammar(input: string): OrderSpec | null {
      * `my` and `me out` are allowed between the verb and the level, and `if
      * it drops` joins `at` as a way of naming one.
      */
-    /(?<!\btrail\s)(?<!\btrailing\s)\b(?:stop|cut)(?:\s+my)?(?:\s+losses?)?(?:\s+loss)?(?:\s+me\s+out)?(?:\s+(?:on\s+)?(the rest|rest|everything|all|a third|a half|half|[\d.]+\s*%))?(?:\s+(?:on\s+)?(?!at\b|if\b)[a-z][a-z0-9]{1,14})?\s*(?:at|@|of|to|if\s+it\s+(?:drops?|falls?)(?:\s+by)?)\s*-?\s*([\d.]+)\s*%/g,
+    /(?<!\btrail\s)(?<!\btrailing\s)\b(?:stop|cut)(?:\s+my)?(?:\s+losses?)?(?:\s+loss)?(?:\s+me\s+out)?(?:\s+(?:on\s+)?(the rest|rest|everything|all|a third|third|a quarter|quarter|a half|half|[\d.]+\s*%))?(?:\s+(?:on\s+)?(?!at\b|if\b)[a-z][a-z0-9]{1,14})?\s*(?:at|@|of|to|if\s+it\s+(?:drops?|falls?)(?:\s+by)?)\s*-?\s*([\d.]+)\s*%/g,
   )) {
     const percent = Number(stop[2]);
     if (percent > 0 && percent < 100) {
@@ -628,7 +629,7 @@ export function parseWithGrammar(input: string): OrderSpec | null {
   /* Every one: "take profit 50% at 10%, take profit 25% at 20%" is a ladder,
      and the first version of this read only its first rung. */
   for (const gain of text.matchAll(
-    /\b(?:target|take\s+profit|tp|profit)(?:\s+price)?(?:\s+(?:on\s+)?(the rest|rest|everything|all|a third|a half|half|[\d.]+\s*%))?(?:\s+(?:on\s+)?(?!at\b|if\b)[a-z][a-z0-9]{1,14})?\s*(?:at|@|of|to|if\s+it\s+(?:rises?|pumps?|gains?|runs?)(?:\s+by)?)\s*\+?\s*([\d.]+)\s*%/g,
+    /\b(?:target|take\s+profit|tp|profit)(?:\s+price)?(?:\s+(?:on\s+)?(the rest|rest|everything|all|a third|third|a quarter|quarter|a half|half|[\d.]+\s*%))?(?:\s+(?:on\s+)?(?!at\b|if\b)[a-z][a-z0-9]{1,14})?\s*(?:at|@|of|to|if\s+it\s+(?:rises?|pumps?|gains?|runs?)(?:\s+by)?)\s*\+?\s*([\d.]+)\s*%/g,
   )) {
     const percent = Number(gain[2]);
     if (percent > 0) {
@@ -659,7 +660,7 @@ export function parseWithGrammar(input: string): OrderSpec | null {
    * loss" or "target" a number with no % and no x can only be a price.
    */
   for (const m of text.matchAll(
-    /(?<!\btrail\s)(?<!\btrailing\s)\b(stop(?:\s+loss)?|sl|target(?:\s+price)?|tp)(?:\s+(?:on\s+)?(the rest|rest|everything|all|a third|a half|half|[\d.]+\s*%))?\s*(?:at|@|to|of|is|=)?\s*\$?\s*(\d[\d.,]*)\b(?!\s*[x%.\d])/g,
+    /(?<!\btrail\s)(?<!\btrailing\s)\b(stop(?:\s+loss)?|sl|target(?:\s+price)?|tp)(?:\s+(?:on\s+)?(the rest|rest|everything|all|a third|third|a quarter|quarter|a half|half|[\d.]+\s*%))?\s*(?:at|@|to|of|is|=)?\s*\$?\s*(\d[\d.,]*)\b(?!\s*[x%.\d])/g,
   )) {
     const at = Number(m[3].replace(/,/g, ""));
     if (!(at > 0)) continue;
@@ -689,6 +690,26 @@ export function parseWithGrammar(input: string): OrderSpec | null {
 
   // Nothing recognised at all — hand it to the model rather than guess.
   if (!entry && exits.length === 0) return null;
+
+  /*
+   * A SELL THAT WAITS FOR A MULTIPLE IS NOT A SELL NOW. "sell half of my sol
+   * at 2x" was read twice: "sell half of my sol" as a market sell, because
+   * the price pattern above refuses an "x" — and "at 2x" as a second exit.
+   * Half the position went at once, at whatever the price was (19 Dec 2026).
+   * The level said in the sell's own clause is the sell's level, so that exit
+   * becomes the entry's trigger; compile.ts then places it as an exit on the
+   * coins held, once the coin named is known to be the one on screen.
+   */
+  if (entry && entry.side === "sell" && entry.trigger === null && entry.amount.kind === "percentOfPosition") {
+    const own = entryClause(text).match(/(?:at|@)\s*([\d.]+)\s*x\b/);
+    if (own) {
+      const i = exits.findIndex((x) => x.trigger.kind === "priceMultiple" && x.trigger.value === Number(own[1]));
+      if (i !== -1) {
+        entry.trigger = exits[i].trigger;
+        exits.splice(i, 1);
+      }
+    }
+  }
 
   resolveRest(entry, exits);
 
@@ -739,7 +760,7 @@ function entryClause(text: string): string {
    */
   const cut = from
     .slice(1)
-    .search(/,|;|\band\b|\bthen\b|\bonce\b|\bset\s+a\b|\bstop\b|\btarget\b|\btake\s+profit\b|\bsell\b|\btrail/);
+    .search(/,|;|\band\b|\bthen\b|\bonce\b|\bset\s+a\b|\bstop\b|\bsl\b|\btarget\b|\btp\b|\btake\s+profit\b|\bsell\b|\btrail/);
   return cut < 0 ? from : from.slice(0, cut + 1);
 }
 

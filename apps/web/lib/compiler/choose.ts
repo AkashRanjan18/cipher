@@ -1,10 +1,17 @@
-import type { Compiled } from "@cipher/shared";
+import type { Compiled, OrderSpec } from "@cipher/shared";
 import { unplacedNumbers, unsupported } from "./unconsumed.ts";
 import { normaliseSpeech } from "../voice/normalise.ts";
 import { guardSentence } from "./guards/sentence.ts";
 import { yesICan } from "./guards/can-you.ts";
 import { settledQuestion } from "./guards/settled.ts";
 import { stopAbove } from "./guards/stop-above.ts";
+import { everyWord, saidNo } from "./guards/every-word.ts";
+import { heldSell } from "./held-sell.ts";
+import { nameSides } from "./guards/sides.ts";
+import { wrongRole } from "./guards/roles.ts";
+import { twoReadings } from "./guards/two-readings.ts";
+import { compile } from "./compile.ts";
+import { sameTrade } from "./same-trade.ts";
 
 /**
  * The one sentence cipher says to anything that is not an order — from the
@@ -53,8 +60,24 @@ export function needsModel(grammar: Compiled): boolean {
  * used if IT is complete; if neither is, nothing executes and the person is
  * told which number could not be placed.
  */
-export function choose(grammar: Compiled, model: Compiled | null, text = "", price?: number): Compiled {
-  const picked = decide(grammar, model, text, price);
+export function choose(grammar: Compiled, model: Compiled | null, text = "", price?: number, coin?: string): Compiled {
+  if (model?.intent.kind === "order") {
+    const spec = heldSell(model.intent.spec, coin);
+    if (spec !== model.intent.spec) model = { ...model, intent: { ...model.intent, spec } };
+  }
+  /* "stop" and "target" fix which side of the price an exit is on, so they are
+     read here, before a button is written from the order. */
+  for (const c of [model, grammar]) if (text && c?.intent.kind === "order") nameSides(text, c.intent.spec);
+  const sides = (s: OrderSpec) => s.exits.map((x) => (x.trigger.kind === "priceAbsolute" ? `${x.trigger.value}${x.trigger.direction ?? ""}` : "")).filter(Boolean).sort().join();
+  /* Does a plain sentence come back as exactly this order? */
+  const reads = (plain: string, spec: OrderSpec) => {
+    const again = compile(plain, { symbol: coin ?? "", label: coin, interval: "1h", hasPosition: true, price });
+    return again.intent.kind === "order" && again.warnings.length === 0 && sameTrade(again.intent.spec, spec) && sides(nameSides(plain, again.intent.spec)) === sides(spec);
+  };
+  const picked = decide(grammar, model, text, price, coin, reads);
+  /* A no is a no before anything else, questions included. */
+  const no = text ? saidNo(normaliseSpeech(text), picked) : null;
+  if (no) return no;
   /* Whichever reader found the order, "can you …" only gets "Yes, I can." */
   const asked = yesICan(text, picked);
   if (asked) return asked;
@@ -81,15 +104,27 @@ export function choose(grammar: Compiled, model: Compiled | null, text = "", pri
         warnings: [],
       };
     }
+    /* Last, so a sentence with a named reason gets that reason. */
+    const stray = text
+      ? everyWord(normaliseSpeech(text), picked, coin, reads)
+      : null;
+    if (stray) return stray;
   }
   return picked;
 }
 
-function decide(grammar: Compiled, model: Compiled | null, text: string, price?: number): Compiled {
+function decide(
+  grammar: Compiled,
+  model: Compiled | null,
+  text: string,
+  price: number | undefined,
+  coin: string | undefined,
+  reads: (plain: string, spec: OrderSpec) => boolean,
+): Compiled {
   const said = normaliseSpeech(text);
 
   const complete = (c: Compiled | null) =>
-    c !== null && c.intent.kind === "order" && unplacedNumbers(said, c.intent.spec).length === 0;
+    c !== null && c.intent.kind === "order" && unplacedNumbers(said, c.intent.spec).length === 0 && !wrongRole(said, c.intent.spec, price);
 
   /*
    * A QUESTION MUST NOT FORGET THE ORDER. Each answer is re-run as a whole
@@ -107,7 +142,10 @@ function decide(grammar: Compiled, model: Compiled | null, text: string, price?:
     const keepsAll = answers.every((a) => numbers.every((n) => a.includes(n)));
     if (keepsAll || grammar.intent.kind !== "order") return model;
   }
-  if (complete(model)) return model!;
+  if (complete(model)) {
+    const two = complete(grammar) && grammar.warnings.length === 0 ? twoReadings(model, grammar, coin, reads) : null;
+    return two ?? model!;
+  }
   if (complete(grammar) && grammar.warnings.length === 0) return grammar;
 
   /* Somebody read an order, and every reading lost part of it. */

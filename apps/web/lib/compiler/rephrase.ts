@@ -63,7 +63,26 @@ function namedToken(text: string, ctx: CompileContext): string | null {
 
 export function rephrase(input: string, ctx: CompileContext): Rephrased {
   let t = ` ${input} `;
+  /* What "it" can be called: the coin on screen, by its ticker. */
+  const IT = `it|them|that|this${ctx.label && /^[a-z0-9]+$/i.test(ctx.label) ? `|${ctx.label.toLowerCase()}` : ""}`;
   const conversions: Conversion[] = [];
+  const MINE = `(?:my\\s+|the\\s+)?(?:${IT})`;
+  /* A stop or a trail that names the coin held: "stop loss on my sol at 120",
+     "stop half my sol at 115", "put a 10% trailing stop on my btc". */
+  t = t
+    .replace(new RegExp(`\\b(?:(?:set|put|place|add)\\s+)?(?:a\\s+)?(stop(?:\\s+loss)?|sl|target|take\\s+profit)\\s+(?:on|for)\\s+${MINE}\\s+(?=at\\b|to\\b|@)`, "g"), "$1 ")
+    .replace(new RegExp(`\\bstop\\s+(half|a\\s+third|a\\s+quarter|\\d+(?:\\.\\d+)?\\s*%)\\s+(?:of\\s+)?${MINE}\\s+(?=at\\b)`, "g"), "stop $1 ")
+    .replace(new RegExp(`\\btake\\s+profit\\s+on\\s+(half|a\\s+third|a\\s+quarter|\\d+(?:\\.\\d+)?\\s*%)\\s+(?:of\\s+)?${MINE}\\s+(?=at\\b)`, "g"), "take profit $1 ")
+    .replace(new RegExp(`\\b(?:(?:set|put|place|add)\\s+)?an?\\s+(\\d+(?:\\.\\d+)?)\\s*%\\s+trail(?:ing)?(?:\\s+stop)?(?:\\s+loss)?(?:\\s+(?:on|for)\\s+${MINE})?`, "g"), "trailing stop $1%");
+  /* "if it drops to 90, buy $50": the condition said first. Only when the
+     order has no price of its own. */
+  const first = t.match(new RegExp(`^\\s*(?:if|when|once)\\s+(?:the\\s+price|price|${MINE}(?:\\s+(?:coin|token|one))?)\\s+(?:drops?|falls?|dips?|goes|gets|hits|reaches|touches|is)\\s*(?:down\\s+)?(?:to|at|below|under)?\\s*(\\$?\\d[\\d.]*)\\s*,?\\s*(?:then\\s+)?((?:buy|grab|ape|sell)\\b.*)$`));
+  if (first) {
+    /* The price belongs to the trade, not to the target said after it. */
+    const cut = first[2].search(/,|\band\b|\bthen\b|\bwith\b|\bstop\b|\bsl\b|\btarget\b|\btake\s+profit\b|\btp\b|\btrail/);
+    const head = (cut < 0 ? first[2] : first[2].slice(0, cut)).trim();
+    if (!/\b(?:at|@|to|below|under|above|over)\s+\$?\d/.test(head) && !/\d\s*[x%]/.test(head)) t = ` ${head} at ${first[1]}${cut < 0 ? "" : first[2].slice(cut).replace(/^(?!,)/, " ")} `;
+  }
 
   /* ── money said as words ────────────────────────────────────────────────
      "50 bucks", "200 dollars", "1k cash" are dollars. CASH is also a coin, so
@@ -156,12 +175,14 @@ export function rephrase(input: string, ctx: CompileContext): Rephrased {
     .replace(
       new RegExp(
         `(?:\\b(?:sell|take|dump|offload|scale\\s+out)\\s+)?(?:\\b(?:the\\s+other|another)\\s+)?\\b(${SIZE})\\s+` +
-          `(?:of\\s+(?:it|them|that)\\s+)?(?:off\\s+the\\s+table\\s+)?` +
+          `(?:of\\s+(?:my\\s+)?(?:${IT})\\s+)?(?:off\\s+the\\s+table\\s+)?` +
           `(?:at|on|when\\s+it\\s+(?:hits|reaches|gets\\s+to|is(?:\\s+up)?)|once\\s+it\\s+(?:hits|reaches))\\s+${NUM}% gain`,
         "g",
       ),
       "take profit $1 at $2%",
     )
+    /* "sell it at +30%": the whole position, said as "it". */
+    .replace(new RegExp(`\\b(?:sell|dump)(?:\\s+(?:(?:all\\s+(?:of\\s+)?)?(?:my\\s+)?(?:${IT})|everything|all|it\\s+all))?\\s+(?:at|when\\s+it(?:'s|\\s+is)?(?:\\s+(?:hits|reaches|up))?)\\s+${NUM}% gain\\b(?!\\s*(?:,|and|then)\\s*(?:then\\s+)?(?:at\\s+)?${NUM})`, "g"), "take profit at $1%")
     /* One level with no size is the whole position: "otherwise scale out at
        +15%". Two or more with none is left alone and asked about below. */
     .replace(new RegExp(`\\bscale\\s+out\\s+at\\s+${NUM}% gain\\b(?!\\s*(?:,|and\\b))`, "g"), "take profit at $1%");
@@ -280,7 +301,7 @@ function placeEntry(t: string, ctx: CompileContext, at: number | null): string {
   /* A dollar figure after "at", "below", "to" is a PRICE. "Buy solana at $95"
      became a $95 market buy — the one number that said "not yet", spent. */
   const amounts = [
-    ...head.matchAll(/(?<!\b(?:at|@|below|under|above|over|to|hits?|reaches|touches)\s*)\$\s*[\d.,]*\d\s*[km]?\b/g),
+    ...head.matchAll(/(?<!\b(?:at|@|below|under|above|over|to|hits?|reaches|touches|sl|stop|loss|tp|target|profit)\s*)\$\s*[\d.,]*\d\s*[km]?\b/g),
   ];
   const verb = t.match(opens);
   const token = namedToken(t, ctx);

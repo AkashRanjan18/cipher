@@ -1,4 +1,5 @@
 import type { OrderSpec } from "@cipher/shared";
+import { normaliseSpeech } from "../../voice/normalise.ts";
 
 /**
  * A STOP IS BELOW THE PRICE AND A TARGET IS ABOVE IT — SAID, NOT GUESSED.
@@ -28,16 +29,19 @@ const TARGET = /\b(target(?:\s+price)?|tp\d?|take\s*profits?|profit)\b/;
 export function nameSides(said: string, spec: OrderSpec): OrderSpec {
   /* "$150,000" is the number 150000: without this a stop said with a comma
      found no word beside it and armed as a target (fresh exam 2, 16 Dec 2026). */
-  const s = said.toLowerCase().replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
+  /* Normalised as the readers saw it: "85k" is 85000 and "eighty" is 80. Read
+     raw, "take profit at 85k" under the market found no word beside its
+     number and armed as a stop (19 Dec 2026). */
+  const s = normaliseSpeech(said).toLowerCase().replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
   for (const x of spec.exits) {
     const t = x.trigger;
     if (t.kind !== "priceAbsolute" || t.direction) continue;
     const words = String(t.value).replace(".", "\\.");
     /* The 30 characters before each place the number is said. */
-    for (const m of s.matchAll(new RegExp(`(?<![\\d.])\\$?${words}(?![\\d])`, "g"))) {
+    for (const m of s.matchAll(new RegExp(`(?<![\\d.])\\$?${words}(?!\\d|\\.\\d|\\s*(?:%|x\\b))`, "g"))) {
       const before = s.slice(Math.max(0, (m.index ?? 0) - 30), m.index);
-      /* Only the clause the number is in: stop at the last comma or "and". */
-      const clause = before.split(/,|;|\band\b|\bthen\b/).pop() ?? before;
+      /* Only the clause the number is in: stop at the last comma, "and" or "sell". */
+      const clause = before.split(/,|;|%|\.\s|\band\b|\bthen\b|\bsell\b|\bdump\b/).pop() ?? before;
       const stop = STOP.test(clause);
       const target = TARGET.test(clause);
       if (stop !== target) {

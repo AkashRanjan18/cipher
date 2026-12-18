@@ -132,7 +132,9 @@ export function guardSentence(said: string, picked: Compiled): Compiled | null {
   const s = said.toLowerCase();
   const say = (message: string): Compiled => ({
     version: picked.version,
-    intent: { kind: "refusal", reason: "outOfScope", message },
+    /* Not "outOfScope": sana.tsx answers every one of those with the fixed
+       ORDERS_ONLY sentence, so none of the reasons below was ever seen. */
+    intent: { kind: "refusal", reason: "notUnderstood", message },
     source: picked.source,
     warnings: [],
   });
@@ -140,6 +142,14 @@ export function guardSentence(said: string, picked: Compiled): Compiled | null {
   if (negated(s)) return say("You said not to, so I did nothing. Tell me what you do want and I'll do it.");
   if (narration(s)) return say("That sounds like something you already did, so I did nothing. Tell me what to do next — for example \"sell half my SOL at 180\".");
   if (advice(s)) return say("I can't tell you what to do — I place the orders you decide on. Say it as an order, like \"buy $50 of SOL\", and I'll do it.");
+
+  /*
+   * A COMMA THAT IS NOT A THOUSANDS COMMA. "buy 1,5 sol" bought FIFTEEN: half
+   * the world writes 1.5 that way, and the comma was simply dropped. 1,000 and
+   * the Indian 1,00,000 are numbers; anything else is asked for again.
+   */
+  const odd = [...s.matchAll(/\d[\d,.]*\d/g)].map((m) => m[0]).find((n) => n.includes(",") && !/^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/.test(n) && !/^[1-9]\d?(?:,\d{2})*,\d{3}(?:\.\d+)?$/.test(n) && !/^[1-9]\d?,\d{5}(?:\.\d+)?$/.test(n));
+  if (odd) return say(`I can't tell what "${odd}" is, so I did nothing. Write it with a point, like ${odd.replace(/,/g, ".")}, or with no comma at all.`);
 
   const spec = picked.intent.spec;
 

@@ -20,6 +20,9 @@ export function stopAbove(said: string, read: Compiled, price: number | undefine
   const s = said.toLowerCase();
   if (!STOP.test(s) || TARGET.test(s)) return null;
   const t = read.intent.spec.entry?.trigger;
+  /* "sell 60% at 300, stop the rest at -20%": the stop is placed, so the 300
+     is the sell's own price and nobody called it a stop. */
+  if (read.intent.spec.exits.length > 0) return null;
   if (read.intent.spec.entry?.side !== "sell" || t?.kind !== "priceAbsolute" || t.value < price) return null;
   const fmt = (n: number) => "$" + n.toLocaleString("en-US", { maximumFractionDigits: 8 });
   return {

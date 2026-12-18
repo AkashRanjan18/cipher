@@ -34,6 +34,7 @@ const WORDS = [
   /* The majors by name. A misspelt meme coin is still never guessed: only
      the coin on screen is matched loosely, in guards/open-coin.ts. */
   "solana", "ethereum", "bitcoin",
+  "throw", "thirds", "quarters", "limit", "place",
 ].filter((w, i, all) => w.length >= 5 && !w.includes(" ") && all.indexOf(w) === i);
 
 /* Real words one letter away from a listed one, never rewritten:

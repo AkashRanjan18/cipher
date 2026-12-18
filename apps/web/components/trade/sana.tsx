@@ -4,6 +4,7 @@ import { useTouch } from "@/lib/ui/use-phone";
 import { useEffect, useRef, useState } from "react";
 import { fetchLiveAccount, type LiveAccount } from "@/lib/live/client";
 import { runLiveOrder } from "@/lib/live/run";
+import { liveQuery, liveRules, MONEY_UNKNOWN } from "@/lib/live/say";
 import { LiveMount } from "@/components/live/live-mount";
 import { SAY_EVENT, sayOf, takeSay } from "@/lib/social/say";
 import { baseSymbol, mintFor } from "@/lib/chain/markets";
@@ -17,6 +18,7 @@ import { fetchPreview, COSTLY_PCT } from "./use-trade-preview";
 import { choose, needsModel, ORDERS_ONLY } from "@/lib/compiler/choose";
 import { nameSides } from "@/lib/compiler/guards/sides";
 import { namesOpenCoin } from "@/lib/compiler/guards/open-coin";
+import { answered, isAnswer } from "@/lib/compiler/answer";
 import { logPrompt } from "@/lib/compiler/log";
 import { resolveMarket, marketOf, namesToken, type Major } from "@/lib/market";
 import { validateOrder, blocks } from "@/lib/compiler/validate";
@@ -47,42 +49,6 @@ import { equity, unrealised } from "@/lib/account/paper";
  * looks plausible and gets approved — and approving a misread order is the
  * one failure this product cannot have.
  */
-
-/** Words that mean a share of the position, accepted as a typed answer. */
-const SIZE_WORDS = /^(all|all of it|everything|the rest|rest|half|a half|third|a third|quarter|a quarter)$/;
-
-/**
- * Does this reply answer the question, or start a new one?
- *
- * Narrow on purpose. The cost of a false positive is a sentence folded into a
- * trade it was not part of, so a reply only counts when it looks like nothing
- * BUT a value: a bare number, optionally signed, optionally with a currency or
- * percent marker, or one of the words above. Everything else — including
- * "actually make it 500" — goes back through the router as a fresh sentence.
- */
-function isAnswer(text: string, expects: "price" | "percent" | "size"): boolean {
-  const t = text.trim().toLowerCase().replace(/[.!]$/, "");
-  if (t.length > 24) return false;
-  if (expects === "size" && SIZE_WORDS.test(t)) return true;
-  return /^[-+]?\s*\$?\s*[\d,]+(?:\.\d+)?\s*[km%]?$/.test(t);
-}
-
-/**
- * The reply, in a form the grammar accepts.
- *
- * Measured against the parser rather than guessed: "stop at 20" is a REFUSAL
- * and "stop at 20%" is a drawdown, so a percent answer that arrives bare has
- * to gain its sign before it goes back in. A price is happy either way, and
- * keeps the dollar mark only because the readback reads better with it.
- */
-function normaliseAnswer(text: string, expects: "price" | "percent" | "size"): string {
-  const t = text.trim().toLowerCase().replace(/[.!]$/, "");
-  if (expects === "size" && SIZE_WORDS.test(t)) return t === "rest" ? "the rest" : t;
-  if (expects === "percent") return /%/.test(t) ? t : `${t}%`;
-  if (expects === "price") return /^\$/.test(t) ? t : `$${t.replace(/^\+/, "")}`;
-  /* A size that is a number: dollars unless they marked it a percentage. */
-  return /%/.test(t) || /^\$/.test(t) ? t : `$${t}`;
-}
 
 interface Turn {
   id: number;
@@ -217,16 +183,17 @@ export function Sana({
    * Null for a Binance major, which has a chart and no market behind it.
    */
   const mint = mintFor(symbol);
-  const lastSentence = useRef("");
   /*
    * REAL MONEY, for the people the server lists and nobody else. `live.live`
    * is the server's answer, never a client setting: the routes check again,
    * so a browser that lied here would only get refused later.
    */
-  const [live, setLive] = useState<LiveAccount>({ live: false });
+  const [live, setLive] = useState<LiveAccount>({ live: false, unknown: true });
   const refreshLive = useRef(() => {});
   refreshLive.current = () => {
-    void liveToken().then((t) => (t ? fetchLiveAccount(t) : { live: false })).then(setLive);
+    void liveToken().then((t) => (t ? fetchLiveAccount(t) : { live: false }))
+      /* A failed refresh keeps the last real answer; it never turns a real account into a paper one. */
+      .then((next: LiveAccount) => setLive((was) => (next.unknown ? was : next)));
   };
   useEffect(() => {
     refreshLive.current();
@@ -243,6 +210,20 @@ export function Sana({
    * renders from this either; the card carries its own copy for the input.
    */
   const pendingFill = useRef<Turn["fill"] | null>(null);
+  /*
+   * A QUESTION BELONGS TO THE COIN IT WAS ASKED ABOUT. "Buy how much of this?"
+   * with SOL open, then a switch to BONK, then "$50", bought BONK. Switching
+   * coins closes every open question and drops the order still being read.
+   */
+  useEffect(() => {
+    pending.current?.abort();
+    pendingFill.current = null;
+    setTurns((prev) =>
+      prev.some((t) => (t.choices || t.fill) && !t.resolved)
+        ? prev.map((t) => ((t.choices || t.fill) && !t.resolved ? { ...t, resolved: "You switched coins, so I let this one go." } : t))
+        : prev,
+    );
+  }, [symbol]);
   const [turns, setTurns] = useState<Turn[]>([]);
   /*
    * The next turn's id — a REF, not a module variable. It was `let nextId = 0`
@@ -474,11 +455,12 @@ export function Sana({
   }
 
   function handle(raw: string) {
-    const text = raw.trim();
+    let text = raw.trim();
     if (!text) return;
-    /* The words behind the order being handled, for the cost question below:
-       "Buy anyway" answers with this exact sentence, so nothing is lost. */
-    lastSentence.current = text;
+    /* A NEW SENTENCE STOPS THE ONE STILL BEING READ, whatever it says. Only
+       another order used to: "no, don't" typed while the model was thinking
+       was answered, and the order then went through behind it. */
+    pending.current?.abort();
     // Anything the user says reopens the stream — otherwise the reply lands
     // in a collapsed panel and looks like nothing happened.
     setOpen(true);
@@ -529,20 +511,22 @@ export function Sana({
     };
 
     const awaiting = pendingFill.current;
+    push({ mine: true, text });
     if (awaiting && isAnswer(text, awaiting.expects)) {
-      pendingFill.current = null;
       /* The card stops asking and records what it was told, the same way an
          approved order card records that it was approved. */
+      const reply = text;
       setTurns((prev) =>
-        prev.map((t) => (t.fill && !t.resolved ? { ...t, resolved: text } : t)),
+        prev.map((t) => (t.fill && !t.resolved ? { ...t, resolved: reply } : t)),
       );
-      push({ mine: true, text });
-      /* The template is completed and the WHOLE SENTENCE is compiled again,
-         through the same grammar, validation and readback as anything typed
-         by hand. Nothing patches a half-built spec with a value. */
-      const sentence = awaiting.template.replace("{}", normaliseAnswer(text, awaiting.expects));
-      dispatch(compile(sentence, ctx));
-      return;
+      /*
+       * The template is completed and the WHOLE SENTENCE goes down the same
+       * road as anything typed by hand: both readers, every guard, the log.
+       * It used to be compiled and placed on the spot, which skipped the
+       * model and all of choose.ts, and the trail recorded "$500" as the
+       * sentence behind the trade (19 Dec 2026).
+       */
+      text = answered(awaiting.template, text, awaiting.expects);
     }
     pendingFill.current = null;
 
@@ -564,8 +548,6 @@ export function Sana({
           : t,
       ),
     );
-
-    push({ mine: true, text });
 
     const low = text.toLowerCase();
 
@@ -612,7 +594,9 @@ export function Sana({
       return;
     }
 
-    dispatch(compiled);
+    /* Questions pass choose() too: "don't buy sol" must not be asked "how
+       much?", because the next number typed would buy it. */
+    dispatch(choose(compiled, null, text, ctx.price, market), text);
   }
 
   /**
@@ -634,13 +618,25 @@ export function Sana({
     setTurns((prev) => [...prev, { id, mine: false, text: "Reading your order…", thinking: true }]);
 
     const answer = await compileWithModel(text, ctx, controller.signal, await liveToken());
-    if (controller.signal.aborted) return;
+    if (controller.signal.aborted) {
+      /* Said, not left reading for ever. */
+      setTurns((prev) =>
+        prev.map((t) =>
+          t.id === id
+            ? { ...t, thinking: false, text: `You said something else before I finished reading "${text}", so I dropped it. Nothing was placed.` }
+            : t,
+        ),
+      );
+      return;
+    }
 
     setTurns((prev) => prev.filter((t) => t.id !== id));
-    dispatch(choose(grammar, answer.unavailable ? null : answer, text, ctx.price));
+    dispatch(choose(grammar, answer.unavailable ? null : answer, text, ctx.price, market), text);
   }
 
-  function dispatch(compiled: Compiled) {
+  /* `said` is handed in, not read from a ref: the answer arrives seconds
+     later, and by then a ref can hold a different sentence. */
+  function dispatch(compiled: Compiled, said: string) {
     const intent = compiled.intent;
 
     /*
@@ -650,7 +646,7 @@ export function Sana({
      */
     if (intent.kind !== "order") {
       logPrompt(
-        lastSentence.current,
+        said,
         compiled,
         intent.kind === "refusal" ? "refused" : intent.kind === "clarify" ? "asked" : "executed",
         { market: symbol },
@@ -680,7 +676,7 @@ export function Sana({
         return;
 
       case "query":
-        push({ mine: false, text: answerQuery(intent.subject) });
+        push({ mine: false, text: (live.live ? liveQuery(intent.subject) : null) ?? answerQuery(intent.subject) });
         return;
 
       case "screen":
@@ -692,7 +688,7 @@ export function Sana({
         return;
 
       case "rules":
-        push({ mine: false, text: answerRules(intent.action) });
+        push({ mine: false, text: live.live ? liveRules(intent.action) : answerRules(intent.action) });
         return;
 
       case "navigate": {
@@ -725,7 +721,7 @@ export function Sana({
 
     /* The word beside each exit price fixes its side: a "stop" is below the
        price, a "target" above. validate refuses one on the wrong side. */
-    const spec = nameSides(lastSentence.current, (intent as Extract<Intent, { kind: "order" }>).spec);
+    const spec = nameSides(said, (intent as Extract<Intent, { kind: "order" }>).spec);
 
     /*
      * THE TOKEN IN THE SENTENCE MUST BE THE MARKET ON SCREEN.
@@ -803,12 +799,18 @@ export function Sana({
      * does the refusing (lib/live/gate.ts).
      */
     if (live.live) {
-      const said = lastSentence.current;
       void runLive(spec, said).then((outcome) => {
         const refused = outcome.startsWith(FAILED);
         push({ mine: false, text: refused ? outcome.slice(FAILED.length) : outcome });
         logPrompt(said, compiled, refused ? "failed" : "executed", { market: symbol });
       });
+      return;
+    }
+
+    if (live.unknown) {
+      refreshLive.current();
+      push({ mine: false, text: MONEY_UNKNOWN });
+      logPrompt(said, compiled, "failed", { market: symbol });
       return;
     }
 
@@ -841,7 +843,7 @@ export function Sana({
       push({ mine: false, text: why });
       /* A sentence the VALIDATOR stopped, which is a different lesson from one
          the parser could not read: it parsed fine and the order was wrong. */
-      logPrompt(lastSentence.current, compiled, "refused", { market: symbol });
+      logPrompt(said, compiled, "refused", { market: symbol });
       return;
     }
 
@@ -862,7 +864,6 @@ export function Sana({
     /* A refused order shows only its reason — no order summary under it,
        because nothing was placed (found live: "AFTER nothing" under a
        refusal). run() marks a failure with the FAILED prefix. */
-    const said = lastSentence.current;
     void costCheck(spec, said).then((go) => {
       if (!go) return;
       /* "Anyway" is the answer to the cost warning, and warned means

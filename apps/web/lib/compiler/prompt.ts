@@ -1,5 +1,6 @@
 import { MARKETS } from "../market/markets.ts";
 import { normaliseSpeech } from "../voice/normalise.ts";
+import { plainCharacters } from "../voice/characters.ts";
 import { spellOpenCoin } from "./guards/open-coin.ts";
 
 /**
@@ -86,7 +87,7 @@ export function userTurn(
       : "The user holds none of it.",
     "",
     "Sentence:",
-    text,
+    plainCharacters(text),
     ...(cleaned !== text.toLowerCase().trim() ? ["", "Cleaned up:", cleaned] : []),
   ].join("\n");
 }

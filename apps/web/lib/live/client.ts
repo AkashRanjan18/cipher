@@ -27,6 +27,8 @@ export interface LiveAccount {
   capUsd?: number;
   tokens?: Record<string, { amount: string; decimals: number }>;
   error?: string;
+  /** The server never answered: not "paper", just not known. */
+  unknown?: true;
 }
 
 function auth(token: string | null): Record<string, string> {
@@ -38,7 +40,7 @@ export async function fetchLiveAccount(token: string | null): Promise<LiveAccoun
     const res = await fetch("/api/live/account", { headers: auth(token), cache: "no-store" });
     return (await res.json()) as LiveAccount;
   } catch {
-    return { live: false };
+    return { live: false, unknown: true };
   }
 }
 

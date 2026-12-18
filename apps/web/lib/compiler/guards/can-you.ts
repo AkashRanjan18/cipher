@@ -1,4 +1,5 @@
 import type { Compiled } from "@cipher/shared";
+import { plainCharacters } from "../../voice/characters.ts";
 
 /**
  * "CAN YOU BUY $50 OF SOL?" IS A QUESTION, NOT AN INSTRUCTION.
@@ -13,7 +14,7 @@ const ASKED = /^\s*(?:(?:hey|yo|ok|okay|pls|please|sana)[\s,!]+)*(?:can|could)\s
 
 /** The instruction inside "can you …", or null when the sentence is not asked that way. */
 export function canYou(text: string): string | null {
-  const m = text.match(ASKED);
+  const m = plainCharacters(text).match(ASKED);
   if (!m) return null;
   return m[1].replace(/\s+(?:for\s+me|please|pls)$/i, "").trim() || null;
 }

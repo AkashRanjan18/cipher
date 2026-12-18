@@ -157,7 +157,7 @@ for (const row of rows) {
       reader = out.ok ? "model" : `grammar (model: ${out.reason})`;
       if (pace) await new Promise((r) => setTimeout(r, pace));
     }
-    final = choose(grammar, model, row.text, ctx.price);
+    final = choose(grammar, model, row.text, ctx.price, ctx.label);
     if (final === grammar) reader = reader === "model" ? "grammar (model overruled)" : reader;
   }
   const blocked = downstream(final, row.ctx, row.text);

@@ -26,6 +26,7 @@
  * thing to type and the grammar rejects it today for want of a $.
  */
 
+import { plainCharacters } from "./characters.ts";
 import { afterNumbers, beforeNumbers } from "./phrasing.ts";
 
 /* Ones and teens. */
@@ -285,10 +286,16 @@ function digitiseNumbers(text: string): string {
  * "x" has to be multiplied by one.
  */
 export function normaliseSpeech(raw: string): string {
-  let t = ` ${raw.toLowerCase().trim()} `;
+  let t = ` ${plainCharacters(raw).toLowerCase().trim()} `;
+  /* "$1,000" is one number. Left in, its comma ended the buy's clause and
+     "buy $1,000 of sol at 95" lost the 95 (19 Dec 2026). */
+  /* Only real thousands: 1,000 and the Indian 1,00,000. "0,001" is a decimal
+     comma, and guards/sentence.ts asks about those. */
+  t = t.replace(/(?<![\d.,])(?:[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d?(?:,\d{2})+,\d{3})(?!\d|,\d)/g, (n) => n.replace(/,/g, ""));
 
   // Filler that recognisers faithfully transcribe and the grammar chokes on.
-  t = t.replace(/\b(?:um|uh|erm|like|please|okay|ok|hey|yo)\b/g, " ");
+  /* Not the "like" of "i'd like $20 of sol": that one is the verb. */
+  t = t.replace(/\b(?:um|uh|erm|(?<!\bi'?d\s|\bwould\s)like|please|okay|ok|hey|yo)\b/g, " ");
 
   /* "100$" is "$100": the sign after the number, as many people type it.
      The grammar only knew the sign in front, read no size, and turned "buy

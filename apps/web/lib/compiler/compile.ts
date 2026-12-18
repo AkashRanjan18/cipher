@@ -17,6 +17,7 @@ import { rephrase, leftOpen } from "./rephrase.ts";
 import { normaliseSpeech } from "../voice/normalise.ts";
 import { fixSpelling } from "../voice/spelling.ts";
 import { canYou, yesICan } from "./guards/can-you.ts";
+import { heldSell } from "./held-sell.ts";
 import { spellOpenCoin } from "./guards/open-coin.ts";
 import { bareStop } from "./guards/bare-stop.ts";
 import { resolveMarket, namesToken } from "../market/markets.ts";
@@ -569,7 +570,7 @@ function nameTheOpenCoin(text: string, ctx: CompileContext): string {
   const coin = ctx.label?.toLowerCase();
   if (!coin || !/^[a-z0-9]{2,15}$/.test(coin)) return text;
   const m = text.match(
-    /^(sell|dump|offload|unload)\s+(everything|it all|all of it|all|half of it|half|a third|a quarter|\d+(?:\.\d+)?\s*%)(\s+of it)?(\s+.*)?$/,
+    /^(?:(?:pls|please|yo|ok|okay|hey|sana|just)[\s,]+)*(sell|dump|offload|unload)\s+(everything|it all|all of it|all|half of it|half|a third|a quarter|\d+(?:\.\d+)?\s*%)(\s+of it)?(\s+.*)?$/,
   );
   if (!m) return text;
   const tail = m[4] ?? "";
@@ -618,7 +619,8 @@ function compileSentence(raw: string, ctx: CompileContext): Compiled {
    * so an answer recompiles the sentence the parse actually saw.
    */
   const said = rephrase(impliedBuy(text, ctx), ctx);
-  const spec = onCapScale(parseWithGrammar(said.text), said.text, ctx);
+  const parsed = onCapScale(parseWithGrammar(said.text), said.text, ctx);
+  const spec = parsed && heldSell(parsed, ctx.label);
   if (spec && said.conversions.length) (spec.conversions ??= []).push(...said.conversions);
   const order = said.text;
 
@@ -629,14 +631,16 @@ function compileSentence(raw: string, ctx: CompileContext): Compiled {
    * the answer INTO the whole sentence: the stop and target are part of the
    * same order and must survive the question (the user's rule, 19 Sep 2026).
    */
-  const sizeless = order.match(/\bbuy\s+(?:me\s+)?(?:some\s+)?([a-z][a-z0-9]{1,14})\b/);
-  if (spec && !spec.entry && sizeless && spec.exits.length > 0) {
+  const sizeless = order.match(/\bbuy\s+(?:me\s+)?(?:some\s+)?(the\s+dip|[a-z][a-z0-9]{1,14})\b/);
+  /* "buy the dip", "buy it", "buy when…" name no coin: the one on screen. */
+  const which = sizeless && /^(the\s+dip|the|it|this|that|in|at|when|if|once|now|more|some|and|then)$/.test(sizeless[1]) ? "this" : sizeless?.[1];
+  if (spec && !spec.entry && sizeless && which && spec.exits.length > 0) {
     return ok({
       kind: "clarify",
-      question: `How much ${sizeless[1].toUpperCase()} do you want to buy?`,
+      question: `How much ${(which === "this" ? (ctx.label ?? "of it") : which).toUpperCase()} do you want to buy?`,
       options: [],
       fill: {
-        template: order.replace(sizeless[0], `buy {} of ${sizeless[1]}`),
+        template: order.replace(sizeless[0], `buy {} of ${which}${which === "this" && !/^(the\s+dip|it|this|that|more|some)$/.test(sizeless[1]) ? ` ${sizeless[1]}` : ""}`),
         expects: "size",
         example: "$500",
       },

@@ -71,7 +71,7 @@ test("a buy that names no coin is the coin on screen (the user's rule, 4 Dec 202
   const picked = { version: 1, intent: { kind: "order", spec: spec(entry()) }, source: "model", warnings: [] } as never;
   assert.equal(guardSentence("buy $100", picked), null);
   assert.equal(normaliseSpeech("buy 100 bucks"), "buy $100 of this");
-  assert.equal(normaliseSpeech("buy $1,000, stop at -10%"), "buy $1,000 of this, stop at -10%");
+  assert.equal(normaliseSpeech("buy $1,000, stop at -10%"), "buy $1000 of this, stop at -10%");
   assert.equal(normaliseSpeech("buy thirty five dollars of it"), "buy $35 of this");
 });
 

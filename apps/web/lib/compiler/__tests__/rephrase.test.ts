@@ -72,7 +72,7 @@ test("a price condition before the verb is the buy's price", () => {
   const o = spec("If Solana dips to 135, grab $1000 worth, stop loss at 125.");
   assert.deepEqual(o.entry!.amount, { kind: "usd", value: 1000 });
   assert.deepEqual(o.entry!.trigger, { kind: "priceAbsolute", value: 135 });
-  assert.deepEqual(o.exits[0].trigger, { kind: "priceAbsolute", value: 125 });
+  assert.deepEqual(o.exits[0].trigger, { kind: "priceAbsolute", value: 125, direction: "below" });
 });
 
 test("gains and losses said as rungs become sized targets and stops", () => {

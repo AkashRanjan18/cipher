@@ -305,7 +305,7 @@ export function askForMissing(text: string): Compiled | null {
      * verbatim, so the recompile sees the condition again and asks for the
      * price it still does not have.
      */
-    const when = text.match(/\b(?:at|@)\s*\$?\s*([\d.,]+)\b(?!\s*[x%])/);
+    const when = text.match(/\b(?:at|@)\s*\$?\s*([\d.,]*\d)\b(?![.,]?\d|\s*[x%])/);
     /* Matched against the masked copy so a ticker cannot be read as the
        condition, but sliced from the ORIGINAL so the tail carried into the
        next question keeps the words the user actually said. */

@@ -73,7 +73,7 @@ const CHECKS: Check[] = [
     say: "I read a multiple but placed no take-profit at it.",
   },
   {
-    asked: /\b(stop|stop-?loss)\b/,
+    asked: /\b(stop|stop-?loss|sl)\b/,
     honoured: (s) =>
       s.exits.some(
         /* A stop at a PRICE counts too ("stop at $90", "stop loss to 80").
@@ -232,6 +232,13 @@ export function unplacedNumbers(text: string, spec: OrderSpec): string[] {
        guard found "30%" missing from an order that contained it and refused. */
     if (x.trigger.kind === "priceMultiple") placed.push((x.trigger.value - 1) * 100);
   }
+  /* A share said as a WORD answers for no digits: "sell half at $0.88, stop the
+     rest at back 50%" lost its stop, and the half stood in for the 50. */
+  for (const m of text.matchAll(/\b(half|third|quarter)\b/g)) {
+    const v = m[1] === "half" ? 50 : m[1] === "third" ? 33 : 25;
+    const i = pctSaid.findIndex((p) => Math.abs(p - v) <= 1);
+    if (i !== -1) pctSaid.splice(i, 1);
+  }
   /* Numbers the compiler converted into something else, and said so. */
   for (const c of spec.conversions ?? []) placed.push(...c.said);
   const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(0.01, Math.abs(b) * 0.005);
@@ -256,12 +263,17 @@ export function unplacedNumbers(text: string, spec: OrderSpec): string[] {
      * said twice has to be placed twice.
      */
     /* A number said with % may also be answered by a share of the position. */
-    const pool = m[4] === "%" ? [...placed, ...pctSaid] : placed;
-    const at = pool.findIndex((p) => close(p, n));
-    if (at !== -1 && at >= placed.length) {
-      pctSaid.splice(at - placed.length, 1);
+    /* The share is tried first: "sell 10% at 10x" says ten twice, and the
+       10% took the multiple's, leaving "10x" unplaced. */
+    /* "-50%" and "at 50%" are levels. "sell half at $48, stop at back -50%"
+       lost its stop, and the half answered for the 50 (19 Dec 2026). */
+    const level = /(?:[-+]|\b(?:at|to|by|loss|sl|tp|target|stop))\s*$/.test(text.slice(0, (m.index ?? 0) + (m[0].length - m[0].trimStart().length)));
+    const share = m[4] === "%" && !level ? pctSaid.findIndex((p) => close(p, n)) : -1;
+    if (share !== -1) {
+      pctSaid.splice(share, 1);
       continue;
     }
+    const at = placed.findIndex((p) => close(p, n));
     if (at === -1) out.push(`${m[1] ?? ""}${m[2]}${m[3] ?? ""}${m[4] ?? ""}`);
     else placed.splice(at, 1);
   }

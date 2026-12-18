@@ -50,9 +50,20 @@ test("orders and unreadable sentences go to the model; the rest never cost a cal
   );
 });
 
-test("the model's order wins over the grammar's", () => {
-  const modelOrder = order(spec({ exits: [{ id: "x", trigger: { kind: "priceAbsolute", value: 120 }, amount: { kind: "percentOfPosition", value: 100 } }] }));
-  assert.equal(choose(order(spec()), modelOrder), modelOrder);
+const atTarget = (value: number) =>
+  order(spec({ exits: [{ id: "x", trigger: { kind: "priceAbsolute", value }, amount: { kind: "percentOfPosition", value: 100 } }] }));
+
+test("the model's order wins when the grammar is unsure of its own, or read the same trade", () => {
+  const modelOrder = atTarget(120);
+  assert.equal(choose(order(spec(), ["I read a target but placed none."]), modelOrder), modelOrder);
+  assert.equal(choose(atTarget(120), modelOrder), modelOrder);
+});
+
+/* Until 19 Dec 2026 the model's reading was placed without a word. With the
+   second model's key expired, nothing else was checking it. */
+test("two complete readings of one sentence are both shown, and neither is placed", () => {
+  const i = choose(order(spec()), atTarget(120)).intent;
+  assert.notEqual(i.kind, "order");
 });
 
 test("with no model answer, the grammar answers — the bar never stops working", () => {

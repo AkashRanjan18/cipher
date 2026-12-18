@@ -17,7 +17,9 @@ export function useLiveAccount(): { live: LiveAccount; refresh: () => void; toke
   const tokenRef = useRef(token);
   tokenRef.current = token;
   const refresh = useCallback(() => {
-    void tokenRef.current().then((t) => (t ? fetchLiveAccount(t) : { live: false })).then(setLive);
+    void tokenRef.current().then((t) => (t ? fetchLiveAccount(t) : { live: false }))
+      /* A failed refresh keeps the last real answer: a blip must not flip a real ticket to paper. */
+      .then((next: LiveAccount) => setLive((was) => (next.unknown ? was : next)));
   }, []);
   useEffect(() => {
     refresh();
