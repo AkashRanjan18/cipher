@@ -34,6 +34,7 @@ import { Board } from "./board.ts";
 import { LivePrices } from "./live-prices.ts";
 import { PoolPrices } from "./pool-prices.ts";
 import { health, shouldRestart, type Health } from "./health.ts";
+import { Pulse, jupiter } from "./pulse.ts";
 
 function env(name: string): string {
   if (process.env[name]) return process.env[name]!;
@@ -75,6 +76,46 @@ function saveBoard(): void {
   }
 }
 setInterval(saveBoard, 5_000).unref();
+
+/* ---- Beads' board (pulse.ts): Jupiter's three columns plus a seven-day
+   Final Stretch memory. Its own loops and its own file, so nothing here can
+   stall a price. ---- */
+const pulse = new Pulse(jupiter);
+const PULSE_FILE = new URL("../pulse.json", import.meta.url);
+try {
+  log(`pulse: ${pulse.load(JSON.parse(readFileSync(PULSE_FILE, "utf8")), Date.now())} final-stretch coins restored`);
+} catch {
+  log("pulse: starting empty");
+}
+let pulseBusy = false;
+setInterval(() => {
+  if (pulseBusy) return;
+  pulseBusy = true;
+  pulse
+    .refresh(Date.now())
+    .catch((e) => {
+      if (pulse.failures % 30 === 1) log(`pulse: board failed: ${(e as Error).message}`);
+    })
+    .finally(() => (pulseBusy = false));
+}, 4_000).unref();
+let recheckBusy = false;
+setInterval(() => {
+  if (recheckBusy) return;
+  recheckBusy = true;
+  pulse
+    .recheck(Date.now(), sol.usd)
+    .catch((e) => log(`pulse: recheck failed: ${(e as Error).message}`))
+    .finally(() => (recheckBusy = false));
+}, 20_000).unref();
+setInterval(() => {
+  try {
+    const tmp = new URL("../pulse.json.tmp", import.meta.url);
+    writeFileSync(tmp, JSON.stringify(pulse.dump()));
+    renameSync(tmp, PULSE_FILE);
+  } catch (e) {
+    log(`pulse: save failed: ${(e as Error).message}`);
+  }
+}, 30_000).unref();
 
 /* ---- what is known: the latest price of every watched mint, in SOL ---- */
 const latest = new Map<string, { sol: number; slot: number }>();
@@ -357,6 +398,14 @@ createServer((req, res) => {
     for (const m of mints) enqueue(s, m);
     followMany(mints);
     req.on("close", () => screens.delete(s));
+    return;
+  }
+
+  /* Beads' three columns. Plain JSON: a screen asks every few seconds, and
+     the answer is the same for everyone, so it is one in-memory read. */
+  if (url.pathname === "/pulse") {
+    res.writeHead(200, { ...cors, "content-type": "application/json", "cache-control": "no-store" });
+    res.end(JSON.stringify({ ...pulse.snapshot(Date.now()), remembered: pulse.remembered }));
     return;
   }
 
