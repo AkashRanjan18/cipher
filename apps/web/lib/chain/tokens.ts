@@ -158,6 +158,9 @@ export interface TokenInfo {
   change24h: number | null;
   /** Jupiter's hosted icon. Null rather than a placeholder we invented. */
   icon: string | null;
+  /** Jupiter's labels: "stable", "lst", "stocks", "meme"… Optional so older
+      records and test fixtures without them still type-check. */
+  tags?: string[];
   /**
    * The same measurements over four periods, for the activity panel.
    *
@@ -472,6 +475,7 @@ export function fromJupiter(raw: Record<string, unknown>): TokenInfo {
     volume24hUsd: volume(raw.stats24h),
     change24h: field(raw.stats24h, "priceChange"),
     icon: normaliseIcon(raw.icon),
+    tags: Array.isArray(raw.tags) ? raw.tags.filter((t): t is string => typeof t === "string") : [],
     traders24h: field(raw.stats24h, "numTraders"),
     audit: audit
       ? {

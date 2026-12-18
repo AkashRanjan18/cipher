@@ -13,6 +13,7 @@ import { SolPriceProvider, useSolPrices } from "./sol-prices";
 import { PriceChart } from "./price-chart";
 import { SidePanel } from "./side-panel";
 import { ChartHeader } from "./chart-header";
+import { TopNav } from "@/components/nav/top-nav";
 import { MarketSearch } from "./market-search";
 import { StatusBar } from "./status-bar";
 import { useMajors } from "./use-majors";
@@ -985,14 +986,8 @@ function TerminalBody({
           stacking layer, and the settings and account menus that drop out of
           it were painted UNDER the columns below. */}
       <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-3 py-2 lg:grid lg:grid-cols-[1fr_minmax(0,28rem)_1fr] lg:gap-3">
-        <div className="flex items-center gap-3">
-          <a href="/" className="shrink-0 font-display text-xl lowercase text-champagne">
-            cipher
-          </a>
-          <span className="shrink-0 rotate-[-6deg] rounded bg-accent px-1.5 py-0.5 font-sans text-[8.5px] font-extrabold uppercase tracking-[0.08em] text-ink">
-            beta
-          </span>
-        </div>
+        {/* Cipher, then Discover, Beads, Traders, Profile: components/nav/top-nav.tsx. */}
+        <TopNav />
 
         {/* On a platform with more markets than fit a list, search is the
             primary navigation — so it takes the centre. */}

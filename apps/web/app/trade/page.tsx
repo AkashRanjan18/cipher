@@ -1,5 +1,6 @@
 import { candlesFor } from "@/lib/chain/candles";
 import { SOL_MINT } from "@/lib/chain/markets";
+import { looksLikeMint } from "@/lib/chain/tokens";
 import { Terminal } from "@/components/trade/terminal";
 
 /**
@@ -39,13 +40,21 @@ import { Terminal } from "@/components/trade/terminal";
  */
 export const dynamic = "force-dynamic";
 
-export default async function Trade() {
+export default async function Trade({ searchParams }: { searchParams: Promise<{ mint?: string }> }) {
+  /*
+   * ?mint= opens that coin instead of SOL — how a row on /beads hands a coin
+   * to the terminal. Only something shaped like a Solana address is accepted;
+   * anything else opens SOL as before.
+   */
+  const asked = (await searchParams).mint?.trim() ?? "";
+  const symbol = looksLikeMint(asked) ? asked : SOL_MINT;
+
   /*
    * Empty rather than throwing if GeckoTerminal is unreachable or rate
    * limited. The client refetches on mount, so the cost of a failure here is
    * a chart that arrives a beat late — not a page that does not arrive.
    */
-  const candles = await candlesFor(SOL_MINT, "1h").catch(() => []);
+  const candles = await candlesFor(symbol, "1h").catch(() => []);
 
-  return <Terminal initial={candles} initialInterval="1h" initialSymbol={SOL_MINT} />;
+  return <Terminal initial={candles} initialInterval="1h" initialSymbol={symbol} />;
 }

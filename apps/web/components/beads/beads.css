@@ -1,0 +1,10 @@
+/* A coin that has just arrived flashes once, green, then settles: the column
+   should feel like it is moving without anything blinking forever. */
+@keyframes bead-in {
+  from { background-color: color-mix(in srgb, var(--color-up) 16%, transparent); transform: translateY(-4px); }
+  to { background-color: transparent; transform: none; }
+}
+.bead-new > a { animation: bead-in 1.4s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .bead-new > a { animation: none; }
+}

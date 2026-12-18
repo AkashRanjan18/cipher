@@ -1,0 +1,189 @@
+/*
+ * The homepage's own look (19 Dec 2026, fourth pass: the third pass's
+ * content in Hyperliquid's layout; see sections.tsx).
+ *
+ * The user's brief: navy and white, sophisticated, "not vibe-coded", and
+ * built the way a trader would want it. What made the earlier passes look
+ * generated: a stock video behind a centred serif, cards of equal weight,
+ * nothing on the page that was alive. What a trading homepage that a trader
+ * respects has: live numbers, the product working in the first screen, a
+ * precise grotesque typeface, tabular figures, hairlines, and restraint.
+ *
+ * Type is Geist and Geist Mono (vercel/geist-font, OFL), loaded only on this
+ * page through the `geist` package. The terminal keeps its own faces.
+ *
+ * Colours live here, not in globals.css: only the marketing page is navy.
+ */
+.home {
+  --n-950: #030817; /* hero, live board */
+  --n-900: #061029; /* navy sections */
+  --n-850: #091634; /* raised surfaces on navy */
+  --n-line: rgba(140, 165, 255, 0.13);
+  --n-text: #e9eef8;
+  --n-mute: #8b97b3;
+  --blue: #4d7cff; /* the only accent */
+  --blue-deep: #3a66e8;
+  --pill: #e6eaf2; /* nav pills and quiet buttons */
+  --pill-hover: #dbe1ec;
+  --up: #1fc76a;
+  --down: #f2603a;
+  --ink: #0a1530; /* text on white */
+  --mute: #5b6680;
+  --line: #e5e9f1;
+  --paper: #f6f8fc;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "ss01", "cv11";
+  -webkit-font-smoothing: antialiased;
+}
+.home .mono {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The page frame: two hairlines 16px in from each edge, running the whole
+   height of the page, outside the ruled column. Dark bands redraw them in
+   their own line colour so the frame never breaks. Hidden on phones, where
+   16px of margin is worth more than the line. */
+.home-frame {
+  --frame: var(--line);
+  background-image: linear-gradient(var(--frame), var(--frame)), linear-gradient(var(--frame), var(--frame));
+  background-size: 1px 100%;
+  background-repeat: no-repeat;
+  background-position: 16px 0, calc(100% - 16px) 0;
+}
+.home-frame-dark {
+  --frame: var(--n-line);
+}
+@media (max-width: 639px) {
+  .home-frame {
+    background-image: none;
+  }
+}
+
+/* The values band: navy deepening into blue toward its foot, the one
+   gradient on the page. Layered under the frame lines. */
+.home-values {
+  background-image:
+    linear-gradient(var(--frame), var(--frame)),
+    linear-gradient(var(--frame), var(--frame)),
+    linear-gradient(180deg, var(--n-950) 0%, #0b1d4a 70%, #1a3478 100%);
+  background-size: 1px 100%, 1px 100%, 100% 100%;
+  background-position: 16px 0, calc(100% - 16px) 0, 0 0;
+}
+@media (max-width: 639px) {
+  .home-values {
+    background-image: linear-gradient(180deg, var(--n-950) 0%, #0b1d4a 70%, #1a3478 100%);
+    background-size: 100% 100%;
+    background-position: 0 0;
+  }
+}
+
+/* The shared login button wears the nav's pill here. Unlayered CSS, so it
+   wins over the button's own Tailwind classes without touching that file. */
+.home .home-pill-auth {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--pill);
+  box-shadow: 0 1px 2px rgba(10, 21, 48, 0.06);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.home .home-pill-auth:hover {
+  background: var(--pill-hover);
+  color: var(--ink);
+}
+
+/* The price tape: two copies of the list side by side, moved by half. */
+.home-tape {
+  display: flex;
+  width: max-content;
+  animation: home-tape 70s linear infinite;
+}
+.home-tape-wrap:hover .home-tape {
+  animation-play-state: paused;
+}
+@keyframes home-tape {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* The console's caret and its orders arriving one by one. */
+.home-caret {
+  display: inline-block;
+  width: 8px;
+  height: 1.15em;
+  margin-left: 2px;
+  vertical-align: -3px;
+  background: var(--blue);
+  animation: home-blink 1s steps(1, end) infinite;
+}
+@keyframes home-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.home-order-in {
+  animation: home-order-in 0.38s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes home-order-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* A coin that has just appeared on the live board. */
+.home-row-in {
+  animation: home-row-in 1.4s ease-out both;
+}
+@keyframes home-row-in {
+  0% {
+    background: rgba(31, 199, 106, 0.16);
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  20% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+/* The order chart draws its price line once, when it scrolls into view. */
+.home-draw {
+  stroke-dasharray: 1400;
+  stroke-dashoffset: 1400;
+  animation: home-draw 2.4s cubic-bezier(0.4, 0, 0.2, 1) 0.2s forwards;
+}
+@keyframes home-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.home details > summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-tape,
+  .home-caret,
+  .home-order-in,
+  .home-row-in,
+  .home-draw {
+    animation: none;
+  }
+  .home-draw {
+    stroke-dashoffset: 0;
+  }
+}

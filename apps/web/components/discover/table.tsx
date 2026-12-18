@@ -1,0 +1,238 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CoinMark } from "@/components/trade/coin-mark";
+import { displayCap } from "@/lib/chain/tokens";
+import { age, sortLines, type Line, type SortKey } from "@/lib/discover/view";
+import { compact, compactUsd, pct, usd } from "@/lib/format";
+
+/**
+ * The Discover table.
+ *
+ * WHAT IT TAKES FROM EACH. fomo: one calm table, one row height, nothing
+ * shouting. Axiom: the figures a trader decides on are ON the row (buy/sell
+ * pressure, who holds it, whether it can be rugged) instead of a click away.
+ * What it leaves: fomo's empty half-screen, and Axiom's nine-number safety
+ * grid, which is reduced to the two things that change a decision: how
+ * concentrated the holders are, and whether the mint or freeze switch is
+ * still on.
+ *
+ * Every column sorts. The # column returns the list to its own order.
+ */
+
+/* One grid for the header and every row, so columns cannot drift. The phone
+   gets three columns and a second line under the coin instead. */
+const GRID =
+  "grid items-center gap-3 px-4 grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[1.75rem_minmax(12rem,1.7fr)_6.5rem_5rem_5.5rem_5.5rem_5.5rem_7.5rem_6.5rem_5.25rem] xl:grid-cols-[1.75rem_minmax(14rem,1.7fr)_7rem_5.5rem_6rem_6rem_6rem_8rem_4.5rem_7rem_5.5rem]";
+
+const HEADS: { key: SortKey; label: string; cls?: string }[] = [
+  { key: "rank", label: "#" },
+  { key: "rank", label: "Coin" },
+  { key: "change", label: "Price", cls: "text-right" },
+  { key: "change", label: "Change", cls: "text-right" },
+  { key: "cap", label: "MC", cls: "text-right" },
+  { key: "liquidity", label: "Liquidity", cls: "text-right" },
+  { key: "volume", label: "Volume", cls: "text-right" },
+  { key: "trades", label: "Buys / sells" },
+  { key: "holders", label: "Holders", cls: "text-right hidden xl:block" },
+  { key: "rank", label: "Safety" },
+];
+
+export function Table({ lines, loading, empty }: { lines: Line[]; loading: boolean; empty: string }) {
+  const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: "rank", desc: true });
+  const rows = sortLines(lines, sort.key, sort.desc);
+  const now = Date.now();
+
+  return (
+    <div className="overflow-hidden rounded-2xl border border-line bg-ink">
+      <div className={`${GRID} sticky top-0 z-10 hidden border-b border-hairline bg-panel py-2.5 font-sans text-[11px] font-medium uppercase tracking-[0.06em] text-mute md:grid`}>
+        {HEADS.map((h, i) => {
+          const sortable = h.label !== "Coin" && h.label !== "Safety" && h.label !== "Price";
+          const on = sortable && sort.key === h.key && (h.key !== "rank" || h.label === "#");
+          return (
+            <button
+              key={i}
+              disabled={!sortable}
+              onClick={() => setSort((s) => (s.key === h.key ? { key: h.key, desc: !s.desc } : { key: h.key, desc: true }))}
+              className={`${h.cls ?? "text-left"} ${on ? "text-champagne" : ""} ${sortable ? "hover:text-champagne" : "cursor-default"}`}
+            >
+              {h.label}
+              {on && h.key !== "rank" && <span className="ml-0.5">{sort.desc ? "↓" : "↑"}</span>}
+            </button>
+          );
+        })}
+        <span />
+      </div>
+
+      {loading ? (
+        <Skeleton />
+      ) : rows.length === 0 ? (
+        <p className="px-4 py-16 text-center font-sans text-[13px] text-ash">{empty}</p>
+      ) : (
+        rows.map((l) => <Row key={l.token.mint} l={l} now={now} />)
+      )}
+    </div>
+  );
+}
+
+function Row({ l, now }: { l: Line; now: number }) {
+  const router = useRouter();
+  const t = l.token;
+  const href = `/trade?mint=${t.mint}`;
+  const cap = displayCap(t);
+  const born = age(t.createdAt, now);
+
+  return (
+    <div
+      role="link"
+      tabIndex={0}
+      onClick={() => router.push(href)}
+      onKeyDown={(e) => e.key === "Enter" && router.push(href)}
+      className={`${GRID} cursor-pointer border-b border-hairline py-3 font-sans text-[13px] tabular-nums transition-colors last:border-b-0 hover:bg-panel`}
+    >
+      <span className="hidden text-[12px] text-mute md:block">{l.rank}</span>
+
+      {/* Coin. On a phone the market figures ride under the name. */}
+      <span className="flex min-w-0 items-center gap-3">
+        <span className="relative shrink-0">
+          <CoinMark symbol={t.symbol} icon={t.icon} size={38} />
+          {t.verified && (
+            <span title="Verified by Jupiter" className="absolute -bottom-0.5 -right-0.5 grid h-3.5 w-3.5 place-items-center rounded-full bg-action text-[8px] font-bold text-white ring-2 ring-ink">
+              ✓
+            </span>
+          )}
+        </span>
+        <span className="min-w-0">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[14px] font-semibold text-champagne">{t.symbol || "?"}</span>
+            {born && <span className="shrink-0 rounded bg-line px-1 text-[10px] font-medium text-ash">{born}</span>}
+          </span>
+          <span className="flex items-center gap-1.5 text-[11.5px] text-ash">
+            <span className="truncate">{t.name}</span>
+            <Copy mint={t.mint} />
+          </span>
+          <span className="mt-0.5 block text-[11px] text-mute md:hidden">
+            {cap ? `${compactUsd(cap)} MC` : "—"} · {l.volume ? `${compactUsd(l.volume)} vol` : "— vol"}
+          </span>
+        </span>
+      </span>
+
+      {/* Phone: price over change, right-aligned. */}
+      <span className="flex flex-col items-end md:hidden">
+        <span className="text-champagne">{t.priceUsd ? usd(t.priceUsd) : "—"}</span>
+        <Change v={l.change} />
+      </span>
+
+      <span className="hidden text-right text-champagne md:block">{t.priceUsd ? usd(t.priceUsd) : "—"}</span>
+      <span className="hidden text-right md:block">
+        <Change v={l.change} />
+      </span>
+      <span className="hidden text-right text-champagne md:block">{cap ? compactUsd(cap) : "—"}</span>
+      <span className="hidden text-right text-ash md:block">{t.liquidityUsd ? compactUsd(t.liquidityUsd) : "—"}</span>
+      <span className="hidden text-right text-ash md:block">{l.volume ? compactUsd(l.volume) : "—"}</span>
+      <span className="hidden md:block">
+        <Pressure l={l} />
+      </span>
+      <span className="hidden text-right text-ash xl:block">{t.holderCount ? compact(t.holderCount) : "—"}</span>
+      <span className="hidden md:block">
+        <Safety l={l} />
+      </span>
+      <span className="hidden justify-end md:flex">
+        <Link
+          href={href}
+          onClick={(e) => e.stopPropagation()}
+          className="rounded-lg border border-action/40 bg-action/10 px-3 py-1.5 text-[12px] font-semibold text-action transition-colors hover:bg-action hover:text-white"
+        >
+          Trade
+        </Link>
+      </span>
+    </div>
+  );
+}
+
+function Change({ v }: { v: number | null }) {
+  if (v === null) return <span className="text-mute">—</span>;
+  return <span className={`font-medium ${v >= 0 ? "text-up" : "text-down"}`}>{pct(v)}</span>;
+}
+
+/** Buy and sell COUNTS in the window, and the split as a bar. Trades, not wallets. */
+function Pressure({ l }: { l: Line }) {
+  if (l.buyShare === null) return <span className="text-mute">—</span>;
+  return (
+    <span className="block">
+      <span className="flex justify-between text-[11.5px]">
+        <span className="text-up">{compact(l.buys)}</span>
+        <span className="text-down">{compact(l.sells)}</span>
+      </span>
+      <span className="mt-1 flex h-1 overflow-hidden rounded-full bg-down/70">
+        <span className="h-full bg-up" style={{ width: `${l.buyShare * 100}%` }} />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Two facts, each a pill. Top 10: what share of the supply ten wallets hold
+ * (red over 30%). Safe / Risk: whether more can be minted or any wallet
+ * frozen. An unknown is never shown as safe.
+ */
+function Safety({ l }: { l: Line }) {
+  const a = l.token.audit;
+  const top = a?.topHoldersPercentage ?? null;
+  const locked = a?.mintAuthorityDisabled === true && a?.freezeAuthorityDisabled === true;
+  const risks = [a?.mintAuthorityDisabled !== true && "more can be minted", a?.freezeAuthorityDisabled !== true && "wallets can be frozen"].filter(Boolean).join(", ");
+  return (
+    <span className="flex flex-wrap items-center gap-1 text-[10.5px] font-semibold">
+      {top !== null && (
+        <span title="Share of supply held by the 10 largest wallets" className={`rounded px-1.5 py-0.5 ${top > 30 ? "bg-down/15 text-down" : "bg-up/10 text-up"}`}>
+          T10 {top.toFixed(0)}%
+        </span>
+      )}
+      <span title={locked ? "No more can be minted and no wallet can be frozen" : risks} className={`rounded px-1.5 py-0.5 ${locked ? "bg-up/10 text-up" : "bg-id-coral/15 text-id-coral"}`}>
+        {locked ? "Safe" : "Risk"}
+      </span>
+    </span>
+  );
+}
+
+function Copy({ mint }: { mint: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      title="Copy address"
+      onClick={(e) => {
+        e.stopPropagation();
+        void navigator.clipboard?.writeText(mint).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1200);
+        });
+      }}
+      className="shrink-0 text-mute hover:text-champagne"
+    >
+      {done ? "✓" : `${mint.slice(0, 4)}…`}
+    </button>
+  );
+}
+
+/* The shape of the table before data lands, so the page never reads as empty. */
+function Skeleton() {
+  return (
+    <>
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className={`${GRID} border-b border-hairline py-3 last:border-b-0`}>
+          <span className="hidden md:block" />
+          <span className="flex items-center gap-3">
+            <span className="h-[38px] w-[38px] animate-pulse rounded-full bg-line" />
+            <span className="space-y-1.5">
+              <span className="block h-3 w-16 animate-pulse rounded bg-line" />
+              <span className="block h-2.5 w-24 animate-pulse rounded bg-line/60" />
+            </span>
+          </span>
+          <span className="h-3 w-14 animate-pulse justify-self-end rounded bg-line/60" />
+        </div>
+      ))}
+    </>
+  );
+}
