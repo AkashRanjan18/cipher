@@ -10,6 +10,7 @@ import { useTokenMeta } from "@/components/trade/use-token-meta";
 import { useNow } from "@/components/trade/use-now";
 import { TradeRow } from "./trade-row";
 import { usd, money } from "@/lib/format";
+import { ReferralLevels } from "./referral-levels";
 
 /**
  * A trader's public page.
@@ -247,7 +248,7 @@ function Settings({ onSaved }: { onSaved: (handle: string) => void }) {
       </label>
 
       <div className="flex flex-col gap-1 border-t border-hairline pt-3">
-        <span className="text-[11px] text-mute">Your referral link — friends who join with it pay 10% less on every fee, and you earn 25% of their fees</span>
+        <span className="text-[11px] text-mute">Your referral link — friends who join with it pay 10% less in fees, and you earn a share of what they pay</span>
         <div className="flex gap-2">
           <code className="min-w-0 flex-1 truncate rounded-lg bg-slate px-2.5 py-1.5 text-[12px] text-champagne">{link}</code>
           <button
@@ -265,11 +266,7 @@ function Settings({ onSaved }: { onSaved: (handle: string) => void }) {
             {copied ? "Copied" : "Copy"}
           </button>
         </div>
-        <span className="text-[12px] text-ash">
-          {me.referral.invitees} joined with your code · they paid {money(me.referral.feesUsd)} in fees · you&apos;ve earned{" "}
-          <b className="text-champagne">{money(me.referral.earnedUsd)}</b> (paper)
-          {me.referral.referred ? " · you joined with a code: 10% off your fees" : ""}
-        </span>
+        <ReferralLevels referral={me.referral} />
       </div>
       {note && <p className="text-[12px] text-ash">{note}</p>}
     </section>

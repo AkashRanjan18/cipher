@@ -77,4 +77,7 @@ test("the fee is the schedule as a rate, inside what Jupiter accepts", () => {
   assert.equal(referralBps(95, BONK), 100, "$0.95 flat on $95 is 1%");
   assert.equal(referralBps(500, BONK), 50, "0.5% from $190");
   assert.equal(referralBps(2000, "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh"), 50, "a major is floored at 0.5%");
+  assert.equal(referralBps(20, BONK, 0.1), 180, "10% off for joining with a code");
+  assert.equal(referralBps(95, BONK, 0.1), 90);
+  assert.equal(referralBps(500, BONK, 0.1), 50, "Jupiter takes no rate under 0.5%, so there is nothing to take off");
 });

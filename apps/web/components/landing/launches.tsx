@@ -25,6 +25,8 @@ const COLS: { key: "fresh" | "stretch" | "migrated"; name: string; note: string 
   { key: "migrated", name: "Migrated", note: "graduated to a full pool" },
 ];
 const PER = 6;
+/* Stacked on a phone, three lists of six is two screens of scrolling. */
+const PHONE = 3;
 
 export function Launches() {
   const board = useBeads();
@@ -59,12 +61,12 @@ export function Launches() {
               </div>
               {rows.length === 0
                 ? Array.from({ length: PER }, (_, k) => (
-                    <div key={k} className="flex h-[58px] items-center gap-3 border-b border-(--n-line) px-5 last:border-b-0">
+                    <div key={k} className={`h-[58px] items-center gap-3 border-b border-(--n-line) px-5 last:border-b-0 ${k >= PHONE ? "hidden lg:flex" : "flex"}`}>
                       <span className="h-8 w-8 animate-pulse rounded-lg bg-white/5" />
                       <span className="h-2 w-24 animate-pulse rounded bg-white/5" />
                     </div>
                   ))
-                : rows.map((b) => <Line key={b.mint} b={b} now={now} />)}
+                : rows.map((b, k) => <Line key={b.mint} b={b} now={now} wide={k >= PHONE} />)}
             </div>
           );
         })}
@@ -73,11 +75,11 @@ export function Launches() {
   );
 }
 
-function Line({ b, now }: { b: Bead; now: number | null }) {
+function Line({ b, now, wide }: { b: Bead; now: number | null; wide: boolean }) {
   return (
     <Link
       href={`/trade?mint=${b.mint}`}
-      className="home-row-in flex h-[58px] items-center gap-3 border-b border-(--n-line) px-5 transition-colors last:border-b-0 hover:bg-white/[0.03]"
+      className={`home-row-in h-[58px] items-center gap-3 border-b border-(--n-line) px-5 transition-colors last:border-b-0 hover:bg-white/[0.06] ${wide ? "hidden lg:flex" : "flex"}`}
     >
       {b.icon ? (
         <img src={b.icon} alt="" width={32} height={32} className="h-8 w-8 shrink-0 rounded-lg object-cover" />

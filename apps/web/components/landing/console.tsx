@@ -69,7 +69,7 @@ export function Console() {
   const done = typed >= ex.say.length && shown >= ex.orders.length;
 
   return (
-    <div className="relative rounded-2xl border border-(--n-line) bg-(--n-900)/85 shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)] backdrop-blur">
+    <div className="relative rounded-2xl border border-(--n-line) bg-(--n-900) shadow-[0_30px_80px_-30px_rgba(0,0,0,0.8)]">
       <div className="flex items-center justify-between border-b border-(--n-line) px-5 py-3">
         <p className="text-[13px] font-semibold text-(--n-text)">Sana</p>
         <p className="mono flex items-center gap-2 text-[11px] text-(--n-mute)">
@@ -97,19 +97,19 @@ export function Console() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 border-t border-(--n-line) px-4 py-3">
+      <div className="flex flex-wrap gap-1 border-t border-(--n-line) px-4 py-3">
         {EXAMPLES.map((e, n) => (
           <button
             key={e.name}
             onClick={() => pick(n)}
-            className={`rounded-md px-2.5 py-1 text-[12px] transition-colors ${
+            className={`rounded-md px-2 py-1 text-[12px] transition-colors ${
               n === i ? "bg-white/10 text-(--n-text)" : "text-(--n-mute) hover:text-(--n-text)"
             }`}
           >
             {e.name}
           </button>
         ))}
-        <Link href="/trade" className="ml-auto self-center px-1 text-[12px] font-medium text-(--blue) hover:underline">
+        <Link href="/trade" className="ml-auto self-center text-[12px] font-medium text-(--blue) hover:underline">
           Type your own →
         </Link>
       </div>

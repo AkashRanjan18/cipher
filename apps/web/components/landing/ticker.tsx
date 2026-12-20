@@ -66,8 +66,8 @@ export function Ticker() {
                     <span className="h-[30px] w-[30px] rounded-full bg-(--line)" />
                   )}
                   <span className="leading-tight">
-                    <span className="block text-[15px] font-medium text-(--ink)">{c.symbol}</span>
-                    <span className="mono block text-[12.5px] text-(--mute)">
+                    <span className="block text-[15px] font-medium text-white">{c.symbol}</span>
+                    <span className="mono block text-[12.5px] text-(--soft)">
                       ${price(c.price)}
                       {c.change != null && (
                         <span className={`ml-2 ${c.change >= 0 ? "text-(--up)" : "text-(--down)"}`}>{pct(c.change)}</span>
@@ -80,8 +80,8 @@ export function Ticker() {
           ))}
         </div>
       )}
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-(--paper) to-transparent" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-(--paper) to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-(--ground) to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-(--ground) to-transparent" />
     </div>
   );
 }

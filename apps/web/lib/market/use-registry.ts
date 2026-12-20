@@ -43,7 +43,7 @@ async function fetchJson(url: string): Promise<Registry | null> {
  * spelling correction runs on. So a dead route degrades the scale reading and
  * leaves the correction intact, which is the right thing to lose first.
  */
-function load(): Promise<Registry> {
+export function loadRegistry(): Promise<Registry> {
   cached ??= (async () =>
     (await fetchJson("/api/tokens")) ?? (await fetchJson("/tokens.json")) ?? empty)();
   return cached;
@@ -54,7 +54,7 @@ export function useRegistry(): RegistryToken[] {
 
   useEffect(() => {
     let alive = true;
-    load().then((r) => {
+    loadRegistry().then((r) => {
       if (alive) setTokens(r.tokens);
     });
     return () => {

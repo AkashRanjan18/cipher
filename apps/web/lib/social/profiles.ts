@@ -1,5 +1,5 @@
 import { db, num } from "../db/client.ts";
-import { REFERRER_SHARE } from "../account/paper.ts";
+import { broughtInBy, referralLevels, type ReferralLevel } from "./referrals.ts";
 import { isReceipt } from "../chain/receipts.ts";
 
 /**
@@ -16,8 +16,9 @@ import { isReceipt } from "../chain/receipts.ts";
  *   - no leaderboard of own P&L. Leaders are ranked on what they made OTHER
  *     people, which needs copy trading; until then there is no ranking here.
  *   - referrals are the fee schedule's: the invitee pays 10% less forever, the
- *     referrer earns 25% of what the invitee pays. Earnings are summed from
- *     `fills`, never stored, so there is no second ledger to drift.
+ *     referrer earns 30% of what the invitee pays, then 3% and 2% of the two
+ *     levels below (lib/social/referrals.ts). Summed from the trades, never
+ *     stored, so there is no second ledger to drift.
  *
  * Server-only (it talks to Postgres). The routes in app/api/social are
  * authorisation around these functions and nothing else.
@@ -327,7 +328,12 @@ export async function applyReferral(
   const [owner] = (await db()`select user_id from profiles where referral_code = ${clean}`) as Row[];
   if (!owner) return { error: "That code doesn't exist." };
   if (String(owner.user_id) === userId) return { error: "That's your own code." };
-  const traded = await db()`select 1 from fills where user_id = ${userId} limit 1`;
+  /* Two people holding each other's codes would each earn from themselves. */
+  if (await broughtInBy(String(owner.user_id), userId)) return { error: "That code belongs to someone you brought in." };
+  const traded = await db()`
+    select 1 from fills where user_id = ${userId}
+    union all select 1 from live_fills where user_id = ${userId} and ok
+    limit 1`;
   if (traded.length > 0) return { error: "Codes apply to new accounts, before the first trade." };
   const rows = await db()`
     update profiles set referred_by = ${String(owner.user_id)}, referred_at = now()
@@ -339,30 +345,30 @@ export async function applyReferral(
 
 export interface ReferralSummary {
   code: string;
+  /** People who joined with this code directly. */
   invitees: number;
-  /** cipher's fees paid by everyone this user referred, since they joined. */
+  /** Level 1, 2 and 3, in that order. */
+  levels: ReferralLevel[];
+  /** PAPER fees paid across the three levels, and this user's share. */
   feesUsd: number;
-  /** REFERRER_SHARE of that. Paper money until the relayer lands. */
   earnedUsd: number;
+  /** The same share of fees paid on REAL trades. This one is owed. */
+  realEarnedUsd: number;
   /** Whether this user joined under someone else's code (10% off). */
   referred: boolean;
 }
 
 export async function referralSummary(userId: string): Promise<ReferralSummary> {
   const me = await ensureProfile(userId);
-  const [r] = (await db()`
-    select count(distinct p.user_id)::int as invitees,
-           coalesce(sum(f.fee_usd), 0) as fees
-    from profiles p
-    left join fills f on f.user_id = p.user_id
-    where p.referred_by = ${userId}
-  `) as Row[];
-  const fees = num(r.fees);
+  const levels = await referralLevels(userId);
+  const sum = (of: (l: ReferralLevel) => number) => levels.reduce((n, l) => n + of(l), 0);
   return {
     code: me.referralCode,
-    invitees: num(r.invitees),
-    feesUsd: fees,
-    earnedUsd: fees * REFERRER_SHARE,
+    invitees: levels[0].people,
+    levels,
+    feesUsd: sum((l) => l.paperFeesUsd),
+    earnedUsd: sum((l) => l.paperEarnedUsd),
+    realEarnedUsd: sum((l) => l.realEarnedUsd),
     referred: me.referredBy !== null,
   };
 }

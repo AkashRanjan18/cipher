@@ -27,12 +27,15 @@ import { feeFor } from "../account/paper.ts";
  *   a major          the 0.05% rate is under the 0.50% floor, so it pays
  *                    0.50% — more than the schedule says
  *
+ * `discount` is the 10% off for joining with a code. The same 0.50% floor
+ * swallows it on a trade of $190 and up, where the fee is already 0.50%.
+ *
  * cipher: both edges go away when real swaps move from /order to /build,
  * which takes any rate. Jupiter keeps a fifth of whatever this collects.
  */
-export function referralBps(usd: number, mint: string): number {
+export function referralBps(usd: number, mint: string, discount = 0): number {
   if (!(usd > 0)) return 50;
-  const bps = Math.round((feeFor(usd, mint) / usd) * 10_000);
+  const bps = Math.round(((feeFor(usd, mint) * (1 - discount)) / usd) * 10_000);
   return Math.min(255, Math.max(50, bps));
 }
 

@@ -160,7 +160,7 @@ test("a referral: once, not your own, only before the first trade — and 10% of
   assert.ok("error" in (await applyReferral(ALICE, b.referralCode)));
 });
 
-test("the referrer earns 25% of the fees their invitees pay, summed from fills", async () => {
+test("the referrer earns 30% of the fees their invitees pay, summed from fills", async () => {
   const a = await ensureProfile(ALICE);
   await ensureProfile(BOB);
   await applyReferral(BOB, a.referralCode);
@@ -169,6 +169,6 @@ test("the referrer earns 25% of the fees their invitees pay, summed from fills",
   const s = await referralSummary(ALICE);
   assert.equal(s.invitees, 1);
   assert.ok(Math.abs(s.feesUsd - 4.725) < 1e-9);
-  assert.ok(Math.abs(s.earnedUsd - 1.18125) < 1e-9);
+  assert.ok(Math.abs(s.earnedUsd - 1.4175) < 1e-9);
   assert.equal((await referralSummary(BOB)).referred, true);
 });

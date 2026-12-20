@@ -25,19 +25,28 @@ const PATH = RAW.map(([x, y]) => [(x / 740) * PLOT, y] as [number, number]);
 const AT = (x: number) => (x / 740) * PLOT;
 
 function Level({ y, label, note, tone }: { y: number; label: string; note: string; tone: "up" | "down" | "mute" }) {
-  const c = tone === "up" ? "var(--up)" : tone === "down" ? "var(--down)" : "#8b97b3";
+  const c = tone === "up" ? "var(--up)" : tone === "down" ? "var(--down)" : "var(--n-mute)";
   return (
     <g>
       <line x1={0} x2={PLOT + 16} y1={y} y2={y} stroke={c} strokeOpacity={tone === "mute" ? 0.5 : 0.75} strokeDasharray="5 6" />
-      <text x={W - 10} y={y + 4} textAnchor="end" className="mono" fontSize={12} fill={c} fontWeight={600}>
+      <text x={W - 10} y={y + 4} textAnchor="end" className="mono max-sm:hidden" fontSize={12} fill={c} fontWeight={600}>
         {label}
       </text>
-      <text x={8} y={y - 8} className="mono" fontSize={11} fill="#8b97b3">
+      <text x={8} y={y - 8} className="mono max-sm:hidden" fontSize={11} fill="var(--n-mute)">
         {note}
       </text>
     </g>
   );
 }
+
+/* On a phone the drawing shrinks to half size and its labels with it, so they
+   are set underneath as ordinary text instead, top line first. */
+const KEY: [string, string][] = [
+  ["SELL 25% · 3×", "text-(--up)"],
+  ["SELL 25% · 2×", "text-(--up)"],
+  ["BUY $1K", "text-(--n-mute)"],
+  ["STOP 50% · −15%", "text-(--down)"],
+];
 
 export function OrderChart() {
   const d = PATH.map(([x, y], k) => `${k ? "L" : "M"}${x} ${y}`).join(" ");
@@ -55,15 +64,22 @@ export function OrderChart() {
         <Level y={Y.tp1} label="SELL 25% · 2×" note="target 1" tone="up" />
         <Level y={Y.entry} label="BUY $1K" note="entry" tone="mute" />
         <Level y={Y.stop} label="STOP 50% · −15%" note="stop loss" tone="down" />
-        <path d={d} fill="none" stroke="#e9eef8" strokeWidth={2} strokeLinejoin="round" className="home-draw" />
+        <path d={d} fill="none" stroke="var(--n-text)" strokeWidth={2} strokeLinejoin="round" className="home-draw" />
         {[
           [424, Y.tp1],
           [604, Y.tp2],
         ].map(([x, y]) => (
           <circle key={x} cx={AT(x)} cy={y} r={5} fill="var(--n-950)" stroke="var(--up)" strokeWidth={2} />
         ))}
-        <circle cx={AT(24)} cy={Y.entry} r={4} fill="#e9eef8" />
+        <circle cx={AT(24)} cy={Y.entry} r={4} fill="var(--n-text)" />
       </svg>
+      <ul className="mono grid grid-cols-2 gap-x-4 gap-y-2 border-t border-(--n-line) px-5 py-4 text-[12.5px] font-semibold sm:hidden">
+        {KEY.map(([t, c]) => (
+          <li key={t} className={c}>
+            {t}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

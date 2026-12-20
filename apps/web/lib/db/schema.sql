@@ -170,7 +170,8 @@ insert into heartbeat (id, beat_at) values (1, now()) on conflict (id) do nothin
 -- Referrals live here rather than in their own table because each user has
 -- exactly one code and at most one referrer, and the fee discount is read on
 -- every trade — one row, one lookup. What a referrer has earned is not stored
--- at all: it is 25% of the fees their invitees paid, summed from `fills`, so
+-- at all: 30%, 3% and 2% of the fees paid by the three levels under them
+-- (lib/social/referrals.ts), summed from the trades, so
 -- there is no second ledger to drift from the first.
 create table if not exists profiles (
   user_id       text primary key references users(id) on delete cascade,
@@ -556,7 +557,9 @@ create table if not exists tracked_wallets (
 create index if not exists tracked_wallets_by_address on tracked_wallets (address);
 
 -- Referrals. profiles.referred_by says WHO; these say what each referral
--- EARNED and what was paid out. A referrer is owed 20% of the fees their
+-- EARNED and what was paid out. NOT WRITTEN YET, and three levels (19 Dec 2026)
+-- need unique (source_kind, source_id, referrer_id) below before it is: one
+-- trade now owes up to three people. Was: a referrer is owed 20% of the fees their
 -- invitees generate (2 Dec 2026), and paying that needs a ledger.
 create table if not exists referral_earnings (
   id           bigserial primary key,

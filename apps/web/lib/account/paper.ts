@@ -192,9 +192,13 @@ export const MAJOR_MINTS = new Set([
 ]);
 export const MAJOR_FEE_RATE = 0.0005;
 
-/** An invitee's discount, and the referrer's share of what the invitee pays. CLAUDE.md. */
+/** An invitee's discount. */
 export const REFERRAL_DISCOUNT = 0.1;
-export const REFERRER_SHARE = 0.25;
+/**
+ * What a referrer earns of the fee paid: people they brought, people THOSE
+ * brought, and one level more. Axiom's structure; see lib/social/referrals.ts.
+ */
+export const LEVEL_SHARES = [0.3, 0.03, 0.02] as const;
 
 /** The fee this account actually pays: feeFor(), less any referral discount. */
 export function feeForAccount(a: Pick<Account, "feeDiscount">, notionalUsd: number, mint?: string): number {

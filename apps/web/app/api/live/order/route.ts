@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { liveDiscount } from "@/lib/social/referrals";
 import { getSession } from "@/lib/auth/session";
 import {
   isLive,
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
       if (unsafe) return NextResponse.json({ refusal: unsafe });
     }
 
-    const [held, prices] = await Promise.all([holdings(address), fetchPrices([SOL_MINT, mint])]);
+    const [held, prices, discount] = await Promise.all([holdings(address), fetchPrices([SOL_MINT, mint]), liveDiscount(session.userId)]);
     const coin = prices.get(mint);
     const coinDecimals = held.tokens[mint]?.decimals ?? coin?.decimals ?? 0;
     const sized = sizeTrade({
@@ -96,7 +97,7 @@ export async function POST(request: Request) {
       taker: address,
       slippageBps: typeof body.slippageBps === "number" ? Math.round(body.slippageBps) : undefined,
       referralAccount: referralAccount(),
-      referralFeeBps: referralBps(sized.usd, mint),
+      referralFeeBps: referralBps(sized.usd, mint, discount),
     });
     if (!order.transaction || !order.requestId) {
       return NextResponse.json({

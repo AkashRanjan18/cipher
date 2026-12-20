@@ -1,5 +1,5 @@
 import { SignInHandoff } from "@/components/auth/sign-in-handoff";
-import { LandingSections } from "@/components/landing/sections";
+import { MarkHome } from "@/components/landing/mark/mark-home";
 
 /*
  * Reading searchParams makes this route dynamic, which a static marketing page
@@ -28,11 +28,6 @@ export default async function Home({
   // An error means the flow failed, and the way out is the homepage itself.
   if (q.privy_oauth_code && !q.privy_oauth_error) return <SignInHandoff />;
 
-  /*
-   * The homepage itself lives in components/landing/sections.tsx (19 Dec
-   * 2026): a live price tape, Sana typing real orders, the live launch board,
-   * and every feature below. The old hero (footage, serif wordmark, prompt
-   * reel) is retired; its files stay in public/hero and components/landing.
-   */
-  return <LandingSections />;
+  // The user's night-sky design (20 Dec 2026), then a prompt bar anyone can try.
+  return <MarkHome />;
 }

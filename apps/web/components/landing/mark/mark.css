@@ -1,0 +1,247 @@
+/*
+ * The homepage with the C (20 Dec 2026). Everything below the first screen is
+ * ../home.css; this takes its ground and white from the user's design and adds
+ * the first screen's own pieces.
+ */
+.home.home6 {
+  --ground: #020308;
+  --n-900: #080d1b;
+  --ice: #e4ecff; /* the design's white */
+  --n-line: rgba(140, 165, 255, 0.24);
+  --violet: #a98bff;
+  --cyan: #45cfff;
+  --mint: #3ee9a0;
+  --gold: #ffc65c;
+  --up: #2bdc86;
+  --down: #ff6f4a;
+}
+html:has(.home6) {
+  background: #020308;
+}
+/* The sky. It fades into the page at its foot so there is no edge. */
+.m-hero {
+  background:
+    linear-gradient(transparent 78%, var(--ground)),
+    url("/landing/space.jpg") 50% 50% / cover no-repeat var(--ground);
+}
+/* On a phone only a strip of the picture fits: the one with the big star in
+   it, moved up so the star stands beside the C and not behind
+   the headline. */
+@media (max-width: 767px) {
+  .m-hero { background-position: 0 0, 9% 100%; background-size: auto, auto 130%; }
+}
+/* The page ends under the same sky. */
+.m-close {
+  background:
+    linear-gradient(var(--ground), transparent 45%),
+    url("/landing/space.jpg") 100% 12% / cover no-repeat var(--ground);
+}
+/* Wide enough to push the big star off the left edge: it sat on the footer. */
+@media (min-width: 768px) {
+  .m-close { background-size: auto, 135% auto; }
+}
+/* Clear over the sky, as designed; it darkens once the page moves under it.
+   A browser without scroll timelines keeps it at the top of the page. */
+.m-nav { position: absolute; }
+@supports (animation-timeline: scroll()) {
+  .m-nav {
+    position: fixed;
+    animation: m-nav linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 140px;
+  }
+}
+@keyframes m-nav {
+  to {
+    height: 68px;
+    background: rgba(3, 5, 12, 0.9);
+    border-bottom: 1px solid var(--line);
+  }
+}
+.home6 .m-login {
+  border-color: transparent;
+  color: var(--ice);
+  backdrop-filter: none;
+  font-family: inherit;
+}
+.home6 .m-login:hover { color: #fff; }
+/* Every way into the terminal looks like the first screen's button. */
+.home6 .home-frame a.bg-\(--blue\) {
+  border-radius: 999px;
+  background: var(--ice);
+  color: #070b18;
+}
+.home6 .home-frame a.bg-\(--blue\):hover { background: #fff; }
+.home6 .trust-line { border-top: 1px solid rgba(228, 236, 255, 0.35); }
+/* Sana's bar: the brightest thing on the screen after the headline. */
+.m-bar {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 0 5px rgba(77, 124, 255, 0.35), 0 18px 60px -10px rgba(77, 124, 255, 0.75);
+}
+.m-bar:focus-within {
+  box-shadow: 0 0 0 2px var(--blue), 0 0 0 7px rgba(77, 124, 255, 0.45), 0 18px 60px -10px rgba(77, 124, 255, 0.9);
+}
+/* The terminal's card, lit: this is where the line ends up. */
+.home6 .pnl {
+  background: linear-gradient(150deg, #0f5a4d, #0b2c45 62%, #0a1d3d);
+  border: 1px solid rgba(64, 236, 160, 0.5);
+  box-shadow: 0 18px 60px -14px rgba(46, 230, 166, 0.55);
+  --muted: #a9c6cf;
+  --rule: rgba(255, 255, 255, 0.16);
+}
+.home6 .pnl.is-down {
+  background: linear-gradient(150deg, #5a2a23, #2a1c3c 62%, #0a1d3d);
+  border-color: rgba(242, 96, 58, 0.5);
+  box-shadow: 0 18px 60px -14px rgba(242, 96, 58, 0.45);
+}
+.m-box {
+  border: 1px solid rgba(228, 236, 255, 0.16);
+  border-radius: 25%;
+  background: rgba(10, 14, 26, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+/* A phone swipes the order types sideways; the bar for it is noise. */
+.m-tabs {
+  scrollbar-width: none;
+}
+
+/* The visitor's own text sits exactly on its hidden twin. */
+.m-own {
+  font: inherit;
+  letter-spacing: inherit;
+  caret-color: var(--blue);
+}
+
+/* The story's four headings cross-fade in one place. */
+.m-part {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(14px);
+  transition: opacity 0.4s ease, transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0s 0.4s;
+}
+.m-part[data-on="true"] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition-delay: 0.08s, 0.08s, 0s;
+}
+.m-fill {
+  transform: scale(0);
+  transition: transform 0.45s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.m-fill[data-on="true"] {
+  transform: none;
+}
+.m-level {
+  font-size: 15px;
+  font-weight: 500;
+}
+@media (max-width: 639px) {
+  .m-level { font-size: 26px; } /* the drawing is half size on a phone */
+}
+.m-shot {
+  box-shadow: 0 40px 120px -40px rgba(0, 0, 0, 0.9);
+}
+/* Starlight, for the product to stand in. */
+.m-stage {
+  position: relative;
+}
+.m-stage::before {
+  content: "";
+  position: absolute;
+  inset: -3% -6% -7%;
+  background: linear-gradient(100deg, #2b4c9c, #7fa4f5 45%, #31508f);
+  filter: blur(70px);
+  opacity: 0.42;
+}
+
+.m-range {
+  appearance: none;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+.m-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #fff var(--at), rgba(255, 255, 255, 0.18) var(--at));
+}
+.m-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -9.5px;
+  border-radius: 50%;
+  background: #fff;
+}
+.m-range::-moz-range-track {
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #fff var(--at), rgba(255, 255, 255, 0.18) var(--at));
+}
+.m-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+}
+.m-range:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* The arrow. Down on a phone, where the steps stack; right on a desktop,
+   where they sit side by side. Hidden, with its space kept, while a typed
+   sentence has no reading yet. */
+.m-arrow {
+  position: relative;
+  width: 1px;
+  height: 26px;
+  margin: 8px auto;
+  --from: var(--blue);
+  color: var(--cyan);
+}
+dl + .m-arrow {
+  --from: var(--cyan);
+  color: var(--mint);
+}
+.m-arrow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--from), currentColor);
+}
+.m-arrow::after {
+  content: "";
+  position: absolute;
+  left: -3.5px;
+  bottom: 0;
+  width: 8px;
+  height: 8px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.m-arrow[data-on="false"] { visibility: hidden; }
+
+@media (min-width: 1024px) {
+  .m-arrow {
+    width: auto;
+    height: 2px;
+    margin: 0;
+  }
+  .m-arrow::before {
+    background: linear-gradient(90deg, var(--from), currentColor);
+  }
+  .m-arrow::after {
+    left: auto;
+    right: 0;
+    bottom: -3px;
+    transform: rotate(-45deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-part, .m-fill { transition: none; }
+}
