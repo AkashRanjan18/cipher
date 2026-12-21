@@ -18,11 +18,12 @@
 html:has(.home6) {
   background: #020308;
 }
-/* The user's final design, "E · Glowing C (Prussian blue)" (21 Dec 2026):
-   Prussian blue in the middle, behind the C, falling to near-black at the
-   edges, which is the page's ground from here down. */
+/* 21 Dec 2026, the user's pick: the slate navy behind "Built for people who
+   trade." further down this page, sampled from their screenshot of it —
+   #1e263d at its brightest, #131e36, #0c1225, then near-black #020309 at
+   the edges. Replaces the design's Prussian blue (#0e2552). */
 .m-hero {
-  background: radial-gradient(70% 75% at 50% 52%, #0e2552 0%, #071433 45%, var(--ground) 100%);
+  background: radial-gradient(70% 75% at 50% 52%, #1e263d 0%, #131e36 32%, #0c1225 62%, #020309 100%);
 }
 /* The page ends in the same blue, rising from the foot. */
 .m-close {
