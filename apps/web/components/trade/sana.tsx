@@ -1637,7 +1637,7 @@ export function Sana({
                focused, and keeping focus means the next order can be typed
                without reaching for the mouse either. */
           }}
-          className="flex items-center gap-2.5 rounded-xl bg-champagne py-2 pl-3 pr-2 shadow-lg shadow-black/30 ring-1 ring-black/10 focus-within:ring-4 focus-within:ring-accent"
+          className="sana-bar flex items-center gap-2.5 rounded-xl bg-champagne py-2 pl-3 pr-2 shadow-lg shadow-black/30 ring-1 ring-black/10 focus-within:ring-4 focus-within:ring-accent"
         >
           {/*
             * The quote asset, not a hardcoded one.

@@ -1,0 +1,198 @@
+/*
+ * THE TERMINAL OF 21 DEC 2026: the user's Claude Design terminal, in the
+ * homepage's colours — the navy of the old wallpaper, the homepage's ice
+ * white, cipher's blue. "Use both and combine", the user's words.
+ *
+ * It re-points the palette tokens (globals.css @theme) inside the terminal
+ * only, so every existing piece — ticket, Sana, chart, positions — takes the
+ * new colours without its own code changing. Then the new cards' own rules.
+ *
+ * Unlayered and on `.terminal-shell.deck`, so it outranks both Tailwind's
+ * utilities and a chosen wallpaper.
+ */
+/* On the ROOT, not the shell: the chart reads its colours off
+   document.documentElement when it is created (CLAUDE.md, palette), and menus
+   drawn outside the shell need them too. `:has` limits it to the page that
+   has this terminal on it. */
+:root:has(.terminal-shell.deck) {
+  --color-ink: #080d1b;
+  --color-panel: #0d1428;
+  --color-slate: #121b34;
+  --color-raised: #1a2544;
+  --color-line: rgba(140, 165, 255, 0.16);
+  --color-hairline: rgba(140, 165, 255, 0.1);
+  --color-champagne: #e4ecff;
+  --color-ash: #8c97b5;
+  --color-mute: #626d8c;
+  --color-up: #2bc46a;
+  --color-down: #f2553b;
+  --color-action: #6b85ff;
+  --color-accent: #6b85ff;
+}
+.terminal-shell.deck {
+  /* The new cards' names for the same things. */
+  --d-text: #e4ecff;
+  --d-text2: #c9d3ec;
+  --d-muted: #8c97b5;
+  --d-faint: #6b7591;
+  --d-line: rgba(140, 165, 255, 0.16);
+  --d-up: #2bc46a;
+  --d-down: #f2553b;
+  --d-blue: #6b85ff;
+
+  color: var(--d-text);
+  background:
+    radial-gradient(120% 80% at 50% 0%, #141e38 0%, #0f1830 40%, #0b1224 75%, #080d1b 100%) fixed;
+}
+/* A chosen wallpaper still wins: it is the user's own choice in settings. */
+:root[data-wallpaper] .terminal-shell.deck {
+  background: var(--wallpaper);
+}
+
+/* ---- cards ---- */
+.deck-card,
+.terminal-shell.deck > header {
+  border: 1px solid var(--d-line);
+  border-radius: 14px;
+  background: rgba(13, 20, 40, 0.78);
+}
+/* Menus and popovers are bg-panel too, and one you can read the page through
+   is not a menu: opaque. */
+.terminal-shell.deck .bg-panel { background: #0d1428; }
+.deck-chart > section {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* The coin card: the identity row of chart-header.tsx, bigger and boxed. */
+.deck-strip .chead > div { border-bottom: 0; padding: 10px 12px; }
+.deck-strip .chead__price-value { font-size: 24px; font-weight: 600; }
+.deck-strip .chead__price-label,
+.deck-strip .chead__meta { font-size: 12px; color: var(--d-muted); }
+.deck-strip .chead__stat {
+  border-radius: 10px;
+  background: #121b34;
+  padding: 8px 12px;
+}
+.deck-strip .chead__stat .label { font-size: 11px; color: var(--d-muted); }
+.deck-strip .chead__stat .value { font-size: 14px; font-weight: 500; font-family: var(--font-mono), monospace; }
+
+/* ---- tabs ---- */
+.deck-tabs { border-bottom: 1px solid var(--d-line); }
+.deck-tab {
+  min-height: 40px;
+  padding: 0 14px;
+  border-bottom: 2px solid transparent;
+  color: var(--d-muted);
+  font-size: 13px;
+  transition: color 120ms;
+}
+.deck-tab:hover { color: var(--d-text); }
+.deck-tab[aria-selected="true"] {
+  border-bottom-color: var(--d-text);
+  color: var(--d-text);
+  font-weight: 600;
+}
+.deck-count { color: var(--d-faint); font-weight: 400; }
+.deck-tabs input[type="checkbox"] { accent-color: var(--d-blue); }
+
+.deck-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--d-muted);
+}
+
+/* ---- the trades column ---- */
+.deck-tape { max-height: calc(100dvh - 210px); }
+.deck-tape__head,
+.deck-tape__row {
+  grid-template-columns: 64px 1fr 1fr;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.deck-tape__head { padding-top: 10px; font-size: 11px; color: var(--d-muted); }
+.deck-tape__row { font-family: var(--font-mono), monospace; transition: background 120ms; }
+.deck-tape__row:hover { background: rgba(107, 133, 255, 0.08); }
+.deck-tape__foot {
+  border-top: 1px solid var(--d-line);
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--d-muted);
+}
+
+/* ---- the thesis table ---- */
+.deck-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.deck-table th,
+.deck-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--d-line);
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.deck-table thead th { font-size: 12px; font-weight: 500; color: var(--d-muted); }
+.deck-table tbody tr:last-child > * { border-bottom: 0; }
+.deck-btn {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--d-line);
+  border-radius: 8px;
+  background: #121b34;
+  font-size: 12px;
+  color: var(--d-text);
+}
+.deck-btn:hover { border-color: rgba(140, 165, 255, 0.4); }
+.deck-btn:disabled { opacity: 0.5; }
+
+/* The holders table already has its own heading row; the tab says it. */
+.deck-holders .holders__bar h2 { display: none; }
+
+/* ---- account and header ---- */
+.deck-badge {
+  border: 1px solid rgba(107, 133, 255, 0.45);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #c3cdff;
+}
+.deck-cash {
+  border: 1px solid var(--d-line);
+  border-radius: 12px;
+  background: #121b34;
+  padding: 7px 12px;
+}
+
+/* ---- Sana, dark inside the chart card as in the design ----
+   The bar is drawn as ink on champagne; swapping the two tokens for the bar
+   alone turns it over without touching sana.tsx's logic. */
+.terminal-shell.deck .sana-bar {
+  --color-champagne: #121b34;
+  --color-ink: #e4ecff;
+  min-height: 56px;
+  border: 1px solid rgba(140, 165, 255, 0.22);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.terminal-shell.deck .sana-bar input { font-size: 15px; }
+.terminal-shell.deck .sana-bar button[type="submit"] {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: var(--d-blue);
+  color: #fff;
+}
+
+/* The tape takes the chart card's height rather than setting it: the wrapper
+   is sized by the row, the tape fills it and scrolls inside. */
+.deck-tapewrap { position: relative; min-height: 420px; }
+.deck-tapewrap > .deck-tape { position: absolute; inset: 0; max-height: none; }
+
+/* The ticket's share slider: a thin track, filled green to the thumb. */
+.deck-range { accent-color: #2bc46a; height: 4px; cursor: pointer; }
+.deck-range:disabled { opacity: 0.4; cursor: default; }

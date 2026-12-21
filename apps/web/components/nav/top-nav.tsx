@@ -7,6 +7,7 @@ import { usePrivy } from "@privy-io/react-auth";
 import { useLoginModal } from "@/components/auth/login-modal";
 import { useLiveToken } from "@/lib/auth/use-live-token";
 import { fetchMe } from "@/lib/social/client";
+import { Logo } from "@/components/brand/logo";
 
 /**
  * The top-left of every app page: the wordmark, then the four places.
@@ -31,14 +32,28 @@ const item = (on: boolean) =>
     on ? "bg-line text-champagne" : "text-ash hover:bg-line/50 hover:text-champagne"
   }`;
 
-export function TopNav() {
+/**
+ * `deck` is the terminal's header of 21 Dec 2026 (the user's design): the
+ * real logo instead of the word, and Trade as the first link because the
+ * terminal is a page you can be on.
+ */
+export function TopNav({ deck = false }: { deck?: boolean } = {}) {
   const path = usePathname() ?? "";
   return (
-    <div className="flex min-w-0 items-center gap-2 sm:gap-4">
-      <Link href="/" className="shrink-0 font-sans text-xl font-extrabold tracking-tight text-champagne">
-        Cipher
+    <div className={`flex min-w-0 items-center ${deck ? "gap-3 sm:gap-6" : "gap-2 sm:gap-4"}`}>
+      <Link
+        href="/"
+        aria-label="Cipher home"
+        className="shrink-0 font-sans text-xl font-extrabold tracking-tight text-champagne"
+      >
+        {deck ? <Logo bold className="h-[26px] w-auto" /> : "Cipher"}
       </Link>
       <nav className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
+        {deck && (
+          <Link href="/trade" className={item(path.startsWith("/trade"))}>
+            Trade
+          </Link>
+        )}
         <Discover on={path.startsWith("/discover")} />
         <Link href="/beads" className={item(path.startsWith("/beads"))}>
           Beads

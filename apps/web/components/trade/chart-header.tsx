@@ -6,7 +6,7 @@ import type { Denom } from "@/lib/chain/denom";
 import type { Interval, MarketDef } from "@/lib/market";
 import { offsetLabel, offsetMinutes } from "@/lib/tz";
 import { INTERVAL_ORDER } from "@/lib/market";
-import { usd, compactUsd, pct } from "@/lib/format";
+import { usd, compact, compactUsd, pct } from "@/lib/format";
 
 /**
  * Everything above the candles, laid out the way fomo lays it out.
@@ -48,6 +48,9 @@ export function ChartHeader({
   zone,
   onZone,
   onExpand,
+  part = "both",
+  holders = null,
+  mint = null,
 }: {
   market: MarketDef;
   /** The token's own icon, for a market that is a mint rather than a pair. */
@@ -69,11 +72,22 @@ export function ChartHeader({
   onExpand?: () => void;
   onInterval: (i: Interval) => void;
   pending: boolean;
+  /**
+   * Which row to draw. The terminal of 21 Dec 2026 (the user's design) puts
+   * the coin and its readings in a card of their own above the chart and the
+   * tools inside the chart's card, so it draws this twice, once per row.
+   */
+  part?: "both" | "identity" | "tools";
+  /** Holder count, as a fifth reading. Null hides it rather than show a dash. */
+  holders?: number | null;
+  /** Shown shortened under the name, so two coins called BONK can be told apart. */
+  mint?: string | null;
 }) {
 
   return (
     <div className="chead shrink-0">
       {/* ---------------- row 1: identity and readings ---------------- */}
+      {part !== "tools" && (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-hairline px-3 py-2 lg:flex-nowrap">
         {/* The same mark the list rows use, so clicking a row does not change
             what the coin looks like. */}
@@ -122,7 +136,8 @@ export function ChartHeader({
           <p className="chead__meta mt-1 max-w-[11rem] truncate font-sans leading-none">
             {/* A token whose name IS its ticker read "NTDA · NTDA · live".
                 Saying it twice is not more informative than saying it once. */}
-            {market.name && market.name !== market.base ? `${market.name} · live` : "live"}
+            {market.name && market.name !== market.base ? `${market.name} · ` : ""}
+            {mint ? <span className="font-mono">{mint.slice(0, 4)}…{mint.slice(-4)}</span> : "live"}
           </p>
         </div>
 
@@ -156,11 +171,14 @@ export function ChartHeader({
             />
             <Stat label="24H Vol." value={compactUsd(volumeUsd)} />
             <Stat label="Liquidity" value={compactUsd(depthUsd)} />
+            {holders !== null && holders > 0 && <Stat label="Holders" value={compact(holders)} />}
           </div>
         </div>
       </div>
+      )}
 
       {/* ---------------- row 2: chart tools ---------------- */}
+      {part !== "identity" && (
       <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-3 py-1.5">
         <div className="flex gap-0.5 rounded-lg bg-slate p-0.5">
           {INTERVAL_ORDER.map((i) => (
@@ -232,6 +250,7 @@ export function ChartHeader({
             was drawn here as four buttons with no handlers at all. Removed
             until each one does something; the place for them is this spot. */}
       </div>
+      )}
 
     </div>
   );

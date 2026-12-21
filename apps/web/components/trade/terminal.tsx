@@ -17,13 +17,16 @@ import { TopNav } from "@/components/nav/top-nav";
 import { MarketSearch } from "./market-search";
 import { StatusBar } from "./status-bar";
 import { useMajors } from "./use-majors";
-import { Scroller } from "@/components/ui/scroller";
+import { TradesTape } from "./deck/trades-tape";
+import { Activity } from "./deck/activity";
+import { AccountCard } from "./deck/account-card";
+import { useCoinFeed } from "./deck/use-coin-feed";
+import "./deck/deck.css";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { NotificationBell } from "@/components/auth/notification-bell";
 import { PhoneShell } from "@/components/trade/phone-shell";
 import { usePhone } from "@/lib/ui/use-phone";
 import { SettingsMenu } from "./settings-menu";
-import { ResetPaperButton } from "./reset-paper";
 import { TokenTabs } from "./token-tabs";
 import { Ticket } from "./ticket";
 import { AboutToken } from "./about-token";
@@ -152,7 +155,9 @@ function TerminalBody({
   const [lowerH, setLowerH] = useState(232);
   const dragging = useRef(false);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const [panelOpen, setPanelOpen] = useState(true);
+  /* Closed by default since 21 Dec 2026: the user's design has no market
+     list. The » in the coin card opens it. */
+  const [panelOpen, setPanelOpen] = useState(false);
   /* Bumped to reframe the chart from outside it — see PriceChart.resetSignal. */
   const [chartReset, setChartReset] = useState(0);
   /* Price or market cap. One constant multiplies the series; see denom.ts. */
@@ -232,6 +237,9 @@ function TerminalBody({
   const onChain = looksLikeMint(symbol);
   const majors = useMajors();
   const token = useTokenInfo(onChain ? symbol : null);
+  /* cipher's own traders in this coin: Thesis, Following, one fetch. Not on
+     a phone, which has no place for either yet. */
+  const coinFeed = useCoinFeed(onChain && !phone ? symbol : null);
 
   /*
    * THE SERIES IN WHATEVER UNIT IS SELECTED.
@@ -744,10 +752,16 @@ function TerminalBody({
           .reduce((sum, c) => sum + c.volume * c.close, 0)
       : null;
 
-  /* Shared by the desktop and phone layouts: one chart, one Sana. */
-  const chartPanel = (
-        <section className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-panel">
+  /* One header, drawn whole on a phone and as two rows on a desktop, where the
+     coin and its readings have a card of their own (the user's design,
+     21 Dec 2026). */
+  const header = (part: "both" | "identity" | "tools") => (
           <ChartHeader
+            part={part}
+            /* Not on a phone: four cards fill its row and a fifth sat alone
+               on the next. */
+            holders={onChain && !phone ? (token?.holderCount ?? null) : null}
+            mint={onChain ? symbol : null}
             market={market}
             icon={token?.icon ?? null}
             price={last}
@@ -769,10 +783,18 @@ function TerminalBody({
             canMcap={supply !== null}
             /* Only when there is something to reopen: the chevron IS the
                panel's absence, so it must not sit there while it is open. */
-            onExpand={panelOpen ? undefined : () => setPanelOpen(true)}
+            /* Never on a phone: it has its own Markets tab, and this list
+               does not exist there, so the button would do nothing. */
+            onExpand={panelOpen || phone ? undefined : () => setPanelOpen(true)}
             zone={zone}
             onZone={setZone}
           />
+  );
+
+  /* Shared by the desktop and phone layouts: one chart, one Sana. */
+  const chartPanel = (
+        <section className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-panel">
+          {header(phone ? "both" : "tools")}
 
           {/*
             * A real height again. The column no longer fills the viewport —
@@ -956,7 +978,7 @@ function TerminalBody({
      * points, and the three columns are meant to move independently.
      */}
     <div
-      className="terminal-shell relative flex h-dvh flex-col gap-1.5 overflow-hidden bg-ink p-1.5 lg:gap-2 lg:p-2"
+      className="terminal-shell deck relative flex h-dvh flex-col gap-1.5 overflow-hidden bg-ink p-1.5 lg:gap-2 lg:p-2"
       /* An iPhone opened from the Home Screen draws under the notch and the
          home bar; these keep the header and the tab bar clear of both. */
       style={{ paddingTop: "max(env(safe-area-inset-top), 6px)", paddingLeft: "max(env(safe-area-inset-left), 6px)", paddingRight: "max(env(safe-area-inset-right), 6px)" }}
@@ -987,7 +1009,7 @@ function TerminalBody({
           it were painted UNDER the columns below. */}
       <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-3 py-2 lg:grid lg:grid-cols-[1fr_minmax(0,28rem)_1fr] lg:gap-3">
         {/* Cipher, then Discover, Beads, Traders, Profile: components/nav/top-nav.tsx. */}
-        <TopNav />
+        <TopNav deck={!phone} />
 
         {/* On a platform with more markets than fit a list, search is the
             primary navigation — so it takes the centre. */}
@@ -997,10 +1019,6 @@ function TerminalBody({
         </div>
 
         <div className="flex items-center justify-end gap-2 lg:gap-3">
-          <span className="shrink-0 rounded-full border border-accent/40 bg-accent/10 px-2.5 py-1 font-sans text-[9px] font-extrabold uppercase tracking-[0.1em] text-accent">
-            Paper<span className="hidden sm:inline"> money</span>
-          </span>
-
           <Cash />
 
           <SettingsMenu />
@@ -1040,43 +1058,18 @@ function TerminalBody({
           )}
         />
       ) : (
+      /*
+       * THE TERMINAL OF 21 DEC 2026, the user's design: the coin in a card of
+       * its own; the chart with Sana inside its card and the live tape beside
+       * it; the tabs under both; the ticket and the account on the right.
+       * One scroll for the whole page under the fixed header and ticker.
+       */
       <div
-        ref={bodyRef}
-        /* `relative`, so the reopen chevron below anchors to THIS grid rather
-           than to the viewport. Absolute with no positioned ancestor put it
-           over the app header, on top of the wordmark. */
-        className="relative grid min-h-0 flex-1 gap-2"
-        // Grid template in a style rather than a class: the left column has to
-        // collapse to zero when the panel is closed, and Tailwind cannot hold
-        // a conditional arbitrary value without generating both classes.
-        /*
-         * PERCENTAGES, not pixels, and they are fomo's own proportions.
-         *
-         * Measured off their page at 1920: the market list is ~496px and the
-         * ticket column ~464px, so 26% and 24%. cipher was 248px and 320px —
-         * 16% and 21% — which is why the left panel felt cramped beside
-         * theirs even though the rows were the same height.
-         *
-         * Kept as percentages because fomo's absolute widths are designed for
-         * 1920 and would leave under 600px of chart on a 1536 laptop. These
-         * land on their exact pixel widths at 1920 and stay proportional below
-         * it.
-         */
-        /*
-         * TWO columns now, not three: the market list, and everything else.
-         *
-         * Everything else scrolls as ONE region under a single bar on the far
-         * right — chart, prompt bar, fills, ticket and flow all move together.
-         * The market list does not, because it is how you navigate: scrolling
-         * it away to read a ticket is losing the thing you steer with.
-         */
-        /* 22.1% is 26% less fifteen percent, on the user's instruction. A
-           percentage rather than a pixel width so the split holds on a
-           laptop and on a 4K monitor. */
-        style={{ gridTemplateColumns: panelOpen ? "22.1% minmax(0,1fr)" : "minmax(0,1fr)" }}
+        className="deck-body grid min-h-0 flex-1 gap-2.5 overflow-y-auto"
+        style={{ gridTemplateColumns: panelOpen ? "300px minmax(0,1fr) 360px" : "minmax(0,1fr) 360px" }}
       >
         {panelOpen && (
-          <div className="hidden min-h-0 lg:flex lg:flex-col">
+          <div className="sticky top-0 flex h-[calc(100dvh-140px)] min-h-0 flex-col">
             <SidePanel
               majors={majors}
               symbol={symbol}
@@ -1088,198 +1081,36 @@ function TerminalBody({
           </div>
         )}
 
-        {/*
-          * THE SCROLLING REGION. One bar, far right, 144px.
-          *
-          * Its children are a grid rather than a flex row so the chart and the
-          * ticket keep their proportions while the whole thing moves. 32% of
-          * this region is 24% of the viewport, which is the width the ticket
-          * column had when it was a top-level grid column.
-          */}
-        <Scroller className="min-h-0" barHeight={144}>
-          {/*
-            * A RUNWAY OF TWO SCREENS, deliberately empty below the cards.
-            *
-            * The region was 761px of content in a 614px window, so it moved
-            * about a hundred and fifty pixels and stopped — the right column
-            * barely shifted before hitting the end, which reads as a scroll
-            * that is broken rather than one that is short.
-            *
-            * `min-h-[200dvh]` makes the row two viewports tall whatever is in
-            * it, so both columns travel the full way up and out and the space
-            * underneath them is space rather than a wall. It is on the ROW so
-            * the two columns share one runway and cannot drift apart; putting
-            * it on either column alone would make that column the taller
-            * sibling and reintroduce the stretch that `self-start` exists to
-            * stop.
-            *
-            * `dvh` rather than `vh`: on mobile the URL bar collapses on scroll
-            * and `vh` keeps measuring the tall viewport, which leaves a gap
-            * that grows as you scroll.
-            *
-            * cipher: the emptiness is the point today and should not stay the
-            * point. fomo's equivalent run is filled with the holders table.
-            * This is where a holders or recent-trades panel goes.
-            */}
-          <div
-            className="grid min-h-[200dvh] gap-2 pr-2.5"
-            style={{ gridTemplateColumns: "minmax(0,1fr) 32%" }}
-          >
-
-        {/*
-          * The chart column, with Sana beneath it.
-          *
-          * Sana used to float over the whole shell, which meant it had no
-          * column to belong to: it was centred on the PAGE, so it sat off
-          * centre against the chart, and the fills table had to carry a 104px
-          * margin to stay out from under it.
-          *
-          * Inside the column it is simply the last row — bounded by the same
-          * width as the chart, and nothing is underneath anything.
-          */}
-        {/*
-          * The chart column does NOT scroll. Two bars, not three.
-          *
-          * Which means everything in it has to FIT, and the chart is what
-          * absorbs the difference: the prompt bar and the fills table keep
-          * their heights and the chart takes whatever is left. That is the
-          * right way round anyway — the table is a fixed number of rows and
-          * the prompt bar is one line, while a chart stays legible at any
-          * height above a floor.
-          */}
-        <div className="relative flex flex-col gap-2">
-        {chartPanel}
-
-        {/*
-          * SANA SITS BETWEEN THE CHART AND THE TABLE.
-          *
-          * It was the last thing in the column, under the fills — which put the
-          * primary input of the product below a table you scroll past to reach
-          * it. On fomo the equivalent row sits immediately under the chart.
-          *
-          * It is also simply where the eye already is: you read the chart, you
-          * form an intent, and the place to say it is the next thing down.
-          */}
-        {/*
-          * grid-rows 1fr -> 0fr, NOT max-height.
-          *
-          * A max-height transition animates a number the content never
-          * reaches: going 70vh to 0, nothing visibly moves until the value
-          * drops below the bar's real height, so the first two thirds of the
-          * animation are dead time and the rest is a snap. Rows in fr units
-          * animate the CONTENT's own height, so the whole 300ms is motion.
-          *
-          * Opening waits 120ms for the mark to get out of the way; closing
-          * starts immediately so the bar is already shrinking as the mark
-          * arrives. Without the stagger the two cross in the middle and there
-          * is a frame with both of them at half strength.
-          */}
-        <div
-          className={`grid shrink-0 transition-all duration-300 ease-out ${
-            sanaFolded
-              ? "-mb-2 grid-rows-[0fr] opacity-0"
-              : "grid-rows-[1fr] opacity-100 delay-[120ms]"
-          }`}
-          aria-hidden={sanaFolded}
-        >
-          <div className="overflow-hidden">
-            {sanaBar(() => setSanaFolded(true))}
-          </div>
-        </div>
-
-        {/* "Split right" gives the chart the whole column. */}
-        {split === "bottom" && (
-          <section className="flex shrink-0 flex-col overflow-hidden rounded-2xl border border-line bg-panel">
-            {/*
-              * The divider.
-              *
-              * touch-none because a pointerdown on a scrollable panel is a
-              * scroll gesture on touch devices — without it the browser claims
-              * the pointer and the drag never starts.
-              */}
-            <div
-              onPointerDown={startDrag}
-              onDoubleClick={() => setLowerH(232)}
-              role="separator"
-              aria-orientation="horizontal"
-              aria-label="Resize the holders and swaps panel"
-              title="Drag to resize · double-click to reset"
-              className="group flex h-2 shrink-0 cursor-row-resize touch-none items-center justify-center transition-colors hover:bg-raised"
-            >
-              <span className="h-[3px] w-8 rounded-full bg-line transition-colors group-hover:bg-ash" />
-            </div>
-            <div style={{ height: lowerH }} className="shrink-0 overflow-hidden">
-              {/* `symbol` IS the mint whenever a real token is open — that is
-                  what looksLikeMint() above decides — so a Binance major
-                  passes null and the tabs say there is nothing behind the
-                  chart rather than showing an empty table. */}
-              {tokenTabs}
-            </div>
+        <div className="flex min-w-0 flex-col gap-2.5">
+          <section aria-label={`${market.base} market`} className="deck-card deck-strip">
+            {header("identity")}
           </section>
-        )}
+
+          <div className="grid min-w-0 gap-2.5" style={{ gridTemplateColumns: "minmax(0,1fr) 272px" }}>
+            <div className="deck-card deck-chart flex min-w-0 flex-col overflow-hidden">
+              {chartPanel}
+              <div className="px-2.5 pb-2.5">{sanaBar()}</div>
+            </div>
+            <div className="deck-tapewrap">
+              <TradesTape mint={onChain ? symbol : null} coin={market.base} following={coinFeed.rows} />
+            </div>
+          </div>
+
+          <Activity
+            coin={market.base}
+            price={last}
+            holders={tokenTabs}
+            holderCount={onChain ? (token?.holderCount ?? null) : null}
+            feed={coinFeed.rows}
+            onFollowed={coinFeed.reload}
+          />
         </div>
 
-        {/*
-          * ONE SCROLLER FOR THE WHOLE COLUMN, with its bar at the far right.
-          *
-          * The ticket used to scroll inside itself while a second panel sat
-          * pinned below it — two independent scroll regions stacked, and the
-          * bar appeared in
-          * the middle of the page against the ticket's inner edge rather than
-          * at the edge of the screen. fomo scrolls the entire right column as
-          * one: ticket, then panels, then positions, one bar at the rightmost
-          * end.
-          *
-          * This is the exact inverse of the arrangement that broke before, so
-          * it only works if the CHILDREN stop being flexible. Ticket is now
-          * shrink-0 at its natural height; if it ever goes back to flex-1 with
-          * its own overflow, flexbox will compress it and its internal
-          * overflow will clip the account panel mid-row again.
-          */}
-        {/* No scroller of its own any more — it moves with the region. */}
-        {/*
-          * NOT STRETCHED, AND NOT PINNED EITHER.
-          *
-          * `self-start` is doing the work. Without it the aside inherits the
-          * CHART COLUMN's height through `align-items: stretch` — 761px of
-          * chart, Sana and fills — and reads as needing a scroll when its own
-          * content is 609px and fits the 614px region with room to spare. The
-          * empty 150px underneath was the whole of the problem.
-          *
-          * It was briefly `sticky top-0` as well, which held it still while
-          * the chart column scrolled past. That is not how fomo behaves:
-          * scrolling there moves the right column with the page until it runs
-          * out and leaves space, while the market list on the far left — its
-          * own scroll region, a sibling of this one — does not move at all.
-          * cipher already had the second half right; this is the first.
-          */}
-        <aside className="flex flex-col gap-2 self-start [&>*]:shrink-0">
+        <aside className="flex flex-col gap-2.5 [&>*]:shrink-0">
           <Ticket price={last} symbol={symbol} market={market.base} depthUsd={depth} />
-          {/*
-            * Under the ticket, where fomo puts it: what the coin IS and who has
-            * been trading it, read after deciding to look and before deciding
-            * to buy. Only for a real mint — a Binance major has a chart and no
-            * token behind it, so there is nothing to be about.
-            */}
+          <AccountCard mint={onChain ? symbol : null} coin={market.base} price={last} />
           {onChain && <AboutToken token={token} symbol={market.base} name={market.name} />}
-          {/*
-            * LAST IN THE COLUMN, below About and its links.
-            *
-            * The two cards above are both about the coin on screen — what it
-            * is, then where to go and read about it. This one is about YOUR
-            * money, and it is the only thing here that survives navigating to
-            * a different market, so it reads as the floor of the column
-            * rather than as another fact about the token.
-            *
-            * Unconditional, unlike About: holdings do not belong to the open
-            * market. Navigating from a coin you hold to one you do not must
-            * not make the position disappear, and a Binance major having no
-            * mint behind it says nothing about what is in the account.
-            */}
-          <Positions />
         </aside>
-          </div>
-        </Scroller>
       </div>
       )}
 
@@ -1324,18 +1155,12 @@ function Cash() {
   const { account, hydrated } = usePaperAccount();
 
   return (
-    <div className="flex items-center gap-3">
-      <div className="hidden text-right sm:block">
-        <div className="font-sans text-[9.5px] font-bold uppercase tracking-[0.11em] text-ash">
-          Cash
-        </div>
-        <div className="font-mono text-[13px] font-bold tabular-nums">
-          {hydrated ? money(account.usdc) : "—"}
-        </div>
-      </div>
-
-      {/* Phone: behind the gear instead (settings-menu.tsx). */}
-      <ResetPaperButton className="hidden sm:inline-block" />
+    /* One pill, as the user's design draws it (21 Dec 2026). Reset moved to
+       the Account card under the ticket; on a phone it is behind the gear
+       (settings-menu.tsx). */
+    <div className="deck-cash hidden items-baseline gap-1.5 sm:flex">
+      <span className="font-mono text-[14px] tabular-nums">{hydrated ? money(account.usdc) : "—"}</span>
+      <span className="text-[12px] text-ash">paper</span>
     </div>
   );
 }

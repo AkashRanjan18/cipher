@@ -42,8 +42,15 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "closed", label: "Closed" },
 ];
 
-export function Positions() {
-  const [tab, setTab] = useState<Tab>("open");
+/**
+ * `view` draws ONE tab bare, with no title or tablist: the terminal of 21 Dec
+ * 2026 (the user's design) has Positions, Orders and History as tabs of its
+ * own under the chart, and a second row of tabs inside them would be a tab
+ * picking a tab. Without it, the card as before (phone, and anywhere else).
+ */
+export function Positions({ view }: { view?: Tab } = {}) {
+  const [picked, setTab] = useState<Tab>("open");
+  const tab = view ?? picked;
   const { account, hydrated } = usePaperAccount();
   const { armed, waiting, hydrated: rulesReady } = useTriggers();
 
@@ -70,6 +77,16 @@ export function Positions() {
     pending: armed.length + waiting.length,
     closed: closed.length,
   };
+
+  if (view) {
+    return (
+      <div className="px-2.5 py-2">
+        {view === "open" && <Open held={open} ready={hydrated} fills={account.fills} />}
+        {view === "pending" && <Pending armed={armed} waiting={waiting} ready={rulesReady} />}
+        {view === "closed" && <Closed trips={closed} ready={hydrated} fills={account.fills} />}
+      </div>
+    );
+  }
 
   return (
     <section className="flex shrink-0 flex-col gap-2.5 rounded-2xl border border-line bg-panel p-2.5">

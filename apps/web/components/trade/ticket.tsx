@@ -1,6 +1,5 @@
 "use client";
 
-import { FeeTagIcon } from "@/components/ui/fee-tag-icon";
 import { useState } from "react";
 import { mintFor } from "@/lib/chain/markets";
 import { usePaperAccount } from "@/lib/account/store";
@@ -18,7 +17,7 @@ import {
 import { usd, money, compactWords } from "@/lib/format";
 import { useTradePreview, COSTLY_PCT } from "./use-trade-preview";
 import { DEFAULTS, newId } from "@cipher/shared";
-import { parseRows, EMPTY_ROW, ROW_LABEL, type Row, type RowKind } from "@/lib/triggers/rows";
+import { parseRows, type Row, type RowKind } from "@/lib/triggers/rows";
 
 /**
  * The trade ticket. Buy, sell, position. Nothing else.
@@ -37,8 +36,9 @@ import { parseRows, EMPTY_ROW, ROW_LABEL, type Row, type RowKind } from "@/lib/t
  * way to drop the line item without leaving a balance the user cannot
  * reconcile against the numbers in front of them.
  *
- * Presets switch units with the side. Dollars are the wrong question on a
- * sell — nobody thinks "$500 of my position", they think "half".
+ * Presets are shares — 10%, 25%, 50%, Max — on both sides since 21 Dec 2026
+ * (the user's design): of the cash on a buy, of the holding on a sell, where
+ * nobody thinks "$500 of my position", they think "half".
  */
 
 type Side = "buy" | "sell";
@@ -58,8 +58,6 @@ type Side = "buy" | "sell";
  */
 type OrderType = "market" | "limit";
 
-const BUY_PRESETS = [10, 100, 500, 1000];
-const SELL_PRESETS = [25, 50, 75, 100];
 
 /**
  * Slippage presets, in bps.
@@ -124,10 +122,30 @@ export function Ticket({
    * with its own slice, stacked with Add. Empty until the user opens them, so
    * a plain market buy still costs one tap. See lib/triggers/rows.ts.
    */
-  const [rows, setRows] = useState<Row[]>([]);
-  /** One field of one row, kept immutable so React sees the change. */
-  const setRow = (i: number, patch: Partial<Row>) =>
-    setRows((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  /*
+   * 21 Dec 2026, the user's design: the rows became two cards (take profit,
+   * stop loss) plus two order types that preset them — Stop (a buy with the
+   * stop on, optionally trailing) and Ladder (a buy that sells in steps).
+   * They still compile to the same rows, through the same parseRows().
+   */
+  const [extra, setExtra] = useState<"stop" | "ladder" | null>(null);
+  const [tp, setTp] = useState({ on: false, pct: "30", share: "50" });
+  const [sl, setSl] = useState({ on: false, pct: "15" });
+  const [trailing, setTrailing] = useState(false);
+  const [steps, setSteps] = useState([
+    { pct: "50", share: "33" },
+    { pct: "100", share: "33" },
+    { pct: "200", share: "34" },
+  ]);
+  const setStep = (i: number, patch: Partial<{ pct: string; share: string }>) =>
+    setSteps((prev) => prev.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  /* After an order goes in, the exits it carried are spent: off, not kept
+     armed for the next order by accident. The numbers stay as typed. */
+  const clearExits = () => {
+    setTp((x) => ({ ...x, on: false }));
+    /* …except on the Stop tab, where the stop IS the order type. */
+    setSl((x) => ({ ...x, on: extra === "stop" }));
+  };
   const [receipt, setReceipt] = useState<{ ok: boolean; text: string } | null>(null);
   /*
    * Set only by the 100% preset. "Sell everything" is a quantity instruction,
@@ -219,6 +237,16 @@ export function Ticket({
    * it would fire the moment the buy lands — refused here, not armed.
    */
   const entryRef = resting ? limitPrice : (price ?? 0);
+  const rows: Row[] = !buying
+    ? []
+    : [
+        ...(extra === "ladder"
+          ? steps.map((x) => ({ kind: "tp" as const, value: x.pct, amount: x.share }))
+          : tp.on
+            ? [{ kind: "tp" as const, value: tp.pct, amount: tp.share }]
+            : []),
+        ...(sl.on ? [{ kind: (extra === "stop" && trailing ? "tsl" : "sl") as RowKind, value: sl.pct, amount: "" }] : []),
+      ];
   const parsedExits = parseRows(buying ? rows : [], entryRef);
   const { rules: exitRules, problem: exitProblem, summary: exitsLine } = parsedExits;
 
@@ -288,6 +316,7 @@ export function Ticket({
   function waitForPrice() {
     if (!price) return;
     setOrderType("limit");
+    setExtra(null);
     setLimit(String(Number((price * (buying ? 0.99 : 1.01)).toPrecision(6))));
   }
 
@@ -334,6 +363,14 @@ export function Ticket({
       preset(100);
     }
   }
+  /** The slider and the 10/25/50/Max buttons: a share of what is available. */
+  function share(n: number) {
+    if (available === null || available <= 0) return;
+    if (!buying) return preset(n);
+    setAmount((Math.floor(available * n) / 100).toFixed(2));
+    setSellAll(false);
+  }
+
 
   async function submit() {
     if (!price) return;
@@ -366,7 +403,7 @@ export function Ticket({
       if (r.ok) {
         setSellAll(false);
         setAmount("");
-        setRows([]);
+        clearExits();
       }
       setReceipt(r);
       setTraded((n) => n + 1);
@@ -409,7 +446,7 @@ export function Ticket({
         (await armExits({ rules: exitRules, market: symbol, parentId: entryId }));
       setSellAll(false);
       setAmount("");
-      setRows([]);
+      clearExits();
       setReceipt({
         ok: true,
         text:
@@ -458,7 +495,7 @@ export function Ticket({
     const cash = buying ? notional + r.fill.feeUsd : notional - r.fill.feeUsd;
     setSellAll(false);
     setAmount("");
-    setRows([]);
+    clearExits();
     setReceipt({
       ok: true,
       text:
@@ -471,57 +508,25 @@ export function Ticket({
     });
   }
 
-  return (
-    /*
-     * shrink-0 and NO overflow: the column around this scrolls now, not the
-     * ticket. See the aside in terminal.tsx.
-     *
-     * [&>*]:shrink-0 on the children stays, and is not decoration. In a flex
-     * column, children are free to compress to fit — and a child carrying
-     * overflow-hidden has no content floor to push back with. The position
-     * card once collapsed to 2.65px tall: present in the DOM, correct in every
-     * number, and invisible.
-     */
-    <div className="flex shrink-0 flex-col gap-2 rounded-2xl border border-line bg-panel p-2 [&>*]:shrink-0">
-      {/*
-        * Order type sits ABOVE side, because it is the wider decision: it
-        * changes what the ticket asks you for, while side only changes which
-        * direction the same question runs in. A segmented strip rather than
-        * two more big buttons — three stacked pairs of equal-weight buttons
-        * and the eye has no idea which one is the primary control.
-        */}
-      <div className="flex gap-0.5 rounded-lg bg-slate p-0.5">
-        {(["market", "limit"] as const).map((t) => (
-          <button
-            key={t}
-            onClick={() => {
-              setOrderType(t);
-              setReceipt(null);
-              if (t === "market") setLimit("");
-              // Seed the box with the live price so the first edit is a nudge
-              // from where the market actually is, not a guess from zero.
-              if (t === "limit" && price) setLimit(price.toFixed(price >= 1 ? 2 : 6));
-            }}
-            aria-pressed={orderType === t}
-            className={`flex-1 rounded-md py-1 font-sans text-[11.5px] font-bold capitalize transition-colors ${
-              orderType === t ? "bg-raised text-champagne" : "text-ash hover:text-champagne"
-            }`}
-          >
-            {t}
-          </button>
-        ))}
-      </div>
+  /*
+   * THE TICKET OF 21 DEC 2026, the user's design: Buy/Sell, then the order
+   * type, then what you pay, the price it waits for, what you get, the exit
+   * plan, and the costs — top to bottom in the order a trader decides them.
+   * Every number and every action below is the same as before; only the
+   * screen changed.
+   */
+  const fmtLimit = (p: number) => String(Number(p.toPrecision(p >= 1 ? 6 : 4)));
+  const slice = (pct: string, share: string, kind: "tp" | "sl") => {
+    const p = Number(pct);
+    if (!entryRef || !Number.isFinite(p) || p <= 0) return "";
+    return usd(kind === "tp" ? entryRef * (1 + p / 100) : entryRef * (1 - p / 100));
+  };
+  const tabs = buying ? (["market", "limit", "stop", "ladder"] as const) : (["market", "limit"] as const);
+  const mode = extra ?? orderType;
 
-      {/*
-        * ONE STRIP, not two buttons in a grid.
-        *
-        * Side is a toggle between two states of the same control, and two
-        * separately bordered cards read as two independent things you could
-        * somehow have both of. Filling the active half and leaving the other
-        * transparent is the shape every exchange uses, and it makes the
-        * current side legible without reading either word.
-        */}
-      <div className="grid grid-cols-2 gap-2">
+  return (
+    <section aria-label="Place an order" className="deck-ticket flex shrink-0 flex-col rounded-[14px] border border-line bg-panel p-3.5">
+      <div className="grid grid-cols-2 rounded-xl border border-line bg-ink p-1">
         {(["buy", "sell"] as const).map((s) => (
           <button
             key={s}
@@ -530,14 +535,11 @@ export function Ticket({
               setAmount("");
               setSellAll(false);
               setReceipt(null);
+              if (s === "sell") setExtra(null);
             }}
             aria-pressed={side === s}
-            className={`h-11 rounded-xl font-display text-[17px] capitalize transition-colors ${
-              side === s
-                ? s === "buy"
-                  ? "bg-up-soft text-up"
-                  : "bg-down-soft text-down"
-                : "bg-slate text-mute hover:text-champagne"
+            className={`min-h-[42px] rounded-[9px] text-[15px] font-semibold capitalize transition-colors ${
+              side === s ? (s === "buy" ? "bg-[#175a34] text-[#effff5]" : "bg-[#6b2418] text-[#fff1ee]") : "text-ash hover:text-champagne"
             }`}
           >
             {s}
@@ -545,117 +547,256 @@ export function Ticket({
         ))}
       </div>
 
-      {limiting && (
-        <div>
-          <div className="flex items-center gap-2 rounded-xl border border-line bg-slate px-3.5 py-2 focus-within:border-accent/50">
-            <label
-              htmlFor="tk-limit"
-              className="shrink-0 font-sans text-[10px] font-bold uppercase tracking-[0.11em] text-ash"
-            >
-              Limit
-            </label>
-            <input
-              id="tk-limit"
-              inputMode="decimal"
-              value={limit}
-              onChange={(e) => {
-                if (e.target.value === "" || /^\d*\.?\d*$/.test(e.target.value)) {
-                  setLimit(e.target.value);
-                  setReceipt(null);
-                }
-              }}
-              placeholder="0.00"
-              className="min-w-0 flex-1 bg-transparent text-right font-mono text-[15px] font-bold tabular-nums text-champagne placeholder:text-ash focus:outline-none"
-            />
-          </div>
-          {/* Distance from the market, signed and coloured. A price in
-              isolation says nothing; the gap is the whole decision. */}
-          {limitGapPct !== null && (
-            <p
-              className={`mt-1 px-1 font-mono text-[10.5px] tabular-nums ${
-                marketable ? "text-ash" : buying ? "text-down" : "text-up"
-              }`}
-            >
-              {limitGapPct >= 0 ? "+" : "−"}
-              {Math.abs(limitGapPct).toFixed(2)}% vs market
-              {marketable && limitPrice > 0 ? " · fills now" : ""}
-            </p>
-          )}
-        </div>
-      )}
-
-      <div className="flex h-16 items-center rounded-xl bg-slate px-4 ring-accent/40 focus-within:ring-1">
-        <div className="flex w-full items-baseline gap-1.5">
-          <span
-            className={`font-display text-[30px] leading-none ${
-              value > 0 ? "text-champagne" : "text-mute"
+      <div role="tablist" className="mt-3.5 flex gap-[18px] border-b border-line text-[13px]">
+        {tabs.map((t) => (
+          <button
+            key={t}
+            role="tab"
+            aria-selected={mode === t}
+            onClick={() => {
+              setReceipt(null);
+              if (t === "stop" || t === "ladder") {
+                setOrderType("market");
+                setLimit("");
+                setExtra(t);
+                if (t === "stop") setSl((x) => ({ ...x, on: true }));
+                return;
+              }
+              setExtra(null);
+              setOrderType(t);
+              if (t === "market") setLimit("");
+              if (t === "limit" && price) setLimit(fmtLimit(price));
+            }}
+            className={`-mb-px min-h-9 border-b-2 capitalize transition-colors ${
+              mode === t ? "border-champagne font-semibold text-champagne" : "border-transparent text-ash hover:text-champagne"
             }`}
           >
-            $
-          </span>
+            {t}
+          </button>
+        ))}
+      </div>
+      {extra && (
+        <p className="mt-2 text-[12px] leading-snug text-ash">
+          {extra === "stop"
+            ? "Buy now with a stop loss already set. Turn on trailing to follow the price up."
+            : "Buy now and sell in steps as it rises. Each step is a share of what you bought."}
+        </p>
+      )}
+
+      {/* ---- what you pay ---- */}
+      <div className="mt-3.5 rounded-xl border border-line bg-slate px-3.5 py-3">
+        <div className="flex justify-between text-[12px] text-ash">
+          <label htmlFor="tk-amount">{buying ? "You pay" : "You sell"}</label>
+          <button onClick={useAvailable} disabled={available === null || available <= 0} className="hover:text-champagne">
+            {buying ? "Balance" : "Holding"}{" "}
+            <span className="font-mono text-champagne">{available === null ? "—" : money(available)}</span>
+          </button>
+        </div>
+        <div className="mt-1.5 flex items-center gap-2.5">
+          <span className={`font-mono text-[28px] font-medium ${value > 0 ? "text-champagne" : "text-mute"}`}>$</span>
           <input
             id="tk-amount"
             inputMode="decimal"
             value={amount}
             onChange={(e) => edit(e.target.value)}
-            placeholder="0"
+            placeholder="0.00"
             aria-label={buying ? "Amount to spend in dollars" : "Amount to sell in dollars"}
-            className="min-w-0 flex-1 bg-transparent font-display text-[30px] leading-none tabular-nums text-champagne placeholder:text-mute focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent font-mono text-[28px] font-medium tabular-nums text-champagne placeholder:text-mute focus:outline-none"
           />
-          <span className="shrink-0 text-[14px] tabular-nums text-mute">
-            {/* Blank until there is a quantity: the "0" in the box already
-                asks for an amount, and saying it twice crowded the field. */}
-            {price && qty > 0 ? `${qty.toFixed(4)} ${market}` : ""}
-          </span>
+          {/* The ticket is priced in dollars on every path; a picker with one
+              choice is not a choice, so this is a label. */}
+          <span className="shrink-0 rounded-full border border-line bg-panel px-2.5 py-1.5 text-[13px] text-champagne">USD</span>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          aria-label="Share of balance"
+          disabled={available === null || available <= 0}
+          value={available && available > 0 ? Math.min(100, Math.round((value / available) * 100)) : 0}
+          onChange={(e) => share(Number(e.target.value))}
+          className="deck-range mt-3.5 w-full"
+        />
+        <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+          {[10, 25, 50, 100].map((n) => (
+            <button
+              key={n}
+              onClick={() => share(n)}
+              disabled={available === null || available <= 0}
+              className="min-h-[30px] rounded-lg border border-line font-mono text-[12px] text-ash transition-colors hover:text-champagne disabled:opacity-50"
+            >
+              {n === 100 ? "Max" : `${n}%`}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="relative flex items-center gap-2">
-        {(buying ? BUY_PRESETS : SELL_PRESETS).map((n) => (
-          <button
-            key={n}
-            onClick={() => preset(n)}
-            className="h-9 flex-1 rounded-lg bg-slate text-[15px] font-bold text-champagne transition-colors hover:bg-raised"
-          >
-            {buying ? `$${n}` : `${n}%`}
-          </button>
-        ))}
+      {/* ---- the price it waits for ---- */}
+      {limiting && (
+        <div className="mt-2 rounded-xl border border-line bg-slate px-3.5 py-3">
+          <div className="flex justify-between text-[12px] text-ash">
+            <label htmlFor="tk-limit">{buying ? "Buy" : "Sell"} when price hits</label>
+            {limitGapPct !== null && (
+              <span className={`font-mono ${marketable ? "text-ash" : buying ? "text-up" : "text-down"}`}>
+                {limitGapPct >= 0 ? "+" : "−"}
+                {Math.abs(limitGapPct).toFixed(1)}% from now{marketable && limitPrice > 0 ? " · fills now" : ""}
+              </span>
+            )}
+          </div>
+          <input
+            id="tk-limit"
+            inputMode="decimal"
+            value={limit}
+            onChange={(e) => {
+              if (e.target.value === "" || /^\d*\.?\d*$/.test(e.target.value)) {
+                setLimit(e.target.value);
+                setReceipt(null);
+              }
+            }}
+            placeholder="0.00"
+            className="mt-1.5 w-full bg-transparent font-mono text-[18px] tabular-nums text-champagne placeholder:text-mute focus:outline-none"
+          />
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {[0, 2, 5, 8, 15].map((d) => {
+              const target = price ? price * (1 + ((buying ? -1 : 1) * d) / 100) : 0;
+              const on = price ? Math.abs(limitPrice - target) / price < 0.0005 : false;
+              return (
+                <button
+                  key={d}
+                  onClick={() => price && setLimit(fmtLimit(target))}
+                  className={`min-h-7 rounded-full border px-2.5 font-mono text-[12px] transition-colors ${
+                    on ? "border-[#2a3558] bg-panel text-champagne" : "border-line text-ash hover:text-champagne"
+                  }`}
+                >
+                  {d === 0 ? "Now" : `${buying ? "−" : "+"}${d}%`}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
-        {/*
-          * The gear, where fomo puts it: beside the presets, out of the path.
-          *
-          * Slippage and routing do not belong in the main flow. Most people
-          * set them worse than the default would have been, and on a public
-          * mempool a wide tolerance is not a safety margin — it is the budget
-          * you are offering a sandwich bot. Pick well, hide it, let the ones
-          * who know go looking.
-          */}
-        <button
-          onClick={() => setSettingsOpen((o) => !o)}
-          aria-expanded={settingsOpen}
-          aria-label="Execution settings"
-          title={`${(slippageBps / 100).toFixed(2)}% slippage · ${privateSubmission ? "private" : "public"}`}
-          className={`grid h-9 w-5 shrink-0 place-items-center rounded-lg font-mono text-[14px] transition-colors ${
-            settingsOpen ? "text-accent" : "text-ash hover:text-champagne"
-          }`}
-        >
-          ⚙
-        </button>
+      {/* ---- what you get ---- */}
+      <div className="mt-3 flex items-center justify-between px-0.5 text-[13px]">
+        <span className="text-ash">You receive about</span>
+        <span className="font-mono text-[15px] text-champagne">
+          {!price || value <= 0
+            ? "—"
+            : buying
+              ? `${compactWords(qty)} ${market}`
+              : money(Math.max(0, qty * price - cipherFee))}
+        </span>
+      </div>
+
+      {/* ---- the exit plan: real exits through lib/triggers/rows.ts ---- */}
+      {buying && (
+        <fieldset className="mt-3.5">
+          <legend className="px-0.5 text-[12px] text-ash">Exit plan</legend>
+          {extra === "ladder" && (
+            <div className="mt-2 flex flex-col gap-1.5">
+              {steps.map((s, i) => (
+                <div key={i} className="flex items-center gap-1.5 rounded-xl border border-up/35 bg-up/5 px-3 py-2 text-[12px]">
+                  <span className="w-12 text-ash">Step {i + 1}</span>
+                  <span className="text-ash">sell</span>
+                  <input
+                    value={s.share}
+                    onChange={(e) => setStep(i, { share: e.target.value.replace(/[^\d.]/g, "") })}
+                    inputMode="decimal"
+                    aria-label={`Step ${i + 1} share of position`}
+                    className="w-9 rounded border border-line bg-panel px-1 text-right font-mono text-champagne"
+                  />
+                  <span className="text-ash">% at +</span>
+                  <input
+                    value={s.pct}
+                    onChange={(e) => setStep(i, { pct: e.target.value.replace(/[^\d.]/g, "") })}
+                    inputMode="decimal"
+                    aria-label={`Step ${i + 1} rise`}
+                    className="w-12 rounded border border-line bg-panel px-1 text-right font-mono text-up"
+                  />
+                  <span className="text-ash">%</span>
+                  <span className="ml-auto font-mono text-[11px] text-ash">{slice(s.pct, s.share, "tp")}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className={`mt-2 grid gap-2 ${extra === "ladder" ? "grid-cols-1" : "grid-cols-2"}`}>
+            {extra !== "ladder" && (
+              <ExitCard
+                tone="up"
+                title="Take profit"
+                on={tp.on}
+                onToggle={(on) => setTp({ ...tp, on })}
+                sign="+"
+                pct={tp.pct}
+                onPct={(pct) => setTp({ ...tp, pct, on: true })}
+                share={tp.share}
+                onShare={(share) => setTp({ ...tp, share, on: true })}
+                at={slice(tp.pct, tp.share, "tp")}
+              />
+            )}
+            <ExitCard
+              tone="down"
+              title={extra === "stop" && trailing ? "Trailing stop" : "Stop loss"}
+              on={sl.on}
+              onToggle={(on) => setSl({ ...sl, on })}
+              sign="−"
+              pct={sl.pct}
+              onPct={(pct) => setSl({ ...sl, pct, on: true })}
+              share="100"
+              at={extra === "stop" && trailing ? "under the high" : slice(sl.pct, "100", "sl")}
+            />
+          </div>
+          {extra === "stop" && (
+            <label className="mt-2 flex items-center gap-2 px-0.5 text-[12px] text-ash">
+              <input type="checkbox" checked={trailing} onChange={(e) => setTrailing(e.target.checked)} className="accent-[#6b85ff]" />
+              Trailing: the stop follows the price up and never moves down
+            </label>
+          )}
+          {exitProblem && <p className="mt-2 text-[11.5px] font-semibold text-down">{exitProblem}</p>}
+          {!exitProblem && parsedExits.warning && (
+            <p className="mt-2 text-[11.5px] font-semibold text-accent">{parsedExits.warning}</p>
+          )}
+        </fieldset>
+      )}
+
+      {/* ---- costs ---- */}
+      <dl className="relative mt-3.5 grid grid-cols-[auto_auto] justify-between gap-y-[7px] px-0.5 text-[12px]">
+        <dt className="text-ash">Price impact</dt>
+        <dd className="text-right font-mono">
+          {preview && !resting && value > 0 ? `${preview.costPct.toFixed(2)}%` : "—"}
+        </dd>
+        <dt className="text-ash">Max slippage</dt>
+        <dd className="text-right font-mono">
+          <button
+            onClick={() => setSettingsOpen((o) => !o)}
+            aria-expanded={settingsOpen}
+            className="rounded-md border border-line px-1.5 text-champagne"
+          >
+            {(slippageBps / 100).toFixed(1)}% ✎
+          </button>
+        </dd>
+        <dt className="text-ash">Fee</dt>
+        <dd className="text-right">
+          <button
+            type="button"
+            onClick={() => setFeeInfo((o) => !o)}
+            aria-expanded={feeInfo}
+            className="font-mono text-champagne"
+            title="How the fee is worked out"
+          >
+            {feeLine} ⓘ
+          </button>
+        </dd>
 
         {settingsOpen && (
-          /* bg-ink, not bg-panel — see settings-menu.tsx: a panel goes
-             translucent over a wallpaper, and a menu you can read the ticket
-             through is not a menu. */
-          <div className="absolute right-0 top-full z-30 mt-1.5 w-full rounded-xl border border-line bg-ink p-3 shadow-2xl">
+          /* Opaque: translucent over a wallpaper, and a menu you can read
+             the ticket through is not a menu. */
+          <div className="absolute inset-x-0 top-full z-30 mt-1.5 rounded-xl border border-line bg-ink p-3 shadow-2xl">
             <div className="flex items-baseline justify-between">
-              <span className="font-sans text-[10px] font-bold uppercase tracking-[0.11em] text-ash">
-                Max slippage
-              </span>
-              <span className="font-mono text-[11px] tabular-nums text-champagne">
-                {(slippageBps / 100).toFixed(2)}%
-              </span>
+              <span className="text-[11px] text-ash">Max slippage</span>
+              <span className="font-mono text-[11px] tabular-nums text-champagne">{(slippageBps / 100).toFixed(2)}%</span>
             </div>
-
             <div className="mt-1.5 flex gap-1">
               {SLIPPAGE_PRESETS.map((bps) => (
                 <button
@@ -663,294 +804,103 @@ export function Ticket({
                   onClick={() => setSlippageBps(bps)}
                   aria-pressed={slippageBps === bps}
                   className={`flex-1 rounded-lg border py-1 font-mono text-[11px] tabular-nums transition-colors ${
-                    slippageBps === bps
-                      ? "border-accent/50 bg-accent/10 text-accent"
-                      : "border-line bg-slate text-ash hover:text-champagne"
+                    slippageBps === bps ? "border-accent/50 bg-accent/10 text-accent" : "border-line bg-slate text-ash hover:text-champagne"
                   }`}
                 >
                   {bps / 100}%
                 </button>
               ))}
             </div>
-
-            {/* Routing. Private is the default and the label says what it
-                buys, because "private submission" means nothing to anyone who
-                has not already been sandwiched. */}
             <label className="mt-3 flex cursor-pointer items-start gap-2">
               <input
                 type="checkbox"
                 checked={privateSubmission}
                 onChange={(e) => setPrivateSubmission(e.target.checked)}
-                className="peer sr-only"
+                className="mt-0.5 accent-[#6b85ff]"
               />
-              <span
-                aria-hidden
-                className={`mt-px grid h-3.5 w-3.5 shrink-0 place-items-center rounded-[4px] border text-[9px] font-bold transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-accent ${
-                  privateSubmission
-                    ? "border-action bg-action text-white"
-                    : "border-line bg-slate text-transparent"
-                }`}
-              >
-                ✓
-              </span>
-              <span className="font-sans text-[11px] leading-snug text-ash">
+              <span className="text-[11px] leading-snug text-ash">
                 <b className="font-bold text-champagne">Private submission</b>
                 <br />
                 Hides the order until it lands, so nothing can trade in front of it.
               </span>
             </label>
-
-            {/* cipher: neither setting reaches an execution path yet — the
-                paper account models impact from book depth, and there is no
-                mempool to be private from. They are stored, shown, and
-                enforced against the impact model; they become real with the
-                relayer. */}
-            <p className="mt-2.5 border-t border-hairline pt-2 font-sans text-[10px] leading-relaxed text-mute">
-              Applied to the impact model on paper. Real routing lands with the
-              Solana engine.
+            {/* Paper models impact from book depth and has no mempool to be
+                private from: stored, shown and enforced against the model;
+                real with the relayer. */}
+            <p className="mt-2.5 border-t border-hairline pt-2 text-[10px] leading-relaxed text-mute">
+              Applied to the impact model on paper. Real routing lands with the Solana engine.
             </p>
           </div>
         )}
-      </div>
+      </dl>
+      {feeInfo && (
+        <p className="mt-1.5 px-0.5 text-[12px] leading-relaxed text-ash">
+          {mint && MAJOR_MINTS.has(mint)
+            ? "SOL, BTC and ETH: 0.05% from $1,000; under $1,000 the usual fee, capped at $0.50. A referral code takes 10% off."
+            : "Under $5: $0.10 · $5–$47.50: 2% · $47.50–$190: $0.95 · $190 and up: 0.50%. A referral code takes 10% off."}
+          {account.feeDiscount ? " Your referral discount is applied." : ""}
+        </p>
+      )}
 
-      {/* What you can actually use, and a one-tap way to use all of it. */}
-      <button
-        onClick={useAvailable}
-        disabled={available === null || available <= 0}
-        className="-mt-1 self-start pl-2 text-[14px] text-ash transition-colors hover:text-champagne disabled:text-mute"
-      >
-        {available === null ? "—" : `${money(available)} available`}
-      </button>
-
-      {/* Only when it costs more than COSTLY_PCT (3%) to the pool — the
-          user's call: an ordinary trade needs no line. */}
+      {/* The pool's cost only when it is the user's call: an ordinary trade
+          needs no line. */}
       {preview && costly && !resting && value > 0 && (
-        <div
-          className={`rounded-xl border px-3 py-2 font-sans text-[11.5px] leading-relaxed ${
-            costly ? "border-down/40 bg-down/10 text-champagne" : "border-line text-ash"
-          }`}
-        >
-          {/*
-            * EVERY DOLLAR ACCOUNTED FOR. cipher's 0.5% (or the $0.95 floor)
-            * comes off first; what is left goes to the pool, and the pool's
-            * cut is the gap to what the tokens are worth right now. The three
-            * add back up to what was typed — the user asked for exactly this,
-            * 28 Sep 2026.
-            */}
+        <div className="mt-3 rounded-xl border border-down/40 bg-down/10 px-3 py-2 text-[11.5px] leading-relaxed text-champagne">
           {buying ? (
             <>
               Your {usd(value)} → ≈ {compactWords(preview.out)} {market}, worth{" "}
-              <b className="text-champagne">{money(preview.worthNowUsd)}</b> right now. Where the{" "}
+              <b>{money(preview.worthNowUsd)}</b> right now. Where the{" "}
               {money(Math.max(0, value - preview.worthNowUsd))} goes: {money(cipherFee)} cipher fee,{" "}
               {money(Math.max(0, preview.size - preview.worthNowUsd))} to the pool
               {preview.costPct >= 0.05 ? ` (${preview.costPct.toFixed(1)}%)` : ""}.
             </>
           ) : (
             <>
-              Selling gets ≈ <b className="text-champagne">{money(Math.max(0, preview.out - cipherFee))}</b>{" "}
-              into your cash, after {money(cipherFee)} cipher fee
+              Selling gets ≈ <b>{money(Math.max(0, preview.out - cipherFee))}</b> into your cash, after{" "}
+              {money(cipherFee)} cipher fee
               {preview.costPct >= 0.05 ? ` — the pool pays ${preview.costPct.toFixed(1)}% under the price right now` : ""}.
             </>
-          )}
-          {costly && (
-            <>
-              {" "}This pool is thin for that size.{" "}
-              <button onClick={waitForPrice} className="font-semibold text-action underline-offset-2 hover:underline">
-                Wait for a better price
-              </button>{" "}
-              or trade smaller.
-            </>
-          )}
-        </div>
-      )}
-
-      {buying && (
-        /*
-         * THE EXITS, STACKABLE — the user's call, 21 Oct 2026, from Axiom's
-         * ticket. Each row is a sell that waits in Pending; Add makes a
-         * ladder. Collapsed to one line until asked for, because a market buy
-         * must stay one tap for the people who want nothing else.
-         */
-        <div className="flex flex-col gap-2">
-          {rows.length === 0 ? (
-            <button
-              onClick={() => setRows([{ ...EMPTY_ROW }])}
-              className="flex items-center justify-between rounded-xl border border-dashed border-line px-3 py-2 font-sans text-[12px] text-ash transition-colors hover:border-action hover:text-champagne"
-            >
-              <span>Set a stop loss or target</span>
-              <span className="text-[15px] leading-none text-mute">+</span>
-            </button>
-          ) : (
-            <>
-              {rows.map((row, i) => (
-                <div key={i} className="flex items-center gap-1.5">
-                  {/* The kind. Three words, not a dropdown: a dropdown hides
-                      two of the three things this panel is for. */}
-                  <div className="flex shrink-0 overflow-hidden rounded-lg border border-line">
-                    {(["sl", "tp", "tsl"] as RowKind[]).map((k) => (
-                      <button
-                        key={k}
-                        onClick={() => setRow(i, { kind: k })}
-                        aria-pressed={row.kind === k}
-                        className={`px-2 py-1.5 font-sans text-[10.5px] font-bold uppercase tracking-wide transition-colors ${
-                          row.kind === k
-                            ? k === "tp"
-                              ? "bg-up/15 text-up"
-                              : "bg-down/15 text-down"
-                            : "text-mute hover:text-ash"
-                        }`}
-                      >
-                        {k}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Percent unless you type a $. Said in the placeholder, so
-                      the rule is visible rather than remembered. */}
-                  <label className="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-line bg-slate px-2 py-1.5 focus-within:border-action">
-                    <input
-                      value={row.value}
-                      onChange={(e) => setRow(i, { value: e.target.value.replace(/[^\d.,$]/g, "") })}
-                      inputMode="decimal"
-                      placeholder={
-                        /* The example level is taken from THIS market's price.
-                           "$120" and "$90" were SOL's neighbourhood once; on a
-                           coin at $0.003 they showed a stop at $90. */
-                        entryRef > 0
-                          ? row.kind === "tp"
-                            ? `+50% or ${usd(entryRef * 1.5)}`
-                            : `10% or ${usd(entryRef * 0.9)}`
-                          : row.kind === "tp"
-                            ? "+50%"
-                            : "10%"
-                      }
-                      aria-label={`${ROW_LABEL[row.kind]} level`}
-                      className="min-w-0 flex-1 bg-transparent font-sans text-[13px] font-bold text-champagne outline-none placeholder:text-[11.5px] placeholder:font-medium placeholder:text-mute"
-                    />
-                  </label>
-
-                  {/* How much of the position this rung sells. Blank is all. */}
-                  <label className="flex w-[72px] shrink-0 items-center gap-0.5 rounded-lg border border-line bg-slate px-2 py-1.5 focus-within:border-action">
-                    <input
-                      value={row.amount}
-                      onChange={(e) => setRow(i, { amount: e.target.value.replace(/[^\d.]/g, "") })}
-                      inputMode="decimal"
-                      placeholder="100"
-                      aria-label={`${ROW_LABEL[row.kind]} amount, percent of position`}
-                      className="min-w-0 flex-1 bg-transparent font-sans text-[13px] font-bold text-champagne outline-none placeholder:font-medium placeholder:text-mute"
-                    />
-                    <span className="font-sans text-[11px] text-mute">%</span>
-                  </label>
-
-                  <button
-                    onClick={() => setRows(rows.filter((_, j) => j !== i))}
-                    aria-label={`Remove ${ROW_LABEL[row.kind]}`}
-                    className="shrink-0 px-1.5 py-1.5 font-sans text-[13px] text-mute transition-colors hover:text-down"
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-
-              <button
-                onClick={() => setRows([...rows, { ...EMPTY_ROW, kind: "tp" }])}
-                className="self-start font-sans text-[11.5px] font-semibold text-action transition-opacity hover:opacity-80"
-              >
-                + Add another
-              </button>
-            </>
-          )}
-
-          {exitProblem && (
-            <p className="font-sans text-[11px] font-semibold text-down">{exitProblem}</p>
-          )}
-          {!exitProblem && parsedExits.warning && (
-            <p className="font-sans text-[11px] font-semibold text-accent">{parsedExits.warning}</p>
-          )}
+          )}{" "}
+          This pool is thin for that size.{" "}
+          <button onClick={waitForPrice} className="font-semibold text-action underline-offset-2 hover:underline">
+            Wait for a better price
+          </button>{" "}
+          or trade smaller.
         </div>
       )}
 
       <button
-        // A limit order with no limit price would fall through and submit as
-        // a market order — the one substitution a ticket must never make.
-        disabled={
-          sending || !tradable || !price || !!blocked || !!exitProblem || value <= 0 || (limiting && limitPrice <= 0)
-        }
+        disabled={sending || !tradable || !price || !!blocked || !!exitProblem || value <= 0 || (limiting && limitPrice <= 0)}
         onClick={() => void submit()}
-        /*
-         * NEUTRAL WHEN IT CANNOT BE PRESSED, coloured only when it can.
-         *
-         * A saturated green button that does nothing is the worst affordance
-         * on the screen — it is the brightest thing in the panel and it is a
-         * dead end. Disabled it reads as the surface it sits on, which is what
-         * the reference does and what makes the live state mean something.
-         */
-        /* font-sans: this button prints the ticker, and the display face
-           renders a capital A as a lowercase one — "Buy PAID" came out as
-           "Buy PaID". See chart-header.tsx. */
-        className={`h-12 rounded-xl font-sans text-[17px] font-semibold transition-transform active:scale-[0.985] disabled:cursor-not-allowed ${
+        className={`mt-3.5 min-h-[54px] rounded-xl text-[17px] font-semibold transition-transform active:scale-[0.985] disabled:cursor-not-allowed ${
           !tradable || !price || !!blocked || value <= 0 || (limiting && limitPrice <= 0)
             ? "border border-line bg-slate text-ash"
             : buying
-              ? "bg-up text-ink"
-              : "bg-down text-ink"
+              ? "bg-[#175a34] text-[#effff5] hover:bg-[#1c6b3e]"
+              : "bg-[#6b2418] text-[#fff1ee] hover:bg-[#7d2a1c]"
         }`}
       >
         {!tradable
           ? `${market} is chart-only`
           : resting
-            ? `Rest ${buying ? "buy" : "sell"} at ${usd(limitPrice)}`
+            ? `Place limit ${buying ? "buy" : "sell"} at ${usd(limitPrice)}`
             : `${buying ? "Buy" : "Sell"} ${market}${limiting && marketable && limitPrice > 0 ? " at limit" : ""}`}
       </button>
+      <p className="mt-2.5 text-center text-[12px] text-ash">
+        {real ? "Settles onchain · you get a transaction link" : "Paper money · nothing touches the chain"}
+      </p>
 
-      {/*
-        * The rate, on the ticket, where the money leaves.
-        *
-        * fomo puts "Lowest fees: 0.05%" here. cipher states the number and not
-        * the superlative: "lowest" is a claim that has to stay true against
-        * every competitor forever, and the first day it is not, it is a lie on
-        * the screen where someone is spending money. The same reasoning is
-        * already written against the fee strip in the left panel.
-        */}
-      <div className="-mt-0.5 flex items-center gap-2 px-1.5">
-        <FeeTagIcon className="text-action" />
-        <span className="text-[13px] font-semibold text-action">
-          {feeLine}{" "}
-          <span className="font-normal text-ash">
-            {account.feeDiscount ? "· referral discount applied" : "· 10% off with a referral code"}
-          </span>
-        </span>
-        {/* A button, not a hover tooltip: phones have no hover, so the
-            fee bands behind a `title` were unreachable on every phone. */}
-        <button
-          type="button"
-          onClick={() => setFeeInfo((o) => !o)}
-          aria-expanded={feeInfo}
-          aria-label="How the fee is worked out"
-          className={`ml-auto font-mono text-[15px] ${feeInfo ? "text-champagne" : "text-ash"}`}
-        >
-          ⓘ
-        </button>
-      </div>
-      {feeInfo && (
-        <p className="-mt-1 px-1.5 font-sans text-[12px] leading-relaxed text-ash">
-          {mint && MAJOR_MINTS.has(mint)
-            ? "SOL, BTC and ETH: 0.05% from $1,000; under $1,000 the usual fee, capped at $0.50. A referral code takes 10% off."
-            : "Under $5: $0.10 · $5–$47.50: 2% · $47.50–$190: $0.95 · $190 and up: 0.50%. A referral code takes 10% off."}
-        </p>
-      )}
-
-      {/* The refusal shows even while the button is disabled — a dead button
-          with no reason beside it is the worst state a ticket has. */}
+      {/* A disabled button with no reason beside it is the worst state a
+          ticket has. */}
       {blocked && value > 0 && (
-        <p className="rounded-xl border border-down/40 bg-down/10 px-3 py-2 font-sans text-[11.5px] leading-relaxed text-champagne">
+        <p className="mt-2.5 rounded-xl border border-down/40 bg-down/10 px-3 py-2 text-[11.5px] leading-relaxed text-champagne">
           {blocked}
         </p>
       )}
 
       {receipt && (
         <p
-          className={`rounded-xl border px-3 py-2 font-sans text-[11.5px] leading-relaxed text-champagne ${
+          className={`mt-2.5 rounded-xl border px-3 py-2 text-[11.5px] leading-relaxed text-champagne ${
             receipt.ok ? "border-accent/40 bg-accent/10" : "border-down/40 bg-down/10"
           }`}
         >
@@ -964,7 +914,80 @@ export function Ticket({
       {real && live.address && (
         <LiveOrders wallet={live.address} token={liveToken} label={(m) => (m === mint ? market : `${m.slice(0, 4)}…`)} />
       )}
+    </section>
+  );
+}
 
+/** One side of the exit plan: a take profit or a stop, as the design draws it. */
+function ExitCard({
+  tone,
+  title,
+  on,
+  onToggle,
+  sign,
+  pct,
+  onPct,
+  share,
+  onShare,
+  at,
+}: {
+  tone: "up" | "down";
+  title: string;
+  on: boolean;
+  onToggle: (on: boolean) => void;
+  sign: "+" | "−";
+  pct: string;
+  onPct: (v: string) => void;
+  share: string;
+  onShare?: (v: string) => void;
+  at: string;
+}) {
+  const colour = tone === "up" ? "text-up" : "text-down";
+  return (
+    <div
+      className={`rounded-xl border px-3 py-2.5 transition-colors ${
+        on ? (tone === "up" ? "border-up/35 bg-up/5" : "border-down/35 bg-down/5") : "border-line"
+      }`}
+    >
+      <label className="flex items-center gap-2 text-[12px] text-ash">
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => onToggle(e.target.checked)}
+          className={tone === "up" ? "accent-[#2bc46a]" : "accent-[#f2553b]"}
+        />
+        {title}
+      </label>
+      <div className={`mt-1.5 flex items-baseline font-mono text-[16px] ${on ? colour : "text-mute"}`}>
+        {sign}
+        <input
+          value={pct}
+          onChange={(e) => onPct(e.target.value.replace(/[^\d.]/g, ""))}
+          inputMode="decimal"
+          aria-label={`${title} percent`}
+          style={{ width: `${Math.max(1, pct.length) + 0.4}ch` }}
+          className="bg-transparent focus:outline-none"
+        />
+        %
+      </div>
+      <div className="font-mono text-[11px] text-ash">
+        sell{" "}
+        {onShare ? (
+          <>
+            <input
+              value={share}
+              onChange={(e) => onShare(e.target.value.replace(/[^\d.]/g, ""))}
+              inputMode="decimal"
+              aria-label={`${title} share of position`}
+              className="w-7 bg-transparent text-right text-champagne focus:outline-none"
+            />
+            %
+          </>
+        ) : (
+          "all"
+        )}
+        {at ? ` · ${at}` : ""}
+      </div>
     </div>
   );
 }
