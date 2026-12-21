@@ -42,7 +42,7 @@ export function MarkHome() {
           <GlowC />
           <div className="relative z-10 flex flex-1 flex-col items-center justify-center pb-[6svh] pt-[72px]">
             <p className="mb-[18px] text-[12px] uppercase tracking-[0.18em] text-[#9cc2ff] sm:text-[15px]">
-              Prompt · Social · Copy · Onchain
+              Prompt · Social · Onchain
             </p>
             <h1 className="text-[clamp(44px,11.5vw,76px)] font-medium leading-[0.98] tracking-[-0.05em] text-white lg:text-[clamp(76px,min(5.3vw,9.5svh),104px)]">
               From thoughts
@@ -50,7 +50,7 @@ export function MarkHome() {
               to trade.
             </h1>
             <p className="mt-[22px] max-w-[290px] text-pretty text-[14px] sm:max-w-[380px] leading-[1.5] text-[#b9c8e6] sm:text-[16px]">
-              Say the trade in plain words. Follow traders, read why they trade, and check every fill onchain.
+              Say the trade in plain words. Follow traders, read why they trade, and check every real fill onchain.
             </p>
           </div>
           <div className="relative z-10 mb-[44px] flex flex-wrap justify-center gap-2.5">
