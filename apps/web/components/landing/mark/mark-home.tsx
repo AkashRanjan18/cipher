@@ -6,6 +6,7 @@ import { Logo, Mark } from "@/components/brand/logo";
 import { Closing, Costs, Live, Trust } from "../sections";
 import { Ticker } from "../ticker";
 import { FeeSlider } from "./fee-slider";
+import { Halo } from "./halo";
 import { Product } from "./product";
 import { Story } from "./story";
 import { Trade } from "./trade";
@@ -13,12 +14,12 @@ import "./mark.css";
 
 /**
  * The homepage (20 Dec 2026), first screen built from the user's own design:
- * made in Claude Design. The sky (space.jpg) and every size and colour are
- * that file's. Two things differ: the logo is the user's real one and larger,
- * because the design drew a plain C with a blue dot; and the sky does not
- * drift, because the user had movement taken off this screen.
+ * made in Claude Design, every size theirs, with the user's real logo, larger.
+ * On 21 Dec the user swapped the sky for the navy of the old terminal
+ * wallpaper and a glowing ring after Google DeepMind's (halo.tsx). The ring
+ * moves; that is the user's call and reverses "nothing moves" on this screen.
  *
- *   1. the sky, the C, the headline, two buttons. Nothing moves.
+ *   1. the ring, the C, the headline, two buttons
  *   2. live prices, then a prompt bar anyone can type in (trade.tsx)
  *   3. the real screens (product.tsx)
  *   4. one sentence followed from buy to exit as you scroll (story.tsx)
@@ -35,19 +36,20 @@ export function MarkHome() {
       <main>
         {/* Sizes are the design's at 1440x900, and scale a little with the
             window so a larger screen does not leave the words small. */}
-        <section className="m-hero flex min-h-[100svh] flex-col items-center px-5 pb-16 pt-[max(112px,16svh)] text-center">
-          <div className="m-box grid size-[104px] place-items-center lg:size-[clamp(100px,8vw,136px)]">
+        <section className="m-hero relative isolate flex min-h-[100svh] flex-col items-center px-5 pb-16 pt-[max(112px,16svh)] text-center">
+          <Halo />
+          <div className="m-box relative z-10 grid size-[104px] place-items-center lg:size-[clamp(100px,8vw,136px)]">
             <Mark className="h-[62%] w-auto text-(--ice)" />
           </div>
-          <h1 className="mt-8 text-[clamp(46px,13.2vw,88px)] font-medium leading-[0.96] tracking-[-0.055em] text-(--ice) lg:text-[clamp(80px,min(6.15vw,11svh),124px)]">
+          <h1 className="relative z-10 mt-8 text-[clamp(46px,13.2vw,88px)] font-medium leading-[0.96] tracking-[-0.055em] text-(--ice) lg:text-[clamp(80px,min(6.15vw,11svh),124px)]">
             From thoughts
             <br />
             to trade.
           </h1>
-          <p className="mt-[26px] max-w-[480px] text-pretty text-[17px] font-light leading-[1.55] text-[#aebad2] lg:text-[19px]">
+          <p className="relative z-10 mt-[26px] max-w-[480px] text-pretty text-[17px] font-light leading-[1.55] text-[#aebad2] lg:text-[19px]">
             Prompt trading, social trading and copy trading — with every fill onchain, in plain sight.
           </p>
-          <div className="mt-10 flex flex-wrap justify-center gap-3">
+          <div className="relative z-10 mt-10 flex flex-wrap justify-center gap-3">
             <Link
               href="/trade"
               className="inline-flex h-[51px] items-center rounded-full bg-(--ice) px-7 text-[16px] font-medium text-[#070b18] transition-colors hover:bg-white"

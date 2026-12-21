@@ -1,0 +1,108 @@
+/* The ring behind the first screen: halo.tsx says why it is built this way. */
+
+/* The angle the bright arc sits at. Registered so the browser can animate it;
+   one that cannot simply keeps the arc where it starts. */
+@property --halo-a {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 20deg;
+}
+
+.halo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* One ellipse; every band below is this box with a ring cut out of it. */
+.halo-ring {
+  position: absolute;
+  left: 50%;
+  top: 47%;
+  width: min(66vw, 1040px);
+  height: min(78svh, 760px);
+  translate: -50% -50%;
+  animation:
+    halo-close 2.6s cubic-bezier(0.22, 0.8, 0.24, 1) both,
+    halo-turn 16s linear 2.6s infinite;
+}
+
+.halo-band {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  /* Brightest at the arc, never dark anywhere: a ring, not a crescent. */
+  background: conic-gradient(
+    from var(--halo-a),
+    #ffffff,
+    #b9ccff 14%,
+    #6b85ff 32%,
+    #8ea6ff 50%,
+    #dfe8ff 66%,
+    #6b85ff 82%,
+    #ffffff
+  );
+  /* closest-side on a box that is not square draws an ellipse, which is the
+     whole trick: the band is the gap between two radial stops. */
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) * 0.55), #000 99%, transparent 100%);
+  mask: radial-gradient(closest-side, transparent calc(100% - var(--w)), #000 calc(100% - var(--w) * 0.55), #000 99%, transparent 100%);
+}
+.halo-soft { position: absolute; inset: 0; }
+.halo-core { --w: 6px; filter: blur(1px) brightness(1.3); }
+.halo-glow { --w: 26px; filter: blur(14px); opacity: 0.9; }
+.halo-bloom {
+  --w: 120px;
+  filter: blur(46px);
+  opacity: 0.55;
+  animation: halo-breathe 7s ease-in-out 2.6s infinite alternate;
+}
+
+/* The light the ring throws on the floor under it, as in theirs. */
+.halo-pool {
+  position: absolute;
+  left: 50%;
+  top: calc(47% + min(39svh, 380px));
+  width: min(70vw, 1100px);
+  height: min(36svh, 340px);
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(150, 175, 255, 0.34), rgba(107, 133, 255, 0.12) 55%, transparent);
+  filter: blur(30px);
+  animation: halo-breathe 7s ease-in-out 2.6s infinite alternate;
+}
+
+/* Opens wide and soft, closes into a sharp ring. */
+@keyframes halo-close {
+  from { scale: 1.22 1.3; opacity: 0; filter: blur(14px); }
+  60% { opacity: 1; }
+  to { scale: 1; opacity: 1; filter: blur(0); }
+}
+@keyframes halo-turn {
+  to { --halo-a: 380deg; }
+}
+@keyframes halo-breathe {
+  from { opacity: 0.4; }
+  to { opacity: 0.7; }
+}
+
+/* A phone is too narrow for a ring that clears the words: it runs off both
+   sides, so the arcs above the C and under the buttons are what show. */
+@media (max-width: 767px) {
+  .halo-ring { width: 150vw; height: min(76svh, 660px); top: 41%; }
+  .halo-pool { top: calc(41% + min(38svh, 330px)); width: 130vw; }
+  .halo-glow { --w: 16px; }
+  .halo-bloom { --w: 60px; }
+}
+
+/* A short phone wraps the buttons onto two rows; the ring has to reach past
+   the second. */
+@media (max-width: 767px) and (max-height: 720px) {
+  .halo-ring { height: 650px; top: 48%; }
+  .halo-pool { top: calc(48% + 325px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halo-ring, .halo-bloom, .halo-pool { animation: none; }
+}

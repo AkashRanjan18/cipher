@@ -4,7 +4,7 @@
  * the first screen's own pieces.
  */
 .home.home6 {
-  --ground: #020308;
+  --ground: #080d1b;
   --n-900: #080d1b;
   --ice: #e4ecff; /* the design's white */
   --n-line: rgba(140, 165, 255, 0.24);
@@ -16,29 +16,18 @@
   --down: #ff6f4a;
 }
 html:has(.home6) {
-  background: #020308;
+  background: #080d1b;
 }
-/* The sky. It fades into the page at its foot so there is no edge. */
+/* The navy of the old terminal wallpaper (user, 21 Dec 2026): #080d1b at the
+   edges rising to #141e38 in the middle, sampled from their screenshot. The
+   ring sits in the lightest part. */
 .m-hero {
   background:
-    linear-gradient(transparent 78%, var(--ground)),
-    url("/landing/space.jpg") 50% 50% / cover no-repeat var(--ground);
+    radial-gradient(120% 90% at 50% 46%, #141e38 0%, #0f1830 38%, #0b1224 70%, var(--ground) 100%);
 }
-/* On a phone only a strip of the picture fits: the one with the big star in
-   it, moved up so the star stands beside the C and not behind
-   the headline. */
-@media (max-width: 767px) {
-  .m-hero { background-position: 0 0, 9% 100%; background-size: auto, auto 130%; }
-}
-/* The page ends under the same sky. */
+/* The page ends under the same navy. */
 .m-close {
-  background:
-    linear-gradient(var(--ground), transparent 45%),
-    url("/landing/space.jpg") 100% 12% / cover no-repeat var(--ground);
-}
-/* Wide enough to push the big star off the left edge: it sat on the footer. */
-@media (min-width: 768px) {
-  .m-close { background-size: auto, 135% auto; }
+  background: radial-gradient(110% 80% at 50% 100%, #141e38, #0d1427 55%, var(--ground));
 }
 /* Clear over the sky, as designed; it darkens once the page moves under it.
    A browser without scroll timelines keeps it at the top of the page. */
