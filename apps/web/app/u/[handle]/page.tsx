@@ -5,7 +5,7 @@ import { ProfileView } from "@/components/social/profile-view";
 
 export async function generateMetadata({ params }: { params: Promise<{ handle: string }> }): Promise<Metadata> {
   const { handle } = await params;
-  return { title: `@${handle.toLowerCase()} on cipher` };
+  return { title: `@${handle.toLowerCase()} on Cipher` };
 }
 
 export default async function Profile({ params }: { params: Promise<{ handle: string }> }) {

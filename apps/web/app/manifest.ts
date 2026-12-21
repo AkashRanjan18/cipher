@@ -6,8 +6,8 @@ import type { MetadataRoute } from "next";
  */
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "cipher",
-    short_name: "cipher",
+    name: "Cipher",
+    short_name: "Cipher",
     description: "From thoughts to trade",
     start_url: "/trade",
     display: "standalone",

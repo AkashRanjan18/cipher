@@ -47,10 +47,10 @@ const sans = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "cipher",
+  title: "Cipher",
   description: "From thoughts to trade.",
   /* Opened from an iPhone's Home Screen: full screen, no Safari bars. */
-  appleWebApp: { capable: true, title: "cipher", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Cipher", statusBarStyle: "black-translucent" },
 };
 
 /*

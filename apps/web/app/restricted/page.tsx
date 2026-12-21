@@ -1,5 +1,5 @@
 export const metadata = {
-  title: "Not available here — cipher",
+  title: "Not available here — Cipher",
   robots: { index: false },
 };
 
