@@ -30,7 +30,6 @@ const C =
 export function GlowC() {
   return (
     <div className="glowc" aria-hidden="true">
-      <div className="glowc-sky" />
       <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" className="glowc-svg">
         <defs>
           {/* Blurs in the frame's own units, so they scale with the mark. */}

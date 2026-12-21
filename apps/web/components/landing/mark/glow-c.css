@@ -8,14 +8,7 @@
   pointer-events: none;
 }
 
-/* The design's star field, faint, screened over the blue. */
-.glowc-sky {
-  position: absolute;
-  inset: 0;
-  background: url("/landing/space.jpg") center / cover no-repeat;
-  opacity: 0.35;
-  mix-blend-mode: screen;
-}
+/* No star field: removed on the user's instruction, 21 Dec 2026. */
 
 .glowc-svg {
   position: absolute;
