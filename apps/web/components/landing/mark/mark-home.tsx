@@ -6,7 +6,7 @@ import { Logo, Mark } from "@/components/brand/logo";
 import { Closing, Costs, Live, Trust } from "../sections";
 import { Ticker } from "../ticker";
 import { FeeSlider } from "./fee-slider";
-import { Halo } from "./halo";
+import { GlowC } from "./glow-c";
 import { Product } from "./product";
 import { Story } from "./story";
 import { Trade } from "./trade";
@@ -14,12 +14,12 @@ import "./mark.css";
 
 /**
  * The homepage (20 Dec 2026), first screen built from the user's own design:
- * made in Claude Design, every size theirs, with the user's real logo, larger.
- * On 21 Dec the user swapped the sky for the navy of the old terminal
- * wallpaper and a glowing ring after Google DeepMind's (halo.tsx). The ring
- * moves; that is the user's call and reverses "nothing moves" on this screen.
+ * made in Claude Design. On 21 Dec 2026 the user finalised "E · Glowing C
+ * (Prussian blue)": a glowing C round the headline (glow-c.tsx), drawn as the
+ * real logo, softer, and moving unevenly. It moves; that is the user's call
+ * and reverses "nothing moves" on this screen.
  *
- *   1. the ring, the C, the headline, two buttons
+ *   1. the glowing C, the headline inside it, two buttons
  *   2. live prices, then a prompt bar anyone can type in (trade.tsx)
  *   3. the real screens (product.tsx)
  *   4. one sentence followed from buy to exit as you scroll (story.tsx)
@@ -36,29 +36,33 @@ export function MarkHome() {
       <main>
         {/* Sizes are the design's at 1440x900, and scale a little with the
             window so a larger screen does not leave the words small. */}
-        <section className="m-hero relative isolate flex min-h-[100svh] flex-col items-center px-5 pb-16 pt-[max(112px,16svh)] text-center">
-          <Halo />
-          <div className="m-box relative z-10 grid size-[104px] place-items-center lg:size-[clamp(100px,8vw,136px)]">
-            <Mark className="h-[62%] w-auto text-(--ice)" />
+        {/* The design's 1440x900 frame: the words sit inside the C, a little
+            above its centre; the buttons sit at the foot of the screen. */}
+        <section className="m-hero relative isolate flex min-h-[100svh] flex-col items-center px-5 text-center">
+          <GlowC />
+          <div className="relative z-10 flex flex-1 flex-col items-center justify-center pb-[6svh] pt-[72px]">
+            <p className="mb-[18px] text-[12px] uppercase tracking-[0.18em] text-[#9cc2ff] sm:text-[15px]">
+              Prompt · Social · Copy · Onchain
+            </p>
+            <h1 className="text-[clamp(44px,11.5vw,76px)] font-medium leading-[0.98] tracking-[-0.05em] text-white lg:text-[clamp(76px,min(5.3vw,9.5svh),104px)]">
+              From thoughts
+              <br />
+              to trade.
+            </h1>
+            <p className="mt-[22px] max-w-[290px] text-pretty text-[14px] sm:max-w-[380px] leading-[1.5] text-[#b9c8e6] sm:text-[16px]">
+              Say the trade in plain words. Follow traders, read why they trade, and check every fill onchain.
+            </p>
           </div>
-          <h1 className="relative z-10 mt-8 text-[clamp(46px,13.2vw,88px)] font-medium leading-[0.96] tracking-[-0.055em] text-(--ice) lg:text-[clamp(80px,min(6.15vw,11svh),124px)]">
-            From thoughts
-            <br />
-            to trade.
-          </h1>
-          <p className="relative z-10 mt-[26px] max-w-[480px] text-pretty text-[17px] font-light leading-[1.55] text-[#aebad2] lg:text-[19px]">
-            Prompt trading, social trading and copy trading — with every fill onchain, in plain sight.
-          </p>
-          <div className="relative z-10 mt-10 flex flex-wrap justify-center gap-3">
+          <div className="relative z-10 mb-[44px] flex flex-wrap justify-center gap-2.5">
             <Link
               href="/trade"
-              className="inline-flex h-[51px] items-center rounded-full bg-(--ice) px-7 text-[16px] font-medium text-[#070b18] transition-colors hover:bg-white"
+              className="inline-flex items-center rounded-full bg-[#f2f6ff] px-[30px] py-4 text-[18px] font-medium text-[#061233] transition-colors hover:bg-white sm:text-[20px]"
             >
               Start trading
             </Link>
             <Link
               href="/traders"
-              className="inline-flex h-[51px] items-center rounded-full border border-[#e4ecff3d] bg-[#0a0e1a73] px-7 text-[16px] font-medium text-(--ice) transition-colors hover:border-white/45"
+              className="inline-flex items-center rounded-full border border-[#9cc2ff59] bg-[#9cc2ff38] px-[30px] py-4 text-[18px] font-medium text-(--ice) transition-colors hover:bg-[#9cc2ff4d] sm:text-[20px]"
             >
               Explore traders
             </Link>
@@ -88,33 +92,44 @@ export function MarkHome() {
 }
 
 function Nav() {
+  /* The design's four. Product and About are sections of this page; the
+     design's "Read the docs" has nothing behind it yet, so that pill is
+     Log in, which does. */
   const links: [string, string][] = [
-    ["Discover", "/discover"],
-    ["Beads", "/beads"],
+    ["Product", "#product"],
     ["Traders", "/traders"],
-    ["Fees", "#fees"],
-    ["FAQ", "#faq"],
+    ["Beads", "/beads"],
+    ["About", "#faq"],
   ];
   return (
-    <header className="m-nav fixed inset-x-0 top-0 z-40 flex h-[72px] items-center justify-between gap-6 px-5 lg:h-[104px] lg:px-[5vw]">
-      <Link href="/" className="shrink-0">
-        <Logo bold className="h-[34px] w-auto text-(--ice) lg:h-[42px]" />
-      </Link>
-      <nav className="hidden gap-9 md:flex">
-        {links.map(([t, h]) => (
-          <Link key={t} href={h} className="text-[15px] text-[#b9c4da] transition-colors hover:text-white">
-            {t}
-          </Link>
-        ))}
-      </nav>
-      <div className="flex items-center gap-1 lg:gap-2">
-        <AuthButton variant="ghost" label="Log in" className="m-login h-11 whitespace-nowrap px-3 text-[14px] lg:px-4" />
+    <header className="m-nav fixed inset-x-0 top-0 z-40 flex h-[72px] items-center justify-between gap-6 px-5 lg:h-[100px] lg:px-[6vw]">
+      <div className="flex items-center gap-[72px]">
+        <Link href="/" className="shrink-0" aria-label="Cipher home">
+          <Logo bold className="h-[28px] w-auto text-(--ice) lg:h-[32px]" />
+        </Link>
+        <nav className="hidden gap-10 md:flex">
+          {links.map(([t, h]) => (
+            <Link key={t} href={h} className="text-[17px] font-medium text-(--ice) transition-colors hover:text-white">
+              {t}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      <div className="flex items-center gap-2.5">
+        <AuthButton
+          variant="ghost"
+          label="Log in"
+          className="m-login m-pill h-11 whitespace-nowrap px-5 text-[15px] lg:h-12 lg:text-[16px]"
+        />
         <Link
           href="/trade"
-          className="inline-flex h-11 items-center whitespace-nowrap rounded-full border border-[#e4ecff38] bg-[#0a0e1a8c] px-5 text-[14px] font-medium text-(--ice) transition-colors hover:border-white/45"
+          className="m-pill inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-5 text-[15px] font-medium text-(--ice) lg:h-12 lg:text-[16px]"
         >
+          <Mark className="h-[15px] w-auto" />
           {/* A phone has no room for both words beside the logo. */}
-          Launch<span className="max-[429px]:hidden">&nbsp;terminal</span>
+          <span>
+            Launch<span className="max-[429px]:hidden">&nbsp;terminal</span>
+          </span>
         </Link>
       </div>
     </header>

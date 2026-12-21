@@ -1,0 +1,115 @@
+/* The glowing C: glow-c.tsx says what changed from the design and why. */
+
+.glowc {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The design's star field, faint, screened over the blue. */
+.glowc-sky {
+  position: absolute;
+  inset: 0;
+  background: url("/landing/space.jpg") center / cover no-repeat;
+  opacity: 0.35;
+  mix-blend-mode: screen;
+}
+
+.glowc-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* The glow runs past the frame; on a phone the frame is shorter than the
+     screen, and clipping it there would draw a hard line across the sky. */
+  overflow: visible;
+}
+
+/* ---- the layers, each about half the design's strength ----
+   Widths are CSS so they can move; the logo's bars are thick, so the dots
+   come out as soft orbs the width of the bars, as in the logo. */
+.gc-bloom { stroke-width: 210px; stroke-opacity: 0.22; }
+.gc-haze { stroke-width: 128px; stroke-opacity: 0.22; animation: gc-swell-a 11.3s ease-in-out infinite; }
+.gc-body { stroke-width: 92px; stroke-opacity: 0.34; animation: gc-swell-b 8.7s ease-in-out infinite; }
+.gc-rim { stroke-width: 58px; stroke-opacity: 0.3; animation: gc-swell-c 13.9s ease-in-out infinite; }
+.gc-core { stroke-width: 34px; stroke-opacity: 0.5; }
+
+/* The design's sliding highlight, made soft and uneven: it surges, lingers,
+   and moves on, instead of travelling at one speed. */
+.gc-swell {
+  stroke-width: 70px;
+  stroke-opacity: 0.16;
+  stroke-dasharray: 14 86;
+  animation: gc-travel 17s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+
+/* Irregular beats on purpose: no two layers share a period or a shape, so the
+   edge of the C never breathes in step. */
+@keyframes gc-swell-a {
+  0%, 100% { stroke-width: 128px; }
+  23% { stroke-width: 150px; }
+  41% { stroke-width: 134px; }
+  68% { stroke-width: 162px; }
+  86% { stroke-width: 138px; }
+}
+@keyframes gc-swell-b {
+  0%, 100% { stroke-width: 92px; stroke-opacity: 0.34; }
+  31% { stroke-width: 104px; stroke-opacity: 0.4; }
+  52% { stroke-width: 94px; stroke-opacity: 0.33; }
+  77% { stroke-width: 110px; stroke-opacity: 0.42; }
+}
+@keyframes gc-swell-c {
+  0%, 100% { stroke-width: 58px; }
+  18% { stroke-width: 68px; }
+  47% { stroke-width: 60px; }
+  63% { stroke-width: 76px; }
+  89% { stroke-width: 63px; }
+}
+@keyframes gc-travel {
+  0% { stroke-dashoffset: 0; stroke-opacity: 0.1; }
+  27% { stroke-dashoffset: -21; stroke-opacity: 0.2; }
+  44% { stroke-dashoffset: -30; stroke-opacity: 0.14; }
+  71% { stroke-dashoffset: -66; stroke-opacity: 0.22; }
+  100% { stroke-dashoffset: -100; stroke-opacity: 0.1; }
+}
+
+/* The design's slow drift, kept: two layers lean against each other. */
+.gc-drift-a,
+.gc-drift-b {
+  transform-box: view-box;
+  transform-origin: 720px 440px;
+}
+.gc-drift-a { animation: gc-drift-a 7s ease-in-out infinite alternate; }
+.gc-drift-b { animation: gc-drift-b 9s ease-in-out infinite alternate; }
+@keyframes gc-drift-a {
+  from { transform: rotate(-5deg) translate(-10px, 6px); }
+  to { transform: rotate(6deg) translate(9px, -5px); }
+}
+@keyframes gc-drift-b {
+  from { transform: rotate(4deg) translate(8px, 5px) scale(1.01); }
+  to { transform: rotate(-4deg) translate(-6px, -6px) scale(0.995); }
+}
+
+/* A phone is tall: the frame is drawn wider than the screen and centred, so
+   the C keeps its size round the words instead of shrinking to a coin. */
+@media (max-width: 767px) {
+  .glowc-svg {
+    inset: auto;
+    left: 50%;
+    top: 41%;
+    width: 205vw;
+    height: auto;
+    aspect-ratio: 1440 / 900;
+    translate: -50% -50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gc-haze, .gc-body, .gc-rim, .gc-swell, .gc-drift-a, .gc-drift-b { animation: none; }
+}
+
+/* A soft centre line inside the core: where the eye reads the edge, as in
+   DeepMind's ring, without the hot white band the design had. */
+.gc-line { stroke-width: 12px; stroke-opacity: 0.4; }

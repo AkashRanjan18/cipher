@@ -4,7 +4,7 @@
  * the first screen's own pieces.
  */
 .home.home6 {
-  --ground: #080d1b;
+  --ground: #020308;
   --n-900: #080d1b;
   --ice: #e4ecff; /* the design's white */
   --n-line: rgba(140, 165, 255, 0.24);
@@ -16,18 +16,17 @@
   --down: #ff6f4a;
 }
 html:has(.home6) {
-  background: #080d1b;
+  background: #020308;
 }
-/* The navy of the old terminal wallpaper (user, 21 Dec 2026): #080d1b at the
-   edges rising to #141e38 in the middle, sampled from their screenshot. The
-   ring sits in the lightest part. */
+/* The user's final design, "E · Glowing C (Prussian blue)" (21 Dec 2026):
+   Prussian blue in the middle, behind the C, falling to near-black at the
+   edges, which is the page's ground from here down. */
 .m-hero {
-  background:
-    radial-gradient(120% 90% at 50% 46%, #141e38 0%, #0f1830 38%, #0b1224 70%, var(--ground) 100%);
+  background: radial-gradient(70% 75% at 50% 52%, #0e2552 0%, #071433 45%, var(--ground) 100%);
 }
-/* The page ends under the same navy. */
+/* The page ends in the same blue, rising from the foot. */
 .m-close {
-  background: radial-gradient(110% 80% at 50% 100%, #141e38, #0d1427 55%, var(--ground));
+  background: radial-gradient(90% 80% at 50% 100%, #0e2552, #071433 50%, var(--ground));
 }
 /* Clear over the sky, as designed; it darkens once the page moves under it.
    A browser without scroll timelines keeps it at the top of the page. */
@@ -54,6 +53,15 @@ html:has(.home6) {
   font-family: inherit;
 }
 .home6 .m-login:hover { color: #fff; }
+/* The design's two header pills: hairline, a little darker than the sky.
+   After .m-login so its border wins. */
+.home6 .m-pill {
+  border: 1px solid rgba(228, 236, 255, 0.22);
+  border-radius: 999px;
+  background: rgba(2, 3, 8, 0.35);
+  transition: border-color 150ms;
+}
+.home6 .m-pill:hover { border-color: rgba(228, 236, 255, 0.45); }
 /* Every way into the terminal looks like the first screen's button. */
 .home6 .home-frame a.bg-\(--blue\) {
   border-radius: 999px;
