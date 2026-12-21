@@ -44,25 +44,25 @@ export function MarkHome() {
             <p className="mb-[18px] text-[12px] uppercase tracking-[0.18em] text-[#9cc2ff] sm:text-[15px]">
               Prompt · Social · Onchain
             </p>
-            <h1 className="text-[clamp(44px,11.5vw,76px)] font-medium leading-[0.98] tracking-[-0.05em] text-white lg:text-[clamp(76px,min(5.3vw,9.5svh),104px)]">
+            <h1 className="text-[clamp(46px,12vw,80px)] font-medium leading-[0.98] tracking-[-0.0272em] text-white lg:text-[clamp(76px,min(6vw,10svh),104px)]">
               From thoughts
               <br />
               to trade.
             </h1>
-            <p className="mt-[22px] max-w-[290px] text-pretty text-[14px] sm:max-w-[380px] leading-[1.5] text-[#b9c8e6] sm:text-[16px]">
+            <p className="mt-6 max-w-[280px] text-pretty text-[14px] leading-[1.45] tracking-[0.012em] text-[#c3cee6] sm:max-w-[420px] sm:text-[17.5px]">
               Say the trade in plain words. Follow traders, read why they trade, and check every real fill onchain.
             </p>
           </div>
           <div className="relative z-10 mb-[44px] flex flex-wrap justify-center gap-2.5">
             <Link
               href="/trade"
-              className="inline-flex items-center rounded-full bg-[#f2f6ff] px-[30px] py-4 text-[18px] font-medium text-[#061233] transition-colors hover:bg-white sm:text-[20px]"
+              className="inline-flex h-12 items-center rounded-full bg-[#f8f9fc] px-6 text-[17.5px] font-[450] tracking-[0.012em] text-[#121317] transition-colors hover:bg-white"
             >
               Start trading
             </Link>
             <Link
               href="/traders"
-              className="inline-flex items-center rounded-full border border-[#9cc2ff59] bg-[#9cc2ff38] px-[30px] py-4 text-[18px] font-medium text-(--ice) transition-colors hover:bg-[#9cc2ff4d] sm:text-[20px]"
+              className="m-glass inline-flex h-12 items-center rounded-full px-6 text-[17.5px] font-[450] tracking-[0.012em] text-[#f8f9fc]"
             >
               Explore traders
             </Link>
@@ -102,14 +102,14 @@ function Nav() {
     ["About", "#faq"],
   ];
   return (
-    <header className="m-nav fixed inset-x-0 top-0 z-40 flex h-[72px] items-center justify-between gap-6 px-5 lg:h-[100px] lg:px-[6vw]">
-      <div className="flex items-center gap-[72px]">
+    <header className="m-nav fixed inset-x-0 top-0 z-40 flex h-[72px] items-center justify-between gap-6 px-5 lg:h-16 lg:px-[5vw]">
+      <div className="flex items-center gap-[56px]">
         <Link href="/" className="shrink-0" aria-label="Cipher home">
           <Logo bold className="h-[28px] w-auto text-(--ice) lg:h-[32px]" />
         </Link>
-        <nav className="hidden gap-10 md:flex">
+        <nav className="hidden gap-1 md:flex">
           {links.map(([t, h]) => (
-            <Link key={t} href={h} className="text-[17px] font-medium text-(--ice) transition-colors hover:text-white">
+            <Link key={t} href={h} className="rounded-full px-4 py-2 text-[14.5px] font-medium tracking-[0.009em] text-[#f8f9fc] transition-colors hover:bg-white/10">
               {t}
             </Link>
           ))}
@@ -119,11 +119,11 @@ function Nav() {
         <AuthButton
           variant="ghost"
           label="Log in"
-          className="m-login m-pill h-11 whitespace-nowrap px-5 text-[15px] lg:h-12 lg:text-[16px]"
+          className="m-login m-glass h-[34px] whitespace-nowrap px-4 text-[14.5px] font-[450]"
         />
         <Link
           href="/trade"
-          className="m-pill inline-flex h-11 items-center gap-2 whitespace-nowrap rounded-full px-5 text-[15px] font-medium text-(--ice) lg:h-12 lg:text-[16px]"
+          className="m-glass inline-flex h-[34px] items-center gap-2 whitespace-nowrap rounded-full pl-3 pr-4 text-[14.5px] font-[450] text-[#f8f9fc]"
         >
           <Mark className="h-[15px] w-auto" />
           {/* A phone has no room for both words beside the logo. */}

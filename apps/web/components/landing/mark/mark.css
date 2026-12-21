@@ -54,15 +54,18 @@ html:has(.home6) {
   font-family: inherit;
 }
 .home6 .m-login:hover { color: #fff; }
-/* The design's two header pills: hairline, a little darker than the sky.
-   After .m-login so its border wins. */
-.home6 .m-pill {
-  border: 1px solid rgba(228, 236, 255, 0.22);
-  border-radius: 999px;
-  background: rgba(2, 3, 8, 0.35);
-  transition: border-color 150ms;
+/* DeepMind's "protected" button (read off deepmind.google, 21 Dec 2026):
+   dark glass — a faint tint and a blur of whatever is behind it, a hairline,
+   fully round. After .m-login so its border wins. */
+.home6 .m-glass {
+  border: 1px solid rgba(230, 234, 240, 0.12);
+  border-radius: 9999px;
+  background: rgba(18, 19, 23, 0.18);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition: background-color 150ms, border-color 150ms;
 }
-.home6 .m-pill:hover { border-color: rgba(228, 236, 255, 0.45); }
+.home6 .m-glass:hover { background: rgba(248, 249, 252, 0.1); border-color: rgba(230, 234, 240, 0.24); }
 /* Every way into the terminal looks like the first screen's button. */
 .home6 .home-frame a.bg-\(--blue\) {
   border-radius: 999px;
