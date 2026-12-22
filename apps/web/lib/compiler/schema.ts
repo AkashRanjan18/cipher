@@ -86,7 +86,12 @@ export const intentSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("navigate"),
     symbol: z.string().optional(),
-    interval: z.enum(["1m", "5m", "15m", "1h", "4h", "1d"]).optional(),
+    interval: z
+      .enum([
+        "1s", "5s", "10s", "15s", "30s", "1m", "3m", "5m", "15m", "30m", "45m",
+        "1h", "2h", "3h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M",
+      ])
+      .optional(),
     panel: z.enum(["alerts", "tokens", "leaders", "feed"]).optional(),
   }),
   z.object({

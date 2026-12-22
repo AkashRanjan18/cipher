@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CoinMark } from "./coin-mark";
+import { CoinBar } from "./coin-bar";
+import type { TokenInfo } from "@/lib/chain/tokens";
 import type { Denom } from "@/lib/chain/denom";
 import type { Interval, MarketDef } from "@/lib/market";
 import { offsetLabel, offsetMinutes } from "@/lib/tz";
-import { INTERVAL_ORDER } from "@/lib/market";
-import { usd, compact, compactUsd, pct } from "@/lib/format";
+import { ChartTools, Divider } from "./chart-tools";
+import { sendChartCommand } from "@/lib/chart/bus";
 
 /**
  * Everything above the candles, laid out the way fomo lays it out.
@@ -51,6 +52,7 @@ export function ChartHeader({
   part = "both",
   holders = null,
   mint = null,
+  token = null,
 }: {
   market: MarketDef;
   /** The token's own icon, for a market that is a mint rather than a pair. */
@@ -82,120 +84,37 @@ export function ChartHeader({
   holders?: number | null;
   /** Shown shortened under the name, so two coins called BONK can be told apart. */
   mint?: string | null;
+  /** The mint's Jupiter record: holders' shares, authorities, age. */
+  token?: TokenInfo | null;
 }) {
 
   return (
     <div className="chead shrink-0">
-      {/* ---------------- row 1: identity and readings ---------------- */}
+      {/* ---------------- row 1: the coin and its readings ----------------
+          No boxes since 23 Dec 2026 — see coin-bar.tsx. */}
       {part !== "tools" && (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-hairline px-3 py-2 lg:flex-nowrap">
-        {/* The same mark the list rows use, so clicking a row does not change
-            what the coin looks like. */}
-        {/*
-          * IN THE ROW, NOT OVER IT.
-          *
-          * It was absolutely positioned at the column's top left and landed on
-          * top of the coin's mark. The reference puts it beside the mark, and
-          * in the flow it pushes the identity along instead of covering it —
-          * which is also why the header does not need to know whether the
-          * panel is open, only whether it was handed a way to open it.
-          */}
-        {onExpand && (
-          <button
-            onClick={onExpand}
-            aria-label="Open panel"
-            title="Show tokens"
-            className="panel-toggle"
-          >
-            »
-          </button>
-        )}
-
-        <CoinMark symbol={market.base} icon={icon} hue={market.hue} glyph={market.glyph} size={48} />
-
-        <div className="mr-1 min-w-0">
-          <div className="flex items-center gap-1.5">
-            {/* THE SANS, because the ticker is uppercase and Caacupe One draws its
-                capital A as a single-storey lowercase form: PAID renders "PaID"
-                and SANA renders "SaNa". Same reason the About heading uses it.
-                font-bold also went: the face is single-weight, so bold was
-                synthesised, which smeared the glyphs further. */}
-            {/* Both lines are capped, so no token — however long its ticker
-                or its name — can widen this block enough to wrap the header.
-                The stat cards share the row, and one oversized name was
-                enough to push all four of them onto a second line. */}
-            <h1 className="chead__symbol max-w-[9rem] truncate font-sans leading-none">
-              {market.base}
-            </h1>
-            {/* A star stood here. It flipped a boolean that was saved nowhere
-                and did not even belong to the token on screen — star SOL,
-                open PUMP, and PUMP was starred too. It returns when there is
-                a watchlist behind it (CLAUDE.md: a control that does nothing
-                is worse than no control). */}
-          </div>
-          <p className="chead__meta mt-1 max-w-[11rem] truncate font-sans leading-none">
-            {/* A token whose name IS its ticker read "NTDA · NTDA · live".
-                Saying it twice is not more informative than saying it once. */}
-            {market.name && market.name !== market.base ? `${market.name} · ` : ""}
-            {mint ? <span className="font-mono">{mint.slice(0, 4)}…{mint.slice(-4)}</span> : "live"}
-          </p>
-        </div>
-
-        {/*
-          * Price sits OUTSIDE the boxes and one size larger.
-          *
-          * fomo does this and it is the right call: the four boxed figures are
-          * context you consult, the price is the number you are watching.
-          * Boxing all five gives them equal weight and the eye has nowhere to
-          * land.
-          */}
-        {/* On a phone the stats drop to their own row and slide sideways;
-            `contents` lets the price stay beside the coin's name. */}
-        <div className="contents lg:ml-auto lg:flex lg:min-w-0 lg:items-center lg:gap-3">
-          <div className="ml-auto px-1 text-center lg:ml-0">
-            <div className="chead__price-label font-sans">Price</div>
-            <div className="chead__price-value font-mono tabular-nums">
-              {price ? usd(price) : "—"}
-            </div>
-          </div>
-
-          {/* Four across on a phone, never a strip: the sideways scroll cut the
-              fourth card in half and read as a layout bug. app/phone.css
-              shrinks the cards to fit. */}
-          <div className="grid w-full min-w-0 grid-cols-4 gap-1.5 lg:flex lg:w-auto lg:items-center lg:gap-[10px]">
-            <Stat label="Market cap" value={compactUsd(marketCap)} />
-            <Stat
-              label="24H change"
-              value={pct(change)}
-              dir={change === null ? null : change >= 0 ? "up" : "down"}
-            />
-            <Stat label="24H Vol." value={compactUsd(volumeUsd)} />
-            <Stat label="Liquidity" value={compactUsd(depthUsd)} />
-            {holders !== null && holders > 0 && <Stat label="Holders" value={compact(holders)} />}
-          </div>
-        </div>
-      </div>
+        <CoinBar
+          market={market}
+          icon={icon}
+          mint={mint}
+          price={price}
+          marketCap={marketCap}
+          change={change}
+          volumeUsd={volumeUsd}
+          depthUsd={depthUsd}
+          holders={holders}
+          token={token}
+          onExpand={onExpand}
+        />
       )}
 
       {/* ---------------- row 2: chart tools ---------------- */}
       {part !== "identity" && (
-      <div className="flex flex-wrap items-center gap-2 border-b border-hairline px-3 py-1.5">
-        <div className="flex gap-0.5 rounded-lg bg-slate p-0.5">
-          {INTERVAL_ORDER.map((i) => (
-            <button
-              key={i}
-              onClick={() => onInterval(i)}
-              aria-pressed={i === interval}
-              className={`rounded-md px-2 py-0.5 font-mono text-[10.5px] transition-colors ${
-                i === interval ? "bg-raised text-champagne" : "text-ash hover:text-champagne"
-              }`}
-            >
-              {i}
-            </button>
-          ))}
-        </div>
+      <div className="flex min-h-[44px] flex-wrap items-center border-b border-hairline px-2 py-1">
+        {/* Bar size, bar style and indicators — see chart-tools.tsx. */}
+        <ChartTools interval={interval} onInterval={onInterval} />
 
-        <span className="h-4 w-px bg-hairline" />
+        <Divider />
 
         {/*
           * PRICE / MARKET CAP, and it is a real toggle now.
@@ -213,79 +132,41 @@ export function ChartHeader({
           * tab is not a choice — the same rule that removed this control's
           * first version.
           */}
+        {/* fomo writes it "Price / MCap", the chosen one in blue. */}
         {canMcap ? (
-          <div className="flex items-center gap-0.5 rounded-md bg-slate p-0.5">
-            {(["price", "mcap"] as const).map((d) => (
-              <button
-                key={d}
-                onClick={() => onDenom(d)}
-                aria-pressed={denom === d}
-                className={`rounded px-1.5 py-0.5 font-sans text-[10.5px] font-bold transition-colors ${
-                  denom === d ? "bg-raised text-champagne" : "text-mute hover:text-ash"
-                }`}
-              >
-                {d === "price" ? "Price" : "MCap"}
-              </button>
-            ))}
+          <div className="flex items-center px-1.5 font-sans text-[14px] font-medium">
+            <button onClick={() => onDenom("price")} aria-pressed={denom === "price"} className={denom === "price" ? "text-action" : "text-champagne hover:text-action"}>
+              Price
+            </button>
+            <span className="px-1 text-mute">/</span>
+            <button onClick={() => onDenom("mcap")} aria-pressed={denom === "mcap"} className={denom === "mcap" ? "text-action" : "text-champagne hover:text-action"}>
+              MCap
+            </button>
           </div>
         ) : (
-          <span className="font-sans text-[10.5px] font-bold text-action">Price</span>
+          <span className="px-1.5 font-sans text-[14px] font-medium text-action">Price</span>
         )}
 
-        {pending && <span className="font-mono text-[10.5px] text-mute">loading…</span>}
+        {pending && <span className="ml-2 font-mono text-[11px] text-mute">loading…</span>}
 
-        {/*
-          * WHICH CLOCK THE AXIS IS DRAWN IN.
-          *
-          * The chart renders bars in local wall-clock time so the date on the
-          * right edge matches the reader's own — see price-chart.tsx. That
-          * makes the labels correct and the FRAME implicit, and a time axis
-          * whose frame you have to guess is the thing that made this
-          * ambiguous in the first place. fomo prints "10:39:04 UTC" here for
-          * the same reason, having made the opposite choice.
-          */}
-        <TimeZoneBadge zone={zone} onZone={onZone} />
+        {/* Right side, as on fomo: fullscreen and a snapshot of the chart.
+            The clock lives in the chart's bottom bar now. */}
+        <div className="ml-auto flex items-center gap-0.5">
+          <IconButton label="Fullscreen" onClick={() => sendChartCommand("fullscreen")}>
+            <path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4" />
+          </IconButton>
+          <IconButton label="Save a picture of the chart" onClick={() => sendChartCommand("screenshot")}>
+            <path d="M3 6.5h3l1.5-2h5l1.5 2h3v9.5H3z" />
+            <circle cx="10" cy="11" r="3" />
+          </IconButton>
+        </div>
 
-        {/* fomo's tool cluster — Indicators, Alert, Fullscreen, Snapshot —
-            was drawn here as four buttons with no handlers at all. Removed
-            until each one does something; the place for them is this spot. */}
+
+        {/* fomo's alert, settings and undo/redo are left out: each stays off
+            this row until cipher has something behind it. */}
       </div>
       )}
 
-    </div>
-  );
-}
-
-/**
- * One boxed reading.
- *
- * Every box is the same surface, including the one showing direction. fomo
- * does this and it is right: tinting the 24H-change box red made it the
- * loudest object in the header, so the eye landed on the least important of
- * the five numbers. Direction is carried by the VALUE's colour, which is
- * enough — it is the only coloured text in the row.
- */
-function Stat({
-  label,
-  value,
-  dir = null,
-}: {
-  label: string;
-  value: string;
-  dir?: "up" | "down" | null;
-}) {
-  /* 110x60 on the surface colour, label over value, both centred — the
-     reference's card exactly. See .chead__stat in globals.css. */
-  return (
-    <div className="chead__stat">
-      <span className="label font-sans">{label}</span>
-      <span
-        className={`value font-mono tabular-nums ${
-          dir === "up" ? "text-up" : dir === "down" ? "text-down" : ""
-        }`}
-      >
-        {value}
-      </span>
     </div>
   );
 }
@@ -353,7 +234,21 @@ function cityOf(zone: string): string {
  * itself on hydration — a mismatch React throws the subtree away for, and a
  * wrong claim about the axis in the meantime.
  */
-function TimeZoneBadge({ zone, onZone }: { zone: string | null; onZone: (z: string) => void }) {
+function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} aria-label={label} title={label} className="rounded-md p-1.5 text-champagne transition-colors hover:bg-raised">
+      <svg viewBox="0 0 20 20" className="h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden>
+        {children}
+      </svg>
+    </button>
+  );
+}
+
+/**
+ * The chart's clock and the zone its axis is drawn in. Lives in the chart's
+ * bottom bar (fomo's place for it); `up` opens the list above the button.
+ */
+export function TimeZoneBadge({ zone, onZone, up = false }: { zone: string | null; onZone: (z: string) => void; up?: boolean }) {
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState<string>("");
   const menu = useRef<HTMLDivElement>(null);
@@ -413,8 +308,8 @@ function TimeZoneBadge({ zone, onZone }: { zone: string | null; onZone: (z: stri
         aria-haspopup="listbox"
         aria-expanded={open}
         title="The time zone the chart's axis is drawn in"
-        className={`rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold transition-colors ${
-          open ? "bg-raised text-champagne" : "text-ash hover:text-champagne"
+        className={`rounded-md px-1.5 py-0.5 font-sans text-[13.5px] tabular-nums transition-colors ${
+          open ? "bg-raised text-champagne" : "text-champagne hover:bg-raised"
         }`}
       >
         {now} UTC{offsetLabel(mins)}
@@ -435,7 +330,7 @@ function TimeZoneBadge({ zone, onZone }: { zone: string | null; onZone: (z: stri
            * chain once the menu hits an end.
            */
           data-wheel-pass
-          className="absolute left-0 top-full z-50 mt-1 max-h-[320px] w-[230px] overflow-y-auto overscroll-contain rounded-lg border border-line bg-panel py-1 shadow-xl shadow-black/50"
+          className={`absolute z-50 ${up ? "bottom-full right-0 mb-1" : "left-0 top-full mt-1"} max-h-[320px] w-[230px] overflow-y-auto overscroll-contain rounded-lg border border-line bg-panel py-1 shadow-xl shadow-black/50`}
         >
           {ZONES.map((z) => {
             const m = offsetMinutes(z);

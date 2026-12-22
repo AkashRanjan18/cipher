@@ -1,0 +1,149 @@
+/*
+ * THE BLEND (21 Dec 2026). The user: Axiom's terminal looks serious, fomo's
+ * looks social and is easier on the eyes — "something in between".
+ *
+ *   from Axiom   flat panels, quiet hairlines, numbers in tabular figures,
+ *                stats as label-over-value with no boxes, dense tables
+ *   from fomo    pills for tabs and buttons, faces, one soft colour glow on
+ *                the two social and prompt surfaces and nowhere else
+ *
+ * Loaded after deck.css and only overrides it, so removing this one import
+ * puts the previous terminal back exactly.
+ */
+
+/* 21 Dec 2026, the user: "the blue to black or grey ... the fomo
+   background". Read off fomo's own trading page (its computed styles, the
+   cbBTC token page): the page #060510, every box on it #12111a, text #f7f7f7,
+   labels #9899a3, lines rgba(203,208,235,0.1), the buy pill green at 20%.
+   Blue is left to Sana and the main action. */
+:root:has(.terminal-shell.deck) {
+  /* fomo's arrangement, not just its colours: the big surfaces ARE the page
+     (#060510) and only what sits on them is lifted (#12111a) — the chart,
+     the stat boxes, inputs, buttons. Painting the panels grey instead made
+     the whole page read lighter than fomo with the right two colours. */
+  --color-ink: #12111a;
+  --color-panel: #060510;
+  --color-slate: #12111a;
+  --color-raised: #1a1922;
+  --color-line: rgba(203, 208, 235, 0.1);
+  --color-hairline: rgba(203, 208, 235, 0.06);
+  --color-champagne: #f7f7f7;
+  --color-ash: #9899a3;
+  --color-mute: #6b6c78;
+  --color-up: #21c95e;
+}
+.terminal-shell.deck {
+  --d-text: #f7f7f7;
+  --d-text2: #d6d7de;
+  --d-muted: #9899a3;
+  --d-faint: #6b6c78;
+  --d-line: rgba(203, 208, 235, 0.1);
+  --d-up: #21c95e;
+  --d-panel: #060510;
+  --d-panel2: #12111a;
+  background: #060510;
+  font-feature-settings: "tnum" 1;
+}
+:root[data-wallpaper] .terminal-shell.deck {
+  background: var(--wallpaper);
+}
+
+/* ---- panels: flat, one quiet edge, no glass ---- */
+.deck-card,
+.terminal-shell.deck > header {
+  border: 1px solid rgba(203, 208, 235, 0.06);
+  border-radius: 12px;
+  background: var(--d-panel);
+}
+.terminal-shell.deck .bg-panel { background: var(--d-panel); }
+
+/* ---- the coin: stats as label over value, split by hairlines ---- */
+.deck-strip .chead__price-value { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+.deck-strip .chead__stat {
+  border-radius: 8px;
+  background: var(--d-panel2);
+  padding: 6px 12px;
+  border-left: 0;
+}
+/* fomo's stat boxes: the label in sentence case, light grey, over a white
+   figure (22 Dec 2026, "exactly this design"). */
+.deck-strip .chead__stat .label {
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #cfd0dc;
+}
+.deck-strip .chead__stat .value { font-size: 16px; font-weight: 600; }
+.deck-strip .chead__stat .label,
+.deck-strip .chead__stat .value { white-space: nowrap; }
+
+/* ---- tabs: pills, as fomo ---- */
+.deck-tabs { padding: 6px 8px; gap: 2px; border-bottom: 1px solid var(--d-line); }
+.deck-tab {
+  min-height: 32px;
+  padding: 0 12px;
+  border-bottom: 0;
+  border-radius: 8px;
+}
+.deck-tab:hover { background: rgba(255, 255, 255, 0.04); }
+.deck-tab[aria-selected="true"] {
+  border-bottom-color: transparent;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ---- tables: denser rows, a hover to keep your place ---- */
+.deck-table th,
+.deck-table td { padding: 9px 14px; border-bottom-color: rgba(203, 208, 235, 0.06); }
+.deck-table thead th {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--d-faint);
+}
+.deck-table tbody tr:hover > * { background: rgba(255, 255, 255, 0.03); }
+.deck-btn { border-radius: 999px; background: var(--d-panel2); }
+
+/* ---- the tape ---- */
+.deck-tape__head { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--d-faint); }
+.deck-tape__row { padding-top: 5px; padding-bottom: 5px; }
+
+/* ---- who on cipher is in this coin (crowd.tsx) ---- */
+.deck-crowd {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 1px solid rgba(203, 208, 235, 0.1);
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05), var(--d-panel) 62%);
+}
+.deck-crowd__faces { display: flex; padding-left: 7px; }
+.deck-crowd__faces > * {
+  margin-left: -7px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px var(--d-panel);
+}
+.deck-crowd__title { font-size: 13px; font-weight: 600; color: var(--d-text); }
+.deck-crowd__sub { margin-top: 2px; font-size: 11.5px; color: var(--d-muted); }
+.deck-crowd__empty { font-size: 12.5px; color: var(--d-muted); }
+
+/* ---- Sana: the one thing that glows, because it is the product ---- */
+.terminal-shell.deck .sana-bar {
+  --color-champagne: #12111a;
+  border: 1px solid rgba(107, 133, 255, 0.38);
+  border-radius: 14px;
+  box-shadow: 0 0 0 4px rgba(107, 133, 255, 0.06), 0 12px 40px -14px rgba(107, 133, 255, 0.5);
+  transition: border-color 150ms, box-shadow 150ms;
+}
+.terminal-shell.deck .sana-bar:focus-within {
+  border-color: rgba(150, 170, 255, 0.75);
+  box-shadow: 0 0 0 4px rgba(107, 133, 255, 0.15), 0 12px 44px -12px rgba(107, 133, 255, 0.65);
+}
+.terminal-shell.deck .sana-bar button[type="submit"] { border-radius: 999px; }
+
+/* ---- the account pill in the header ---- */
+.deck-cash { border-radius: 999px; background: var(--d-panel2); }
+
+/* Rows lift in grey, not blue. */
+.deck-tape__row:hover { background: rgba(255, 255, 255, 0.04); }

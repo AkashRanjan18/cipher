@@ -17,11 +17,11 @@ import { TopNav } from "@/components/nav/top-nav";
 import { MarketSearch } from "./market-search";
 import { StatusBar } from "./status-bar";
 import { useMajors } from "./use-majors";
-import { TradesTape } from "./deck/trades-tape";
 import { Activity } from "./deck/activity";
 import { AccountCard } from "./deck/account-card";
 import { useCoinFeed } from "./deck/use-coin-feed";
 import "./deck/deck.css";
+import "./deck/blend.css";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { NotificationBell } from "@/components/auth/notification-bell";
 import { PhoneShell } from "@/components/trade/phone-shell";
@@ -240,6 +240,11 @@ function TerminalBody({
   /* cipher's own traders in this coin: Thesis, Following, one fetch. Not on
      a phone, which has no place for either yet. */
   const coinFeed = useCoinFeed(onChain && !phone ? symbol : null);
+  /* Trader moves on the chart: the same real fills, as arrows. */
+  const traderMarks = useMemo(
+    () => (coinFeed.rows ?? []).map((r) => ({ ts: r.ts, side: r.side, handle: r.handle })),
+    [coinFeed.rows],
+  );
 
   /*
    * THE SERIES IN WHATEVER UNIT IS SELECTED.
@@ -762,6 +767,7 @@ function TerminalBody({
                on the next. */
             holders={onChain && !phone ? (token?.holderCount ?? null) : null}
             mint={onChain ? symbol : null}
+            token={onChain ? token : null}
             market={market}
             icon={token?.icon ?? null}
             price={last}
@@ -825,7 +831,7 @@ function TerminalBody({
             */}
           <div
             data-wheel-lock
-            className={`h-[46dvh] min-h-[260px] lg:h-[55vh] lg:min-h-[320px] transition-opacity ${
+            className={`h-[46dvh] min-h-[260px] lg:h-[calc(100dvh-420px)] lg:min-h-[260px] transition-opacity ${
               otherMarket ? "opacity-[0.45] duration-150" : "opacity-100 duration-300"
             } ease-out`}
           >
@@ -865,6 +871,7 @@ function TerminalBody({
                 * Keyed on the data's own market, the two can never disagree.
                 */
               seriesKey={`${drawnKey}|${denom}`}
+              marks={otherMarket ? undefined : traderMarks}
               onNeedOlder={otherMarket ? undefined : loadOlder}
               /*
                 * NO LIVE PRICE INTO A SERIES THAT IS NOT THIS MARKET'S.
@@ -882,6 +889,8 @@ function TerminalBody({
               name={market.name || market.base}
               interval={interval}
               zone={zone}
+              onZone={setZone}
+              onInterval={setInterval}
             />
           </div>
 
@@ -1065,7 +1074,7 @@ function TerminalBody({
        * One scroll for the whole page under the fixed header and ticker.
        */
       <div
-        className="deck-body grid min-h-0 flex-1 gap-2.5 overflow-y-auto"
+        className="deck-body grid min-h-0 flex-1 gap-1.5 overflow-y-auto"
         style={{ gridTemplateColumns: panelOpen ? "300px minmax(0,1fr) 360px" : "minmax(0,1fr) 360px" }}
       >
         {panelOpen && (
@@ -1081,32 +1090,26 @@ function TerminalBody({
           </div>
         )}
 
-        <div className="flex min-w-0 flex-col gap-2.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <section aria-label={`${market.base} market`} className="deck-card deck-strip">
             {header("identity")}
           </section>
 
-          <div className="grid min-w-0 gap-2.5" style={{ gridTemplateColumns: "minmax(0,1fr) 272px" }}>
-            <div className="deck-card deck-chart flex min-w-0 flex-col overflow-hidden">
-              {chartPanel}
-              <div className="px-2.5 pb-2.5">{sanaBar()}</div>
-            </div>
-            <div className="deck-tapewrap">
-              <TradesTape mint={onChain ? symbol : null} coin={market.base} following={coinFeed.rows} />
-            </div>
+          {/* The chart takes the full width: the trades and cipher-traders
+              column beside it was removed on request (22 Dec 2026). */}
+          <div className="deck-card deck-chart flex min-w-0 flex-col overflow-hidden">
+            {chartPanel}
+            <div className="px-2.5 pb-2.5">{sanaBar()}</div>
           </div>
 
           <Activity
-            coin={market.base}
-            price={last}
-            holders={tokenTabs}
+            mint={mintFor(symbol)}
+            holders={onChain ? tokenTabs : null}
             holderCount={onChain ? (token?.holderCount ?? null) : null}
-            feed={coinFeed.rows}
-            onFollowed={coinFeed.reload}
           />
         </div>
 
-        <aside className="flex flex-col gap-2.5 [&>*]:shrink-0">
+        <aside className="flex flex-col gap-1.5 [&>*]:shrink-0">
           <Ticket price={last} symbol={symbol} market={market.base} depthUsd={depth} />
           <AccountCard mint={onChain ? symbol : null} coin={market.base} price={last} />
           {onChain && <AboutToken token={token} symbol={market.base} name={market.name} />}

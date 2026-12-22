@@ -47,12 +47,19 @@ const TABS: { key: Tab; label: string }[] = [
  * 2026 (the user's design) has Positions, Orders and History as tabs of its
  * own under the chart, and a second row of tabs inside them would be a tab
  * picking a tab. Without it, the card as before (phone, and anywhere else).
+ *
+ * `mint` narrows every list to one coin — the panel under a coin's chart
+ * shows that coin's position and orders, not the whole account's
+ * (the user, 23 Dec 2026). Omitted, everything, as before.
  */
-export function Positions({ view }: { view?: Tab } = {}) {
+export function Positions({ view, mint = null }: { view?: Tab; mint?: string | null } = {}) {
   const [picked, setTab] = useState<Tab>("open");
   const tab = view ?? picked;
   const { account, hydrated } = usePaperAccount();
-  const { armed, waiting, hydrated: rulesReady } = useTriggers();
+  const all = useTriggers();
+  const rulesReady = all.hydrated;
+  const armed = useMemo(() => (mint ? all.armed.filter((r) => r.market === mint) : all.armed), [all.armed, mint]);
+  const waiting = useMemo(() => (mint ? all.waiting.filter((r) => r.market === mint) : all.waiting), [all.waiting, mint]);
 
   /*
    * The map holds only what is held: execute() deletes a row the moment a
@@ -61,15 +68,15 @@ export function Positions({ view }: { view?: Tab } = {}) {
    * and a card claiming a position worth $0.00 if that invariant slips.
    */
   const open = useMemo(
-    () => Object.entries(account.positions).filter(([, p]) => p.qty > 0),
-    [account.positions],
+    () => Object.entries(account.positions).filter(([m, p]) => p.qty > 0 && (!mint || m === mint)),
+    [account.positions, mint],
   );
 
   const closed = useMemo(
     /* Newest first. The ledger is written forwards; a human reads it
        backwards — the same inversion the swaps table makes. */
-    () => roundTrips(account.fills).reverse(),
-    [account.fills],
+    () => roundTrips(account.fills).filter((t) => !mint || t.mint === mint).reverse(),
+    [account.fills, mint],
   );
 
   const counts: Record<Tab, number> = {

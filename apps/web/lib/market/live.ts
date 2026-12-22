@@ -14,8 +14,17 @@ export function foldLivePrice(
   price: number,
   barSeconds: number,
   nowMs: number = Date.now(),
+  /**
+   * Where the bar holding a moment starts, when a plain multiple of
+   * `barSeconds` is wrong: weeks start on Monday, months on the 1st, and a
+   * chart drawn in UTC+5:30 has its daily bars at 05:30. Given the same clock
+   * `nowMs` is in.
+   */
+  startOf?: (t: number) => number,
 ): Candle {
-  const bucket = Math.floor(nowMs / 1000 / barSeconds) * barSeconds;
+  const bucket = startOf
+    ? startOf(nowMs / 1000)
+    : Math.floor(nowMs / 1000 / barSeconds) * barSeconds;
 
   /*
    * A bar that has already closed is never rewritten. Without this guard a

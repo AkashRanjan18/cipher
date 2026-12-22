@@ -1,6 +1,7 @@
 import type { Candle, Interval } from "../market/types.ts";
 import { looksLikeMint } from "./tokens.ts";
 import { fresh } from "../cache/fresh.ts";
+import { barStart } from "../market/intervals.ts";
 
 /**
  * Candles for a token no exchange has ever listed.
@@ -36,24 +37,27 @@ import { fresh } from "../cache/fresh.ts";
 
 const BASE = "https://datapi.jup.ag/v2/charts";
 
-/** Our intervals → Jupiter's enum. Rejected values come back as a 400. */
-const INTERVAL: Record<Interval, string> = {
+/**
+ * The sizes Jupiter serves itself (probed 22 Dec 2026; anything else is a 400).
+ * Used as-is only when the fine series is empty — see candlesFor.
+ */
+const INTERVAL: Partial<Record<Interval, string>> = {
+  "1s": "1_SECOND",
+  "15s": "15_SECOND",
+  "30s": "30_SECOND",
   "1m": "1_MINUTE",
+  "3m": "3_MINUTE",
   "5m": "5_MINUTE",
   "15m": "15_MINUTE",
+  "30m": "30_MINUTE",
   "1h": "1_HOUR",
+  "2h": "2_HOUR",
   "4h": "4_HOUR",
+  "8h": "8_HOUR",
+  "12h": "12_HOUR",
   "1d": "1_DAY",
-};
-
-/** How long one bar covers, which is what decides which bucket a row lands in. */
-const SECONDS: Record<Interval, number> = {
-  "1m": 60,
-  "5m": 300,
-  "15m": 900,
-  "1h": 3_600,
-  "4h": 14_400,
-  "1d": 86_400,
+  "1w": "1_WEEK",
+  "1M": "1_MONTH",
 };
 
 /**
@@ -97,13 +101,37 @@ const SECONDS: Record<Interval, number> = {
  * THE COUNTS ARE CHOSEN SO THIS STAYS ONE REQUEST. Jupiter caps a response at
  * 2000 candles; at the default 300 bars the largest fold asks for 1800.
  */
-const FOLD: Record<Interval, { fine: string; per: number }> = {
+const FOLD: Record<Interval, { fine: string; per: number; raw?: true }> = {
+  /*
+   * ONE SECOND IS THE FLOOR, so a 1s bar is Jupiter's own 1s candle, wicks
+   * included: there is nothing finer to rebuild it from. The one size where
+   * the high and low are the cross-pool extremes described above.
+   */
+  "1s": { fine: "1_SECOND", per: 1, raw: true },
+  "5s": { fine: "1_SECOND", per: 5 },
+  "10s": { fine: "1_SECOND", per: 10 },
+  "15s": { fine: "1_SECOND", per: 15 },
+  "30s": { fine: "15_SECOND", per: 2 },
   "1m": { fine: "15_SECOND", per: 4 },
+  "3m": { fine: "1_MINUTE", per: 3 },
   "5m": { fine: "1_MINUTE", per: 5 },
   "15m": { fine: "5_MINUTE", per: 3 },
+  "30m": { fine: "5_MINUTE", per: 6 },
+  "45m": { fine: "15_MINUTE", per: 3 },
   "1h": { fine: "15_MINUTE", per: 4 },
+  "2h": { fine: "30_MINUTE", per: 4 },
+  "3h": { fine: "1_HOUR", per: 3 },
   "4h": { fine: "1_HOUR", per: 4 },
+  "6h": { fine: "2_HOUR", per: 3 },
+  "8h": { fine: "2_HOUR", per: 4 },
+  "12h": { fine: "4_HOUR", per: 3 },
   "1d": { fine: "4_HOUR", per: 6 },
+  "3d": { fine: "12_HOUR", per: 6 },
+  /* Days fold into weeks starting Monday and months starting on the 1st —
+     barStart() knows both. 2,000 days is five and a half years of months,
+     longer than any memecoin has existed. */
+  "1w": { fine: "1_DAY", per: 7 },
+  "1M": { fine: "1_DAY", per: 31 },
 };
 
 /** Jupiter's ceiling on a single response. */
@@ -184,7 +212,7 @@ async function loadRows(mint: string, jupInterval: string, count: number, toMs?:
  * become one bar rather than two bars sharing a timestamp — so the guarantee
  * is now a property of the shape instead of a pass that has to remember to run.
  */
-function fold(input: Row[], span: number): Candle[] {
+function fold(input: Row[], interval: Interval, raw = false): Candle[] {
   const bars = new Map<number, Candle>();
 
   /* Ascending first: `open` is the FIRST checkpoint of the bar and `close` the
@@ -194,12 +222,13 @@ function fold(input: Row[], span: number): Candle[] {
     .sort((a, b) => a.time - b.time);
 
   for (const r of sorted) {
-    const t = Math.floor(r.time / span) * span;
+    const t = barStart(r.time, interval);
     /* The routed price at this checkpoint, at both ends of the fine bar. Its
        own high and low are deliberately ignored — they are the cross-pool
-       extremes this whole function exists to leave out. */
-    const lo = Math.min(r.open, r.close);
-    const hi = Math.max(r.open, r.close);
+       extremes this whole function exists to leave out — except where the
+       row IS the bar (1s), and there is nothing finer to rebuild it from. */
+    const lo = raw && Number.isFinite(r.low) ? r.low : Math.min(r.open, r.close);
+    const hi = raw && Number.isFinite(r.high) ? r.high : Math.max(r.open, r.close);
     const volume = Number.isFinite(r.volume) ? r.volume : 0;
 
     const bar = bars.get(t);
@@ -234,8 +263,7 @@ function fold(input: Row[], span: number): Candle[] {
  */
 export async function olderCandlesFor(mint: string, interval: Interval, before: number): Promise<Candle[]> {
   if (!looksLikeMint(mint) || !Number.isFinite(before) || before <= 0) return [];
-  const { fine, per } = FOLD[interval];
-  const span = SECONDS[interval];
+  const { fine, per, raw } = FOLD[interval];
   const limit = Math.floor(MAX_ROWS / per);
   const toMs = before * 1000;
   /*
@@ -248,15 +276,17 @@ export async function olderCandlesFor(mint: string, interval: Interval, before: 
    */
   const page = async (jupInterval: string, count: number) => {
     const got = await rows(mint, jupInterval, count, toMs);
-    const bars = fold(got, span).filter((b) => b.time < before);
+    const bars = fold(got, interval, raw).filter((b) => b.time < before);
     return got.length >= count ? bars.slice(1) : bars;
   };
 
   const folded = await page(fine, limit * per);
   if (folded.length > 0) return folded;
   /* The fine interval may not reach as far back as the coarse one does;
-     asked as-is before concluding there is nothing older. */
-  return page(INTERVAL[interval], limit);
+     asked as-is before concluding there is nothing older — where Jupiter
+     serves this size at all. */
+  const own = INTERVAL[interval];
+  return own && own !== fine ? page(own, limit) : [];
 }
 
 export async function candlesFor(
@@ -268,8 +298,7 @@ export async function candlesFor(
      a routing bug, and sending it upstream would only turn it into a 400. */
   if (!looksLikeMint(mint)) return [];
 
-  const { fine, per } = FOLD[interval];
-  const span = SECONDS[interval];
+  const { fine, per, raw } = FOLD[interval];
 
   /*
    * TRIMMED, because `limit * per` fine candles is not `limit` bars.
@@ -282,7 +311,7 @@ export async function candlesFor(
    * still gets laid out and hit-tested on every redraw. The caller asked for
    * a number; the last `limit` of them are the ones it meant.
    */
-  const folded = fold(await rows(mint, fine, limit * per), span);
+  const folded = fold(await rows(mint, fine, limit * per), interval, raw);
   if (folded.length > 0) return folded.slice(-limit);
 
   /*
@@ -295,5 +324,7 @@ export async function candlesFor(
    * Folding this too — span into span — leaves the timestamps alone and still
    * buys the ascending-and-unique guarantee the renderer asserts on.
    */
-  return fold(await rows(mint, INTERVAL[interval], limit), span).slice(-limit);
+  const own = INTERVAL[interval];
+  if (!own || own === fine) return [];
+  return fold(await rows(mint, own, limit), interval, raw).slice(-limit);
 }

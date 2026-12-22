@@ -526,7 +526,7 @@ export function Ticket({
 
   return (
     <section aria-label="Place an order" className="deck-ticket flex shrink-0 flex-col rounded-[14px] border border-line bg-panel p-3.5">
-      <div className="grid grid-cols-2 rounded-xl border border-line bg-ink p-1">
+      <div className="grid grid-cols-2 rounded-full border border-line bg-ink p-1">
         {(["buy", "sell"] as const).map((s) => (
           <button
             key={s}
@@ -538,8 +538,12 @@ export function Ticket({
               if (s === "sell") setExtra(null);
             }}
             aria-pressed={side === s}
-            className={`min-h-[42px] rounded-[9px] text-[15px] font-semibold capitalize transition-colors ${
-              side === s ? (s === "buy" ? "bg-[#175a34] text-[#effff5]" : "bg-[#6b2418] text-[#fff1ee]") : "text-ash hover:text-champagne"
+            className={`min-h-[36px] rounded-full text-[14px] font-semibold capitalize transition-colors ${
+              side === s
+                ? s === "buy"
+                  ? "bg-[rgba(43,196,106,0.16)] text-[#5fe39a]"
+                  : "bg-[rgba(242,85,59,0.16)] text-[#ff8a73]"
+                : "text-ash hover:text-champagne"
             }`}
           >
             {s}
@@ -876,8 +880,8 @@ export function Ticket({
           !tradable || !price || !!blocked || value <= 0 || (limiting && limitPrice <= 0)
             ? "border border-line bg-slate text-ash"
             : buying
-              ? "bg-[#175a34] text-[#effff5] hover:bg-[#1c6b3e]"
-              : "bg-[#6b2418] text-[#fff1ee] hover:bg-[#7d2a1c]"
+              ? "bg-[#22b562] text-[#04210f] hover:bg-[#2bc46a]"
+              : "bg-[#e5533a] text-white hover:bg-[#f2603f]"
         }`}
       >
         {!tradable

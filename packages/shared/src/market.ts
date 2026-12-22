@@ -15,7 +15,19 @@
  * it has "hour" aggregated by 4. Letting a component pass an arbitrary string
  * would push that translation into the UI.
  */
-export type Interval = "1m" | "5m" | "15m" | "1h" | "4h" | "1d";
+/*
+ * Every bar size TradingView offers, 1 second to 1 month (user's call, 22 Dec
+ * 2026). Jupiter serves eleven of them natively; the rest are folded from a
+ * finer one in lib/chain/candles.ts, so every button has real bars behind it.
+ */
+export const INTERVALS = [
+  "1s", "5s", "10s", "15s", "30s",
+  "1m", "3m", "5m", "15m", "30m", "45m",
+  "1h", "2h", "3h", "4h", "6h", "8h", "12h",
+  "1d", "3d", "1w", "1M",
+] as const;
+
+export type Interval = (typeof INTERVALS)[number];
 
 /**
  * What a paper account opens with.

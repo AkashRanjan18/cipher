@@ -46,6 +46,20 @@ const sans = localFont({
   display: "swap",
 });
 
+/*
+ * Onest, for the coin's top bar only (23 Dec 2026, the user: "a catchy font,
+ * close to Pump.fun's but not exactly that"). Pump.fun sets everything in
+ * Geist; Onest is the same family of round, open grotesques without being
+ * the same face. It carries tabular figures, so prices do not jitter as they
+ * tick. Variable 400-700, latin subset, self-hosted like the two above.
+ */
+const head = localFont({
+  src: "./fonts/Onest-latin.woff2",
+  variable: "--font-head",
+  weight: "400 700",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "Cipher",
   description: "From thoughts to trade.",
@@ -86,7 +100,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
      */
     <html
       lang="en"
-      className={`${display.variable} ${sans.variable} h-full`}
+      className={`${display.variable} ${sans.variable} ${head.variable} h-full`}
       suppressHydrationWarning
     >
       <body className="min-h-full antialiased">

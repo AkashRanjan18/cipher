@@ -1,4 +1,5 @@
 import type { Candle, Interval } from "./types";
+import { intervalSeconds as intervalSecondsOf } from "./intervals.ts";
 
 /**
  * SOL/USDT candles from Binance. Free, keyless, and complete.
@@ -26,25 +27,18 @@ const STREAM = "wss://stream.binance.com:9443/ws";
  */
 export const SYMBOL = "SOLUSDT";
 
-/** Bar length in seconds, so the chart can bucket "now" correctly. */
-const SECONDS: Record<Interval, number> = {
-  "1m": 60,
-  "5m": 300,
-  "15m": 900,
-  "1h": 3600,
-  "4h": 14400,
-  "1d": 86400,
-};
+/* Bar sizes now live in ./intervals.ts, which knows weeks start on Monday and
+   months have no fixed length. Re-exported so existing imports keep working. */
+export { intervalSeconds, isInterval, INTERVAL_ORDER } from "./intervals.ts";
 
-export function intervalSeconds(interval: Interval): number {
-  return SECONDS[interval];
-}
-
-export function isInterval(v: string): v is Interval {
-  return v in SECONDS;
-}
-
-export const INTERVAL_ORDER: Interval[] = ["1m", "5m", "15m", "1h", "4h", "1d"];
+/**
+ * The sizes Binance serves as klines. Only the older-history fallback for a
+ * major reaches Binance now, and for a size not on this list it has nothing
+ * to add rather than a 400 to surface.
+ */
+const BINANCE_NATIVE = new Set<Interval>([
+  "1s", "1m", "3m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M",
+]);
 
 /** Binance kline: [openTime, open, high, low, close, volume, closeTime, …] */
 type Kline = [number, string, string, string, string, string, ...unknown[]];
@@ -56,6 +50,7 @@ export async function fetchCandles(
   /** Unix SECONDS. Only bars that open before it: a page of older history. */
   before?: number,
 ): Promise<Candle[]> {
+  if (!BINANCE_NATIVE.has(interval)) return [];
   const end = before ? `&endTime=${before * 1000 - 1}` : "";
   const res = await fetch(
     `${REST}?symbol=${symbol}&interval=${interval}&limit=${limit}${end}`,
@@ -63,7 +58,7 @@ export async function fetchCandles(
       headers: { Accept: "application/json" },
       // Half a bar. Revalidating faster re-fetches a candle that has not
       // changed; slower leaves the forming bar visibly stale.
-      next: { revalidate: Math.max(10, Math.floor(SECONDS[interval] / 2)) },
+      next: { revalidate: Math.max(10, Math.floor(intervalSecondsOf(interval) / 2)) },
     },
   );
   if (!res.ok) throw new Error(`Binance ${res.status}`);
@@ -117,7 +112,7 @@ export function subscribeCandles(
   const connect = () => {
     if (stopped) return;
     socket = new WebSocket(
-      `${STREAM}/${symbol.toLowerCase()}@kline_${interval}`,
+      `${STREAM}/${symbol.toLowerCase()}@kline_${BINANCE_NATIVE.has(interval) ? interval : "1m"}`,
     );
 
     socket.onopen = () => {

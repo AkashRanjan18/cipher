@@ -312,14 +312,39 @@ function query(text: string): Compiled | null {
 
 /* ─────────────────────────────── navigate ──────────────────────────────── */
 
+/*
+ * Every chart size, longest phrase first so "15 minute" is not read as
+ * "5 minute" and "12 hour" not as "2 hour". "1M" is a month and "1m" a
+ * minute — the text is lowercased before it gets here, so a month is only
+ * ever reached by words.
+ */
 const INTERVALS: Record<string, Interval> = {
-  "1m": "1m", "1 minute": "1m", minute: "1m",
-  "5m": "5m", "5 minute": "5m",
-  "15m": "15m", "15 minute": "15m",
-  "1h": "1h", hourly: "1h", hour: "1h",
-  "4h": "4h", "4 hour": "4h",
-  "1d": "1d", daily: "1d", day: "1d",
+  "1 second": "1s", "1s": "1s",
+  "5 second": "5s", "5s": "5s",
+  "10 second": "10s", "10s": "10s",
+  "15 second": "15s", "15s": "15s",
+  "30 second": "30s", "30s": "30s",
+  "1 minute": "1m", "1m": "1m", minute: "1m",
+  "3 minute": "3m", "3m": "3m",
+  "5 minute": "5m", "5m": "5m",
+  "15 minute": "15m", "15m": "15m",
+  "30 minute": "30m", "30m": "30m",
+  "45 minute": "45m", "45m": "45m",
+  "1 hour": "1h", "1h": "1h", hourly: "1h", hour: "1h",
+  "2 hour": "2h", "2h": "2h",
+  "3 hour": "3h", "3h": "3h",
+  "4 hour": "4h", "4h": "4h",
+  "6 hour": "6h", "6h": "6h",
+  "8 hour": "8h", "8h": "8h",
+  "12 hour": "12h", "12h": "12h",
+  "1 day": "1d", "1d": "1d", daily: "1d", day: "1d",
+  "3 day": "3d", "3d": "3d",
+  "1 week": "1w", "1w": "1w", weekly: "1w", week: "1w",
+  "1 month": "1M", monthly: "1M", month: "1M",
 };
+
+/* Longest first, so the most specific phrase wins. */
+const INTERVAL_WORDS = Object.keys(INTERVALS).sort((a, b) => b.length - a.length);
 
 function navigate(text: string, ctx: CompileContext): Compiled | null {
   /* An order that mentions a day is not a request to change the chart:
@@ -333,9 +358,9 @@ function navigate(text: string, ctx: CompileContext): Compiled | null {
   const def = shown ? resolveMarket(shown[1]) : null;
   if (def) intent.symbol = def.symbol;
 
-  for (const [word, interval] of Object.entries(INTERVALS)) {
-    if (new RegExp(`\\b${word.replace(/\s/g, "\\s")}\\b`).test(text)) {
-      intent.interval = interval;
+  for (const word of INTERVAL_WORDS) {
+    if (new RegExp(`\\b${word.replace(/\s/g, "\\s")}s?\\b`).test(text)) {
+      intent.interval = INTERVALS[word];
       break;
     }
   }

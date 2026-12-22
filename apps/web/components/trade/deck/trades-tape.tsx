@@ -65,6 +65,9 @@ export function TradesTape({
   }, [mint]);
 
   const mine = (following ?? []).filter((t) => t.following);
+  /* The largest trade listed, for the size bars. */
+  const biggest = Math.max(1, ...(tape ?? []).map((t) => t.usd));
+
 
   return (
     <section aria-label="Live trades" className="deck-card deck-tape flex min-h-0 flex-col overflow-hidden">
@@ -99,6 +102,13 @@ export function TradesTape({
                 rel="noreferrer"
                 className="deck-tape__row grid"
                 title="Open this transaction on Solscan"
+                /* Size at a glance, as Axiom does: a bar behind the row as long
+                   as this trade is against the largest one listed. */
+                style={{
+                  background: `linear-gradient(to left, ${
+                    t.side === "buy" ? "rgba(43,196,106,0.08)" : "rgba(242,85,59,0.08)"
+                  } ${Math.max(2, Math.round((t.usd / biggest) * 100))}%, transparent 0)`,
+                }}
               >
                 <span className="text-(--d-faint)">{clock(t.ts)}</span>
                 <span className={`text-right ${t.side === "buy" ? "text-(--d-up)" : "text-(--d-down)"}`}>

@@ -1,0 +1,25 @@
+/*
+ * The coin's top bar (coin-bar.tsx). Onest throughout, self-hosted in
+ * app/fonts and exposed by app/layout.tsx as --font-head.
+ *
+ * No surface behind any reading: the hierarchy is carried by size and
+ * weight alone — values bold white, labels small
+ * and grey.
+ */
+.coinbar,
+.coinbar button { font-family: var(--font-head), system-ui, sans-serif; }
+
+.coinbar__symbol { font-size: 20px; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: #fff; }
+.coinbar__meta { font-size: 13px; line-height: 1; color: #8b8d9c; }
+.coinbar__mint { color: #8b8d9c; transition: color 120ms; }
+
+
+.coinbar__label { font-size: 12.5px; font-weight: 500; color: #8b8d9c; line-height: 1.1; white-space: nowrap; }
+.coinbar__value { font-size: 15px; font-weight: 600; color: #fff; margin-top: 4px; line-height: 1.1; white-space: nowrap; }
+.coinbar__value.text-up { color: var(--color-up); }
+.coinbar__value.text-down { color: var(--color-down); }
+
+@media (max-width: 1023px) {
+  .coinbar__label { font-size: 11.5px; }
+  .coinbar__value { font-size: 13.5px; }
+}
