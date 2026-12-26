@@ -779,3 +779,14 @@ create table if not exists jupiter_sessions (
   updated_at       bigint not null
 );
 create index if not exists jupiter_sessions_due on jupiter_sessions (active, last_sync);
+
+-- Report a bug (migrations/008-bug-reports.sql).
+create table if not exists bug_reports (
+  id          bigserial primary key,
+  user_id     text,
+  message     text   not null check (char_length(message) between 1 and 4000),
+  page        text,
+  browser     text,
+  at          bigint not null
+);
+create index if not exists bug_reports_by_time on bug_reports (at desc);

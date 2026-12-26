@@ -5,11 +5,9 @@ import { useCallback, useEffect, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { useLiveToken } from "@/lib/auth/use-live-token";
 import { fetchMe, fetchProfile, follow, saveMe, type Me, type PublicProfile } from "@/lib/social/client";
-import { Avatar } from "@/components/trade/avatar";
 import { useTokenMeta } from "@/components/trade/use-token-meta";
-import { useNow } from "@/components/trade/use-now";
-import { TradeRow } from "./trade-row";
-import { usd, money } from "@/lib/format";
+import { TraderProfile } from "@/components/people/trader-profile";
+import { fromProfile } from "@/lib/people/source";
 import { ReferralLevels } from "./referral-levels";
 
 /**
@@ -26,7 +24,6 @@ import { ReferralLevels } from "./referral-levels";
 export function ProfileView({ handle }: { handle: string }) {
   const { authenticated } = usePrivy();
   const liveToken = useLiveToken();
-  const now = useNow(30_000);
   const [data, setData] = useState<PublicProfile | "missing" | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -80,63 +77,26 @@ export function ProfileView({ handle }: { handle: string }) {
     );
   }
 
-  const { profile, stats, trades } = data;
-  const winRate = stats.sells > 0 ? Math.round((stats.wins / stats.sells) * 100) : null;
-
+  /* The same page a demo trader gets (components/people), fed from the
+     server's sums. Your own page adds your settings under the numbers. */
+  const trader = fromProfile(data, (m) => meta[m]?.symbol ?? `${m.slice(0, 4)}…`);
   return (
-    <Shell>
-      <section className="flex flex-wrap items-center gap-4 rounded-2xl border border-line bg-panel p-4">
-        <Avatar who={profile.handle} size={56} />
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate font-sans text-[20px] font-semibold text-champagne">
-            {profile.displayName ?? `@${profile.handle}`}
-          </h1>
-          <p className="font-sans text-[13px] text-ash">@{profile.handle}</p>
-        </div>
-        {!data.mine && (
-          <button
-            onClick={() => void toggleFollow()}
-            disabled={busy || !authenticated}
-            title={authenticated ? undefined : "Sign in to follow"}
-            className={`rounded-xl px-4 py-2 font-sans text-[13px] font-semibold transition-colors disabled:opacity-60 ${
-              data.following ? "border border-line text-ash hover:text-champagne" : "bg-action text-white"
-            }`}
-          >
-            {!authenticated ? "Sign in to follow" : data.following ? "Following" : "Follow"}
-          </button>
-        )}
-      </section>
-
-      <section className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <Stat label="Trades" value={String(stats.trades)} />
-        <Stat label="Profitable sells" value={winRate === null ? "—" : `${winRate}%`} />
-        <Stat
-          label="Realised P&L"
-          value={stats.realisedUsd === null ? "Hidden" : `${stats.realisedUsd >= 0 ? "+" : "−"}${money(stats.realisedUsd)}`}
-          tone={stats.realisedUsd === null ? undefined : stats.realisedUsd >= 0 ? "up" : "down"}
-        />
-        <Stat label="Followers" value={String(stats.followers)} />
-        <Stat label="Following" value={String(stats.following)} />
-      </section>
-      <p className="-mt-2 px-1 font-sans text-[11px] text-mute">
-        Paper money. Every figure is summed from this trader&apos;s real fills on cipher.
-        {profile.hideAmounts ? " They hide their amounts: sizes and dollars are not shown." : ""}
-      </p>
-
-      {data.mine && <Settings onSaved={(h) => (h !== handle ? (window.location.href = `/u/${h}`) : void load())} />}
-
-      <section className="overflow-hidden rounded-2xl border border-line bg-panel">
-        <h2 className="border-b border-hairline px-3 py-2.5 font-sans text-[12px] font-semibold uppercase tracking-[0.08em] text-ash">
-          Trades
-        </h2>
-        {trades.length === 0 ? (
-          <p className="p-4 font-sans text-[12px] text-ash">No trades yet.</p>
-        ) : (
-          trades.map((t) => <TradeRow key={t.id} t={t} meta={meta[t.mint]} now={now} showWho={false} use="link" />)
-        )}
-      </section>
-      {note && <p className="font-sans text-[12px] text-down">{note}</p>}
-    </Shell>
+    <TraderProfile
+      t={trader}
+      mine={data.mine}
+      following={data.following}
+      onFollow={authenticated && !busy ? () => void toggleFollow() : () => undefined}
+      followLabel={!authenticated ? "Sign in to follow" : undefined}
+      extra={
+        <>
+          {data.profile.hideAmounts && (
+            <p className="px-1 text-[12px] text-ash">They hide their amounts: sizes and dollars are not shown.</p>
+          )}
+          {data.mine && <Settings onSaved={(h) => (h !== handle ? (window.location.href = `/u/${h}`) : void load())} />}
+          {note && <p className="px-1 text-[12px] text-down">{note}</p>}
+        </>
+      }
+    />
   );
 }
 
@@ -150,21 +110,6 @@ function Shell({ children }: { children: React.ReactNode }) {
         {children}
       </div>
     </main>
-  );
-}
-
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "up" | "down" }) {
-  return (
-    <div className="rounded-xl border border-line bg-panel px-3 py-2">
-      <div className="font-sans text-[10px] font-semibold uppercase tracking-[0.08em] text-mute">{label}</div>
-      <div
-        className={`font-mono text-[15px] font-semibold tabular-nums ${
-          tone === "up" ? "text-up" : tone === "down" ? "text-down" : "text-champagne"
-        }`}
-      >
-        {value}
-      </div>
-    </div>
   );
 }
 

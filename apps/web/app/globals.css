@@ -74,7 +74,7 @@
 
   /* Secondary and tertiary text, both from fomo's header. */
   --color-ash: #9899a3;
-  --color-mute: #5f6270;
+  --color-mute: #7d808d; /* was #5f6270: 3.3:1 on ink, unreadable at 11px; now ~5:1 */
 
   /*
    * Direction. The single most repeated signal on a trading screen, so it
@@ -145,6 +145,10 @@ html,
 body {
   background: var(--color-ink);
   color: var(--color-champagne);
+  /* Medium by default, like fomo: 400 reads thin on a dark screen. */
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /*
@@ -1272,4 +1276,10 @@ body {
 /* A tap should not flash a grey box over buttons on iOS and Android. */
 html {
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Blur balances (lib/privacy/blur.ts): ⌘B blurs every amount marked data-private. */
+html[data-blur] [data-private] {
+  filter: blur(7px);
+  user-select: none;
 }

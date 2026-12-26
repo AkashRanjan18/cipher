@@ -12,7 +12,7 @@ import { Logo } from "@/components/brand/logo";
 /**
  * The top-left of every app page: the wordmark, then the four places.
  *
- *   Cipher   Discover ▾   Beads   Traders   Profile
+ *   Cipher   Discover ▾   Beads   Leaders   Profile
  *
  * One component, imported by the terminal and by Beads, so the bar cannot
  * read differently on two pages.
@@ -59,7 +59,7 @@ export function TopNav({ deck = false }: { deck?: boolean } = {}) {
           Beads
         </Link>
         <Link href="/traders" className={item(path.startsWith("/traders"))}>
-          Traders
+          Leaders
         </Link>
         <Profile on={path.startsWith("/u/")} />
       </nav>

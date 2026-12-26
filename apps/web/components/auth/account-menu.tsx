@@ -6,8 +6,13 @@ import { usePrivy } from "@privy-io/react-auth";
 import { useLoginModal } from "./login-modal";
 import { useLiveToken } from "@/lib/auth/use-live-token";
 import { fetchMe } from "@/lib/social/client";
-import { fetchLiveAccount } from "@/lib/live/client";
 import { DepositDialog } from "@/components/live/deposit-dialog";
+import { fetchBalance } from "@/lib/wallet/client";
+import { money } from "@/lib/format";
+import { toggleBlur, useBlur, useBlurShortcut } from "@/lib/privacy/blur";
+import { WithdrawDialog } from "@/components/account/withdraw-dialog";
+import { RewardsDialog } from "@/components/account/rewards-dialog";
+import { BugDialog, SupportDialog } from "@/components/account/support-dialogs";
 
 /**
  * Who you are, and the way out.
@@ -64,19 +69,31 @@ export function AccountMenu() {
   }, [open, handle, authenticated, liveToken]);
 
   /*
-   * Deposit is offered only to the real-money beta (LIVE_USERS), because
-   * withdraw does not exist yet. Inviting money into a wallet with no way
-   * back out of cipher is a trap, so the door opens to everyone when
-   * withdraw ships, not before.
+   * Deposit and Withdraw, for everyone with a wallet (27 Dec 2026). Deposit
+   * used to be limited to the real-money beta because there was no way back
+   * out; Withdraw is that way out, so the door is open.
+   *
+   * `cash` is the wallet's total in dollars, read each time the menu opens.
+   * undefined = not read yet, null = the read failed (shown as nothing,
+   * never as $0).
    */
-  const [live, setLive] = useState(false);
-  const [depositing, setDepositing] = useState(false);
+  type Dialog = "deposit" | "withdraw" | "rewards" | "support" | "bug";
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [cash, setCash] = useState<number | null | undefined>(undefined);
   useEffect(() => {
-    if (!open || live || !authenticated) return;
+    if (!open || !authenticated) return;
+    let alive = true;
     void liveToken()
-      .then((t) => (t ? fetchLiveAccount(t) : { live: false }))
-      .then((a) => setLive(a.live));
-  }, [open, live, authenticated, liveToken]);
+      .then(fetchBalance)
+      .then((b) => alive && setCash(b ? b.totalUsd : null));
+    return () => {
+      alive = false;
+    };
+  }, [open, authenticated, liveToken]);
+
+  /* ⌘B works on every page that has this menu, which is every page. */
+  useBlurShortcut();
+  const blurred = useBlur();
 
   // Clicking anywhere else closes it. On the document, because the click that
   // needs to close this is precisely the one that never reaches it.
@@ -179,7 +196,7 @@ export function AccountMenu() {
            * both legible, neither readable. settings-menu.tsx next door
            * already carries this note; the account menu never got it.
            */
-          className="absolute right-0 top-full z-40 mt-2 w-[17.5rem] overflow-hidden rounded-xl border border-line bg-ink shadow-2xl"
+          className="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-5rem)] w-[17.5rem] overflow-y-auto rounded-xl border border-line bg-ink shadow-2xl"
         >
           <div className="border-b border-hairline px-3 py-2.5">
             <div className="truncate font-sans text-[12px] font-bold text-champagne">
@@ -187,6 +204,14 @@ export function AccountMenu() {
             </div>
             {name && email && (
               <div className="truncate font-sans text-[10.5px] text-ash">{email}</div>
+            )}
+            {cash != null && (
+              <div className="mt-1 font-sans text-[11px] text-ash">
+                <span className="font-mono font-semibold text-champagne" data-private>
+                  {money(cash)}
+                </span>{" "}
+                in your wallet
+              </div>
             )}
           </div>
 
@@ -219,17 +244,26 @@ export function AccountMenu() {
                 >
                   {copied ? "Copied" : "Copy address"}
                 </button>
-                {live && (
+                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
                   <button
                     onClick={() => {
                       setOpen(false);
-                      setDepositing(true);
+                      setDialog("deposit");
                     }}
-                    className="mt-1.5 w-full rounded-md bg-accent py-1.5 font-sans text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink transition-[filter] hover:brightness-110"
+                    className="rounded-md bg-accent py-1.5 font-sans text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink transition-[filter] hover:brightness-110"
                   >
                     Deposit
                   </button>
-                )}
+                  <button
+                    onClick={() => {
+                      setOpen(false);
+                      setDialog("withdraw");
+                    }}
+                    className="rounded-md border border-line py-1.5 font-sans text-[10.5px] font-bold uppercase tracking-[0.1em] text-champagne transition-colors hover:border-ash"
+                  >
+                    Withdraw
+                  </button>
+                </div>
               </div>
             ) : (
               /* Privy creates it on login for users without one, so this is
@@ -256,6 +290,64 @@ export function AccountMenu() {
             </span>
           </button>
 
+          <div className="border-t border-hairline py-1">
+            {(
+              [
+                ["History", "Deposits, withdrawals and trades", () => router.push("/history")],
+                ["Portfolio", "What your wallet holds, in dollars", () => router.push("/portfolio")],
+                ["Rewards", "Your link and what it earned", () => setDialog("rewards")],
+                ["Settings", "Account, wallet, security", () => router.push("/settings")],
+              ] as const
+            ).map(([title, hint, go]) => (
+              <button
+                key={title}
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  go();
+                }}
+                className="block w-full px-3 py-1.5 text-left font-sans text-[12px] font-bold text-champagne transition-colors hover:bg-slate"
+              >
+                {title}
+                <span className="block font-normal text-[10.5px] text-ash">{hint}</span>
+              </button>
+            ))}
+            <button
+              role="menuitemcheckbox"
+              aria-checked={blurred}
+              onClick={toggleBlur}
+              className="flex w-full items-center justify-between px-3 py-2 text-left font-sans text-[12px] font-bold text-champagne transition-colors hover:bg-slate"
+            >
+              <span>
+                Blur balances <span className="ml-1 font-mono text-[10px] font-normal text-mute">⌘B</span>
+              </span>
+              <span className={`relative h-4 w-7 rounded-full transition-colors ${blurred ? "bg-action" : "bg-slate ring-1 ring-line"}`}>
+                <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-champagne transition-[left] ${blurred ? "left-3.5" : "left-0.5"}`} />
+              </span>
+            </button>
+          </div>
+
+          <div className="border-t border-hairline py-1">
+            {(
+              [
+                ["Contact support", "support"],
+                ["Report a bug", "bug"],
+              ] as const
+            ).map(([title, d]) => (
+              <button
+                key={d}
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  setDialog(d);
+                }}
+                className="block w-full px-3 py-1.5 text-left font-sans text-[12px] text-ash transition-colors hover:bg-slate hover:text-champagne"
+              >
+                {title}
+              </button>
+            ))}
+          </div>
+
           <button
             onClick={async () => {
               setOpen(false);
@@ -278,9 +370,11 @@ export function AccountMenu() {
         </div>
       )}
 
-      {depositing && wallet && (
-        <DepositDialog address={wallet.address} onClose={() => setDepositing(false)} />
-      )}
+      {dialog === "deposit" && wallet && <DepositDialog address={wallet.address} onClose={() => setDialog(null)} />}
+      {dialog === "withdraw" && wallet && <WithdrawDialog address={wallet.address} onClose={() => setDialog(null)} />}
+      {dialog === "rewards" && <RewardsDialog onClose={() => setDialog(null)} />}
+      {dialog === "support" && <SupportDialog onClose={() => setDialog(null)} onReport={() => setDialog("bug")} />}
+      {dialog === "bug" && <BugDialog onClose={() => setDialog(null)} />}
     </div>
   );
 }

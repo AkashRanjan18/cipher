@@ -1049,7 +1049,7 @@ function TerminalBody({
           sana={sanaBar()}
           trade={
             <>
-              <Ticket price={last} symbol={symbol} market={market.base} depthUsd={depth} />
+              <Ticket price={last} symbol={symbol} market={market.base} depthUsd={depth} marketCap={marketCap} />
               {onChain && <AboutToken token={token} symbol={market.base} name={market.name} />}
             </>
           }
@@ -1110,7 +1110,7 @@ function TerminalBody({
         </div>
 
         <aside className="flex flex-col gap-1.5 [&>*]:shrink-0">
-          <Ticket price={last} symbol={symbol} market={market.base} depthUsd={depth} />
+          <Ticket price={last} symbol={symbol} market={market.base} depthUsd={depth} marketCap={marketCap} />
           <AccountCard mint={onChain ? symbol : null} coin={market.base} price={last} />
           {onChain && <AboutToken token={token} symbol={market.base} name={market.name} />}
         </aside>

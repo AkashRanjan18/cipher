@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Traders } from "@/components/traders/traders";
+import { Leaders } from "@/components/people/leaders";
 
-/** /traders: the leaderboard and the feed, on a page of their own. */
-export const metadata: Metadata = { title: "Traders — Cipher" };
+/** /traders: the leaders — top earners, win rate, and what they made copiers. */
+export const metadata: Metadata = { title: "Leaders — Cipher" };
 
 export default function TradersPage() {
-  return <Traders />;
+  return <Leaders />;
 }

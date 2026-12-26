@@ -83,7 +83,7 @@ export function Row({ b, now, column }: { b: Bead; now: number | null; column: C
           {/* THE FOUR NUMBERS, the most important thing on the row: made
               loud by size and weight, not by colour. Only MC is coloured, as
               Axiom does, cool under $30K and warm above it. */}
-          <div className="flex items-baseline gap-x-4 gap-y-0.5 tabular-nums">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 tabular-nums">
             <Stat label="MC" value={compactUsd(b.capUsd)} cls={b.capUsd !== null && b.capUsd >= BIG_CAP ? "text-id-coral" : "text-accent"} big />
             <Stat label="V" value={compactUsd(b.volumeUsd)} title={b.window ? `Volume, last ${b.window}` : "Volume"} />
             <Stat
@@ -168,7 +168,7 @@ export function Row({ b, now, column }: { b: Bead; now: number | null; column: C
 
 function Stat({ label, value, cls, big, title }: { label: string; value: string; cls?: string; big?: boolean; title?: string }) {
   return (
-    <span title={title} className="flex min-w-0 items-baseline gap-1">
+    <span title={title} className="flex shrink-0 items-baseline gap-1">
       <span className="text-[11px] font-medium text-mute">{label}</span>
       <span className={`truncate font-bold ${big ? "text-[15px]" : "text-[13.5px]"} ${cls ?? "text-champagne"}`}>{value}</span>
     </span>

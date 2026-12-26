@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
-import { fetchLiveAccount, type LiveAccount } from "@/lib/live/client";
+import type { LiveAccount } from "@/lib/live/client";
+import { fetchBalanceAsLive } from "@/lib/wallet/client";
 import { useLiveToken } from "@/lib/auth/use-live-token";
 
 /**
@@ -66,7 +67,8 @@ export function DepositDialog({ address, onClose }: { address: string; onClose: 
   useEffect(() => {
     let alive = true;
     async function poll() {
-      const a = await fetchLiveAccount(await liveToken());
+      /* The plain balance route, not /api/live/account: Deposit is for everyone now, not only LIVE_USERS. */
+      const a = await fetchBalanceAsLive(await liveToken());
       if (!alive) return;
       /* A failed read is shown as failed, never left on "Reading…". */
       if (a.sol == null) return setAccount(a);

@@ -39,10 +39,16 @@ const display = localFont({
  * This is the latin subset of Google's variable file, which is why one file
  * covers the whole 400-500 range rather than needing a weight each.
  */
+/*
+ * 27 Dec 2026, the user: the letters looked thin and hard to read next to
+ * fomo (Aeonik 500) and apes (Nunito 600). Plex was loaded only to 500, so
+ * every font-semibold was a faked bold. All text now uses Onest, the face the
+ * numbers already use, as one family with real weights from 400 to 700.
+ */
 const sans = localFont({
-  src: "./fonts/IBMPlexSans-latin.woff2",
+  src: "./fonts/Onest-latin.woff2",
   variable: "--font-sans",
-  weight: "400 500",
+  weight: "400 700",
   display: "swap",
 });
 
