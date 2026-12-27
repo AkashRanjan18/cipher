@@ -13,6 +13,10 @@ import { toggleBlur, useBlur, useBlurShortcut } from "@/lib/privacy/blur";
 import { WithdrawDialog } from "@/components/account/withdraw-dialog";
 import { RewardsDialog } from "@/components/account/rewards-dialog";
 import { BugDialog, SupportDialog } from "@/components/account/support-dialogs";
+import { BugIcon, CopyIcon, EyeOffIcon, GearIcon, GiftIcon, HistoryIcon, LogoutIcon, MailIcon, PieIcon, UserIcon } from "./menu-icons";
+
+const row =
+  "flex w-full items-center gap-3 rounded-lg px-2.5 py-2 font-sans text-[13.5px] font-semibold text-champagne transition-colors hover:bg-slate";
 
 /**
  * Who you are, and the way out.
@@ -196,109 +200,69 @@ export function AccountMenu() {
            * both legible, neither readable. settings-menu.tsx next door
            * already carries this note; the account menu never got it.
            */
-          className="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-5rem)] w-[17.5rem] overflow-y-auto rounded-xl border border-line bg-ink shadow-2xl"
+          className="absolute right-0 top-full z-40 mt-2 max-h-[calc(100dvh-5rem)] w-[16.5rem] overflow-y-auto rounded-2xl border border-line bg-ink shadow-2xl"
         >
-          <div className="border-b border-hairline px-3 py-2.5">
-            <div className="truncate font-sans text-[12px] font-bold text-champagne">
-              {name ?? email ?? "Signed in"}
-            </div>
-            {name && email && (
-              <div className="truncate font-sans text-[10.5px] text-ash">{email}</div>
-            )}
-            {cash != null && (
-              <div className="mt-1 font-sans text-[11px] text-ash">
-                <span className="font-mono font-semibold text-champagne" data-private>
-                  {money(cash)}
-                </span>{" "}
-                in your wallet
-              </div>
-            )}
-          </div>
-
-          <div className="px-3 py-2.5">
-            <div className="font-sans text-[9.5px] font-bold uppercase tracking-[0.11em] text-ash">
-              Solana wallet
-            </div>
-            {wallet ? (
-              /*
-               * THE WHOLE ADDRESS, ON TWO LINES.
-               *
-               * It was truncated to ESAf…8QCF, which is enough to recognise a
-               * wallet you already know and useless for everything else: you
-               * cannot check it against an explorer, read it to someone, or
-               * see that funds went to the right place. A header disc has an
-               * excuse for four characters; the panel you opened to find the
-               * address does not.
-               *
-               * select-all so one click takes the whole string, for the
-               * contexts where the clipboard API is blocked and for anyone
-               * who would rather see what they are copying.
-               */
-              <div className="mt-1 rounded-lg bg-slate px-2 py-2">
-                <p className="select-all break-all font-mono text-[11px] leading-[1.5] text-champagne">
-                  {wallet.address}
-                </p>
-                <button
-                  onClick={copyAddress}
-                  className="mt-1.5 w-full rounded-md border border-line py-1 font-sans text-[10px] font-bold uppercase tracking-[0.1em] text-ash transition-colors hover:border-ash hover:text-champagne"
-                >
-                  {copied ? "Copied" : "Copy address"}
+          {/*
+           * Header: who you are, what you have, and the two money buttons.
+           * Everything below is one line per place, an icon and a word, the
+           * way fomo and Axiom do it (27 Dec 2026: "how cluttered Cipher's
+           * profile menu is"). The full address lives in Deposit and in
+           * Settings; here it is the short form with a copy button.
+           */}
+          <div className="px-4 pb-3 pt-3.5">
+            <div className="truncate font-sans text-[14px] font-bold text-champagne">{name ?? (handle ? `@${handle}` : email ?? "Signed in")}</div>
+            <div className="mt-0.5 flex items-center gap-1.5 font-sans text-[11.5px] text-ash">
+              {cash != null && (
+                <>
+                  <span className="font-mono font-semibold text-champagne" data-private>
+                    {money(cash)}
+                  </span>
+                  <span className="text-mute">·</span>
+                </>
+              )}
+              {wallet ? (
+                <button onClick={copyAddress} title="Copy your Solana address" className="flex items-center gap-1 font-mono hover:text-champagne">
+                  {copied ? "Copied" : `${wallet.address.slice(0, 4)}…${wallet.address.slice(-4)}`}
+                  <CopyIcon />
                 </button>
-                <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                  <button
-                    onClick={() => {
-                      setOpen(false);
-                      setDialog("deposit");
-                    }}
-                    className="rounded-md bg-accent py-1.5 font-sans text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink transition-[filter] hover:brightness-110"
-                  >
-                    Deposit
-                  </button>
-                  <button
-                    onClick={() => {
-                      setOpen(false);
-                      setDialog("withdraw");
-                    }}
-                    className="rounded-md border border-line py-1.5 font-sans text-[10.5px] font-bold uppercase tracking-[0.1em] text-champagne transition-colors hover:border-ash"
-                  >
-                    Withdraw
-                  </button>
-                </div>
+              ) : (
+                <span className="text-mute">No wallet yet</span>
+              )}
+            </div>
+            {wallet && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => {
+                    setOpen(false);
+                    setDialog("deposit");
+                  }}
+                  className="rounded-lg bg-accent py-2 font-sans text-[12px] font-bold text-ink transition-[filter] hover:brightness-110"
+                >
+                  Deposit
+                </button>
+                <button
+                  onClick={() => {
+                    setOpen(false);
+                    setDialog("withdraw");
+                  }}
+                  className="rounded-lg border border-line py-2 font-sans text-[12px] font-bold text-champagne transition-colors hover:border-ash"
+                >
+                  Withdraw
+                </button>
               </div>
-            ) : (
-              /* Privy creates it on login for users without one, so this is
-                 either a first render or a genuine failure. Saying which is
-                 not possible from here, so say neither. */
-              <p className="mt-1 font-sans text-[11px] leading-relaxed text-mute">
-                No embedded wallet on this account yet.
-              </p>
             )}
           </div>
 
-          <button
-            onClick={() => {
-              setOpen(false);
-              if (handle) router.push(`/u/${handle}`);
-            }}
-            disabled={!handle}
-            role="menuitem"
-            className="w-full border-t border-hairline px-3 py-2.5 text-left font-sans text-[12px] font-bold text-champagne transition-colors hover:bg-slate disabled:text-mute"
-          >
-            {handle ? `Your profile · @${handle}` : "Your profile…"}
-            <span className="block font-normal text-[10.5px] text-ash">
-              Handle, privacy and your referral link
-            </span>
-          </button>
-
-          <div className="border-t border-hairline py-1">
+          <div className="border-t border-hairline p-1.5">
             {(
               [
-                ["History", "Deposits, withdrawals and trades", () => router.push("/history")],
-                ["Portfolio", "What your wallet holds, in dollars", () => router.push("/portfolio")],
-                ["Rewards", "Your link and what it earned", () => setDialog("rewards")],
-                ["Settings", "Account, wallet, security", () => router.push("/settings")],
+                [UserIcon, "Your profile", () => router.push(handle ? `/u/${handle}` : "/settings")],
+                [PieIcon, "Portfolio", () => router.push("/portfolio")],
+                [HistoryIcon, "History", () => router.push("/history")],
+                [GiftIcon, "Rewards", () => setDialog("rewards")],
+                [GearIcon, "Settings", () => router.push("/settings")],
               ] as const
-            ).map(([title, hint, go]) => (
+            ).map(([Icon, title, go]) => (
               <button
                 key={title}
                 role="menuitem"
@@ -306,34 +270,28 @@ export function AccountMenu() {
                   setOpen(false);
                   go();
                 }}
-                className="block w-full px-3 py-1.5 text-left font-sans text-[12px] font-bold text-champagne transition-colors hover:bg-slate"
+                className={row}
               >
+                <Icon />
                 {title}
-                <span className="block font-normal text-[10.5px] text-ash">{hint}</span>
               </button>
             ))}
-            <button
-              role="menuitemcheckbox"
-              aria-checked={blurred}
-              onClick={toggleBlur}
-              className="flex w-full items-center justify-between px-3 py-2 text-left font-sans text-[12px] font-bold text-champagne transition-colors hover:bg-slate"
-            >
-              <span>
-                Blur balances <span className="ml-1 font-mono text-[10px] font-normal text-mute">⌘B</span>
-              </span>
-              <span className={`relative h-4 w-7 rounded-full transition-colors ${blurred ? "bg-action" : "bg-slate ring-1 ring-line"}`}>
-                <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-champagne transition-[left] ${blurred ? "left-3.5" : "left-0.5"}`} />
+            <button role="menuitemcheckbox" aria-checked={blurred} onClick={toggleBlur} className={row}>
+              <EyeOffIcon />
+              <span className="flex-1 text-left">Blur balances</span>
+              <span className={`relative h-[18px] w-8 shrink-0 rounded-full transition-colors ${blurred ? "bg-action" : "bg-slate ring-1 ring-line"}`}>
+                <span className={`absolute top-[3px] h-3 w-3 rounded-full bg-champagne transition-[left] ${blurred ? "left-[17px]" : "left-[3px]"}`} />
               </span>
             </button>
           </div>
 
-          <div className="border-t border-hairline py-1">
+          <div className="border-t border-hairline p-1.5">
             {(
               [
-                ["Contact support", "support"],
-                ["Report a bug", "bug"],
+                [MailIcon, "Contact support", "support"],
+                [BugIcon, "Report a bug", "bug"],
               ] as const
-            ).map(([title, d]) => (
+            ).map(([Icon, title, d]) => (
               <button
                 key={d}
                 role="menuitem"
@@ -341,32 +299,26 @@ export function AccountMenu() {
                   setOpen(false);
                   setDialog(d);
                 }}
-                className="block w-full px-3 py-1.5 text-left font-sans text-[12px] text-ash transition-colors hover:bg-slate hover:text-champagne"
+                className={row}
               >
+                <Icon />
                 {title}
               </button>
             ))}
+            <button
+              role="menuitem"
+              onClick={async () => {
+                setOpen(false);
+                await logout();
+                /* logout() ends the session but does not navigate: land where sign-in started. */
+                router.push("/");
+              }}
+              className={`${row} text-down hover:text-down`}
+            >
+              <LogoutIcon />
+              Log out
+            </button>
           </div>
-
-          <button
-            onClick={async () => {
-              setOpen(false);
-              await logout();
-              /*
-               * logout() ENDS THE SESSION; IT DOES NOT NAVIGATE.
-               *
-               * Without this you stay on /trade, signed out, watching the
-               * avatar turn into a placeholder — which reads as the button
-               * having half worked. Sign out should land where sign in
-               * started.
-               */
-              router.push("/");
-            }}
-            role="menuitem"
-            className="w-full border-t border-hairline px-3 py-2.5 text-left font-sans text-[12px] font-bold text-ash transition-colors hover:bg-slate hover:text-down"
-          >
-            Sign out
-          </button>
         </div>
       )}
 
