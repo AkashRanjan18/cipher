@@ -35,6 +35,7 @@ import { LivePrices } from "./live-prices.ts";
 import { PoolPrices } from "./pool-prices.ts";
 import { health, shouldRestart, type Health } from "./health.ts";
 import { Pulse, jupiter } from "./pulse.ts";
+import { LaunchBoardCache } from "./launch-board.ts";
 
 function env(name: string): string {
   if (process.env[name]) return process.env[name]!;
@@ -116,6 +117,24 @@ setInterval(() => {
     log(`pulse: save failed: ${(e as Error).message}`);
   }
 }, 30_000).unref();
+
+/* ---- the Launches page's board (launch-board.ts): every new coin
+   Jupiter knows, in ten slices. Its own loop; a failure here touches
+   nothing else. ---- */
+const launchBoard = new LaunchBoardCache();
+let launchBusy = false;
+const refreshLaunches = () => {
+  if (launchBusy) return;
+  launchBusy = true;
+  launchBoard
+    .refresh()
+    .catch((e) => {
+      if (launchBoard.failures % 30 === 1) log(`launches: board failed: ${(e as Error).message}`);
+    })
+    .finally(() => (launchBusy = false));
+};
+refreshLaunches();
+setInterval(refreshLaunches, 5_000).unref();
 
 /* ---- what is known: the latest price of every watched mint, in SOL ---- */
 const latest = new Map<string, { sol: number; slot: number }>();
@@ -406,6 +425,26 @@ createServer((req, res) => {
   if (url.pathname === "/pulse") {
     res.writeHead(200, { ...cors, "content-type": "application/json", "cache-control": "no-store" });
     res.end(JSON.stringify({ ...pulse.snapshot(Date.now()), remembered: pulse.remembered }));
+    return;
+  }
+
+  /* The Launches page's board: built once, gzipped once, the same bytes for
+     every screen. 503 when stale, so the page falls back to the website. */
+  if (url.pathname === "/launches") {
+    if (!launchBoard.fresh(Date.now())) {
+      res.writeHead(503, { ...cors, "retry-after": "5" });
+      res.end();
+      return;
+    }
+    const gzip = /\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""));
+    res.writeHead(200, {
+      ...cors,
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      vary: "accept-encoding",
+      ...(gzip ? { "content-encoding": "gzip" } : {}),
+    });
+    res.end(gzip ? launchBoard.gz : launchBoard.json);
     return;
   }
 

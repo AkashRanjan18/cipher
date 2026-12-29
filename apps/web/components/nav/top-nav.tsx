@@ -39,10 +39,12 @@ const item = (on: boolean) =>
  */
 export function TopNav({ deck = false }: { deck?: boolean } = {}) {
   const path = usePathname() ?? "";
+  /* Logged in, the logo goes to your home page; logged out, to the front page. */
+  const { authenticated } = usePrivy();
   return (
     <div className={`flex min-w-0 items-center ${deck ? "gap-3 sm:gap-6" : "gap-2 sm:gap-4"}`}>
       <Link
-        href="/"
+        href={authenticated ? "/home" : "/"}
         aria-label="Cipher home"
         className="shrink-0 font-sans text-xl font-extrabold tracking-tight text-champagne"
       >
@@ -57,6 +59,9 @@ export function TopNav({ deck = false }: { deck?: boolean } = {}) {
         <Discover on={path.startsWith("/discover")} />
         <Link href="/beads" className={item(path.startsWith("/beads"))}>
           Beads
+        </Link>
+        <Link href="/launches" className={item(path.startsWith("/launches"))}>
+          Launches
         </Link>
         <Link href="/traders" className={item(path.startsWith("/traders"))}>
           Leaders

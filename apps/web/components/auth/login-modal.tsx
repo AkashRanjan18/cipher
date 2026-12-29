@@ -42,8 +42,8 @@ const LoginModalContext = createContext<LoginModal>({
 
 export const useLoginModal = () => useContext(LoginModalContext);
 
-/** Where a successful login lands. */
-export const AFTER_LOGIN = "/trade";
+/** Where a successful login lands: the home page (27 Dec 2026), which links on to the terminal. */
+export const AFTER_LOGIN = "/home";
 
 /**
  * THE OAUTH HOOK LIVES HERE, not in the modal, and that is load-bearing.

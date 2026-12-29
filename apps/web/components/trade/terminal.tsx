@@ -220,6 +220,13 @@ function TerminalBody({
       void liveToken().then((t) => logSay(t, say));
       sayInSana(say);
     }
+    /* ?ask= is the home page's prompt bar handing over YOUR OWN sentence:
+       it goes into Sana and stops, like a lifted one, but credits nobody. */
+    const ask = q.get("ask");
+    if (ask && !sentence) {
+      window.history.replaceState(null, "", window.location.pathname);
+      sayInSana({ sentence: ask.slice(0, 300), mint: "", from: null, fillId: null });
+    }
     return () => window.removeEventListener(SAY_EVENT, onSay);
   }, []);
 

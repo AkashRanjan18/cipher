@@ -1,5 +1,6 @@
 import { SignInHandoff } from "@/components/auth/sign-in-handoff";
 import { MarkHome } from "@/components/landing/mark/mark-home";
+import { SignedInHome } from "@/components/auth/signed-in-home";
 
 /*
  * Reading searchParams makes this route dynamic, which a static marketing page
@@ -29,5 +30,10 @@ export default async function Home({
   if (q.privy_oauth_code && !q.privy_oauth_error) return <SignInHandoff />;
 
   // The user's night-sky design (20 Dec 2026), then a prompt bar anyone can try.
-  return <MarkHome />;
+  return (
+    <>
+      <SignedInHome />
+      <MarkHome />
+    </>
+  );
 }

@@ -325,3 +325,7 @@ export function columns(s: Sources): Columns {
     migrated: migrated.slice(0, PER_COLUMN),
   };
 }
+
+/* One coin's row with no column rule applied: the Launches page
+   (lib/launches/board.ts) shows every coin and lets the trader filter. */
+export { bead as beadRow };
