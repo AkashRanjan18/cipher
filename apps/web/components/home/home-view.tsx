@@ -18,6 +18,7 @@ import { useLiveToken } from "@/lib/auth/use-live-token";
 import { fetchBalance, type WalletBalance } from "@/lib/wallet/client";
 import { fetchMe } from "@/lib/social/client";
 import { useTraders } from "@/lib/people/source";
+import { WhatsNew } from "@/components/home/whats-new";
 import { displayCap, type TokenInfo } from "@/lib/chain/tokens";
 import { cipherVerified, merge, trending } from "@/lib/discover/rank";
 import { marketByMint } from "@/lib/chain/markets";
@@ -208,6 +209,7 @@ export function HomeView() {
             <TopLeaders traders={traders} demo={demo} />
             <TradingNow traders={traders} demo={demo} />
             {authenticated && <Invite onOpen={() => setDialog("rewards")} />}
+            <WhatsNew />
           </aside>
         </div>
       </div>
@@ -589,7 +591,7 @@ function Invite({ onOpen }: { onOpen: () => void }) {
     <Card className="p-4">
       <h2 className="font-sans text-[14px] font-bold text-champagne">Invite friends, earn 30%</h2>
       <p className="mt-1 font-sans text-[12px] leading-relaxed text-ash">
-        You earn 30% of the fees the people you invite pay, plus 3% and 2% from the two levels below. They get 10% off.
+        You earn 30% of the fees the people you invite pay. They get 10% off.
       </p>
       <button onClick={onOpen} className="mt-3 w-full rounded-xl border border-line py-2 font-sans text-[12.5px] font-bold text-champagne hover:border-ash">
         Get your link

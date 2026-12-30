@@ -25,7 +25,7 @@ const Y = (m: number) => 18 + ((TOP - m) / (TOP - LOW)) * (H - 36);
 const PARTS: { from: number; title: string; body: string }[] = [
   { from: 0, title: "You say it once.", body: "The buy fills. The stop and the target go in with it." },
   { from: 0.15, title: "It dips. You do nothing.", body: "Down 12%. Your stop is at 20%, so you are still in." },
-  { from: 0.36, title: "It doubles. Half is sold.", body: "$198 is back in your account, and half the coins are still yours." },
+  { from: 0.36, title: "It doubles. Half is sold.", body: "$196 is back in your account, and half the coins are still yours." },
   { from: 0.77, title: "It crashes. You are out.", body: "The stop sells the rest. The price keeps falling without you." },
 ];
 

@@ -2,12 +2,13 @@ import Link from "next/link";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { AuthButton } from "@/components/auth/auth-button";
-import { Logo, Mark } from "@/components/brand/logo";
+import { Logo } from "@/components/brand/logo";
 import { Closing, Costs, Live, Trust } from "../sections";
 import { Ticker } from "../ticker";
 import { FeeSlider } from "./fee-slider";
 import { GlowC } from "./glow-c";
 import { Product } from "./product";
+import { Social } from "./social";
 import { Story } from "./story";
 import { Trade } from "./trade";
 import "./mark.css";
@@ -36,41 +37,42 @@ export function MarkHome() {
       <main>
         {/* Sizes are the design's at 1440x900, and scale a little with the
             window so a larger screen does not leave the words small. */}
-        {/* The design's 1440x900 frame: the words sit inside the C, a little
-            above its centre; the buttons sit at the foot of the screen. */}
-        <section className="m-hero relative isolate flex min-h-[100svh] flex-col items-center px-5 text-center">
+        {/* The design's 1440x900 frame: the words and the one button sit
+            inside the C, a little above its centre. */}
+        <section className="m-hero relative isolate flex min-h-[100svh] flex-col text-center">
+          {/* The C paints the whole first screen so its navy runs on under the
+              coin strip with no seam; glow-gl.tsx centres the ring on the
+              space between the nav and the strip. */}
           <GlowC />
-          <div className="relative z-10 flex flex-1 flex-col items-center justify-center pb-[6svh] pt-[72px]">
+          <div className="relative flex flex-1 flex-col items-center px-5">
+          <div className="relative z-10 flex flex-1 flex-col items-center justify-center pb-[4svh] pt-[72px]">
             <p className="mb-[18px] text-[12px] uppercase tracking-[0.18em] text-[#9cc2ff] sm:text-[15px]">
-              Prompt · Social · Onchain
+              Prompt · Copy · Onchain
             </p>
-            <h1 className="text-[clamp(46px,12vw,80px)] font-medium leading-[0.98] tracking-[-0.0272em] text-white lg:text-[clamp(76px,min(6vw,10svh),104px)]">
+            <h1 className="text-[clamp(46px,12vw,80px)] font-medium leading-[0.98] tracking-[-0.0272em] text-white lg:text-[clamp(64px,min(5.4vw,9svh),96px)]">
               From thoughts
               <br />
               to trade.
             </h1>
-            <p className="mt-6 max-w-[280px] text-pretty text-[14px] leading-[1.45] tracking-[0.012em] text-[#c3cee6] sm:max-w-[420px] sm:text-[17.5px]">
-              Say the trade in plain words. Follow traders, read why they trade, and check every real fill onchain.
+            <p className="mt-6 max-w-[280px] text-pretty text-[14px] leading-[1.45] tracking-[0.012em] text-[#c3cee6] sm:max-w-[500px] sm:text-[17.5px]">
+              Trade meme coins in plain words. Follow traders, read why they trade, copy them, and check every real fill onchain.
             </p>
-          </div>
-          <div className="relative z-10 mb-[44px] flex flex-wrap justify-center gap-2.5">
+            {/* One button, under the paragraph (31 Dec 2026): Explore traders
+                is gone from here; the nav's Copy trading leads there. */}
             <Link
               href="/trade"
-              className="inline-flex h-12 items-center rounded-full bg-[#f8f9fc] px-6 text-[17.5px] font-[450] tracking-[0.012em] text-[#121317] transition-colors hover:bg-white"
+              className="mt-8 inline-flex h-12 items-center rounded-full bg-[#f8f9fc] px-6 text-[17.5px] font-[450] tracking-[0.012em] text-[#121317] transition-colors hover:bg-white"
             >
               Start trading
             </Link>
-            <Link
-              href="/traders"
-              className="m-glass inline-flex h-12 items-center rounded-full px-6 text-[17.5px] font-[450] tracking-[0.012em] text-[#f8f9fc]"
-            >
-              Explore traders
-            </Link>
+          </div>
+          </div>
+          {/* The moving coin strip lives on the first screen, along its foot
+              (31 Dec 2026, the user: "the top page only"). */}
+          <div className="relative z-10">
+            <Ticker />
           </div>
         </section>
-        <div className="border-y border-(--line)">
-          <Ticker />
-        </div>
         <section id="orders" className="mx-auto max-w-[1440px] scroll-mt-20 px-5 pb-16 pt-20 sm:px-10 sm:max-lg:max-w-[560px] lg:pb-28 lg:pt-28">
           <h2 className="mb-9 text-balance text-[clamp(32px,3.9vw,54px)] font-normal leading-[1.04] tracking-[-0.035em] lg:mb-24">
             Type an order. See what Cipher does with it.
@@ -79,6 +81,7 @@ export function MarkHome() {
         </section>
         <Facts />
         <Product />
+        <Social />
         <Story />
         <Live />
         <Trust />
@@ -92,26 +95,30 @@ export function MarkHome() {
 }
 
 function Nav() {
-  /* The design's four. Product and About are sections of this page; the
-     design's "Read the docs" has nothing behind it yet, so that pill is
-     Log in, which does. */
+  /* The user's five (29 Dec 2026), replacing Product / Traders / Beads /
+     About. Each is a section of this page, so the nav reads the page top to
+     bottom: what Cipher is, saying a trade, the social side, rewards,
+     questions. Traders and Beads stay reachable from the page itself. */
   const links: [string, string][] = [
-    ["Product", "#product"],
-    ["Traders", "/traders"],
-    ["Beads", "/beads"],
-    ["About", "#faq"],
+    ["About", "#about"],
+    ["Prompt trading", "#orders"],
+    ["Copy trading", "#social"],
+    ["Rewards", "#rewards"],
+    ["FAQs", "#faq"],
   ];
   return (
     <header className="m-nav fixed inset-x-0 top-0 z-40 flex h-[72px] items-center justify-between gap-6 px-5 lg:h-16 lg:px-[5vw]">
-      <div className="flex items-center gap-[56px]">
+      <div className="flex items-center gap-10">
         <Link href="/" className="shrink-0" aria-label="Cipher home">
           <Logo bold className="h-[28px] w-auto text-(--ice) lg:h-[32px]" />
         </Link>
-        <nav className="hidden gap-1 md:flex">
+        <nav className="hidden gap-0.5 xl:flex">
           {links.map(([t, h]) => (
-            <Link key={t} href={h} className="rounded-full px-4 py-2 text-[14.5px] font-medium tracking-[0.009em] text-[#f8f9fc] transition-colors hover:bg-white/10">
+            /* A plain anchor: every stop is on this page, and next/link's
+               same-page hash navigation did not scroll (29 Dec 2026). */
+            <a key={t} href={h} className="rounded-full px-3.5 py-2 text-[16.5px] font-medium tracking-[0.009em] text-[#f8f9fc] transition-colors hover:bg-white/10">
               {t}
-            </Link>
+            </a>
           ))}
         </nav>
       </div>
@@ -121,16 +128,6 @@ function Nav() {
           label="Log in"
           className="m-login m-glass h-[34px] whitespace-nowrap px-4 text-[14.5px] font-[450]"
         />
-        <Link
-          href="/trade"
-          className="m-glass inline-flex h-[34px] items-center gap-2 whitespace-nowrap rounded-full pl-3 pr-4 text-[14.5px] font-[450] text-[#f8f9fc]"
-        >
-          <Mark className="h-[15px] w-auto" />
-          {/* A phone has no room for both words beside the logo. */}
-          <span>
-            Launch<span className="max-[429px]:hidden">&nbsp;terminal</span>
-          </span>
-        </Link>
       </div>
     </header>
   );
@@ -145,7 +142,7 @@ function Facts() {
     ["$0 to start", "Practise with paper money. No sign-up."],
   ];
   return (
-    <section className="mx-auto grid max-w-[1280px] grid-cols-2 gap-x-8 gap-y-9 px-6 py-14 sm:px-10 lg:grid-cols-4 lg:py-16">
+    <section id="about" className="mx-auto grid max-w-[1280px] scroll-mt-20 grid-cols-2 gap-x-8 gap-y-9 px-6 py-14 sm:px-10 lg:grid-cols-4 lg:py-16">
       {facts.map(([a, b]) => (
         <div key={a}>
           <p className="text-[28px] font-medium tracking-[-0.035em] sm:text-[38px] text-(--ice)">{a}</p>

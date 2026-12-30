@@ -3,12 +3,13 @@ import { money } from "@/lib/format";
 import type { ReferralSummary } from "@/lib/social/profiles";
 
 /**
- * What your link has earned, level by level (lib/social/referrals.ts).
+ * What your link has earned (lib/social/referrals.ts). One level since
+ * 29 Dec 2026, so the table is one row.
  *
  * Real and paper sit in separate columns and are never added together: one is
  * money cipher owes you, the other is practice.
  */
-const WHO = ["People you brought", "People they brought", "One level further"];
+const WHO = ["People you brought"];
 
 export function ReferralLevels({ referral }: { referral: ReferralSummary }) {
   return (

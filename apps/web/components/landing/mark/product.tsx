@@ -6,11 +6,32 @@ import { useEffect, useRef, useState } from "react";
 
 /**
  * The product itself, large. It leans back as it enters and is upright by the
- * time it is read. Photographs of the live site, signed out, so every price
- * in them was real on the day (20 Dec 2026).
+ * time it is read.
+ *
+ * Terminal, Discover and Beads are photographs of the live site, signed out,
+ * so every price in them was real on the day: Discover and Beads on 20 Dec
+ * 2026, the redesigned terminal retaken on 29 Dec 2026 at 4000px wide.
+ *
+ * Social and Copy (29 Dec 2026, the user's ask) are photographs of the
+ * profile page with cipher's DEMO traders, because the live board has no
+ * leaders yet. The demo badge is in the picture and the caption says so;
+ * a profile of a made-up trader shown as real would be invented social
+ * proof. Retake both from a real leader once there is one.
  */
 const VIEWS = [
-  { name: "Terminal", src: "/landing/terminal.jpg", href: "/trade", say: "Chart, ticket, holders and Sana on one screen." },
+  { name: "Terminal", src: "/landing/terminal-2.jpg", href: "/trade", say: "Chart, ticket, holders and Sana on one screen." },
+  {
+    name: "Social",
+    src: "/landing/social.jpg",
+    href: "/traders",
+    say: "Every trader's page: their wins, losses and notes as posts. Shown with demo traders.",
+  },
+  {
+    name: "Copy trading",
+    src: "/landing/copy.jpg",
+    href: "/traders",
+    say: "Pick an amount per trade and a loss to stop at. Shown with demo traders; copied trades are coming soon.",
+  },
   {
     name: "Discover",
     src: "/landing/discover.jpg",
@@ -57,7 +78,7 @@ export function Product() {
             <h2 className="text-[clamp(32px,3.9vw,54px)] leading-[1.04] tracking-[-0.035em]">Built for people who trade.</h2>
             <p className="mt-4 text-[16.5px] text-(--soft)">{v.say}</p>
           </div>
-          <div className="flex gap-1" role="group" aria-label="Screens">
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Screens">
             {VIEWS.map((x, n) => (
               <button
                 key={x.name}

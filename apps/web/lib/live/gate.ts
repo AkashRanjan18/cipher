@@ -22,15 +22,13 @@ import { feeFor } from "../account/paper.ts";
  * that is the only shape Jupiter's referral fee accepts, and CLAMPED because
  * Jupiter only accepts 50 to 255 bps:
  *
- *   under about $4   the $0.10 flat fee would be more than 2.55%, so the
- *                    trade pays 2.55% — less than the schedule says
- *   a major          the 0.05% rate is under the 0.50% floor, so it pays
- *                    0.50% — more than the schedule says
+ *   under about $39  the $1 flat fee would be more than 2.55%, so the trade
+ *                    pays 2.55% -- less than the schedule says ($0.26 on $10)
  *
- * `discount` is the 10% off for joining with a code. The same 0.50% floor
- * swallows it on a trade of $190 and up, where the fee is already 0.50%.
+ * Over that the schedule fits (2% at $50, 1% from $100), and so does the 10%
+ * off for joining with a code (0.9% over $100).
  *
- * cipher: both edges go away when real swaps move from /order to /build,
+ * cipher: the edge goes away when real swaps move from /order to /build,
  * which takes any rate. Jupiter keeps a fifth of whatever this collects.
  */
 export function referralBps(usd: number, mint: string, discount = 0): number {

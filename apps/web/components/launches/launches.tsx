@@ -21,7 +21,7 @@ import { useLaunchSettings } from "./settings";
  *   top     title · one-tap buy amount · Edit
  *   map     "Who is climbing" (climb-map.tsx)
  *   bar     search · the filters in force · Pause · Sound · Display
- *   lanes   Just launched · Filling up · Graduated, each with its own sort
+ *   lanes   Just launched · Bonding · Graduation, each with its own sort
  *           and filter (coin-row.tsx, dialogs.tsx)
  *
  * The mockup ran on invented coins; this runs on Beads' (relay + Jupiter).

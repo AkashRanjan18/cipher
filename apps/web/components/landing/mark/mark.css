@@ -44,9 +44,12 @@ html:has(.home6) {
   to {
     height: 68px;
     background: rgba(3, 5, 12, 0.9);
-    border-bottom: 1px solid var(--line);
   }
 }
+/* No hairline under the nav and none down the page's sides (31 Dec 2026, the
+   user: a white line below the nav, "around it like a box"). The frame's two
+   side lines come from .home-frame in home.css; this page turns them off. */
+.home6 .home-frame { background-image: none; }
 .home6 .m-login {
   border-color: transparent;
   color: var(--ice);

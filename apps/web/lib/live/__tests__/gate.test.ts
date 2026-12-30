@@ -72,12 +72,12 @@ test("nobody is live until they are listed", () => {
 
 test("the fee is the schedule as a rate, inside what Jupiter accepts", () => {
   const BONK = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
-  assert.equal(referralBps(2, BONK), 255, "$0.10 on $2 is 5%, capped at 2.55%");
-  assert.equal(referralBps(20, BONK), 200, "2% between $5 and $47.50");
-  assert.equal(referralBps(95, BONK), 100, "$0.95 flat on $95 is 1%");
-  assert.equal(referralBps(500, BONK), 50, "0.5% from $190");
-  assert.equal(referralBps(2000, "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh"), 50, "a major is floored at 0.5%");
-  assert.equal(referralBps(20, BONK, 0.1), 180, "10% off for joining with a code");
-  assert.equal(referralBps(95, BONK, 0.1), 90);
-  assert.equal(referralBps(500, BONK, 0.1), 50, "Jupiter takes no rate under 0.5%, so there is nothing to take off");
+  assert.equal(referralBps(2, BONK), 255, "$1 on $2 is 50%, capped at 2.55%");
+  assert.equal(referralBps(20, BONK), 255, "$1 on $20 is 5%, capped at 2.55%");
+  assert.equal(referralBps(50, BONK), 200, "$1 flat on $50 is 2%");
+  assert.equal(referralBps(100, BONK), 100, "$1 on $100 is 1%");
+  assert.equal(referralBps(500, BONK), 100, "1% over $100");
+  assert.equal(referralBps(2000, "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh"), 100, "a major pays the same 1%");
+  assert.equal(referralBps(50, BONK, 0.1), 180, "10% off for joining with a code");
+  assert.equal(referralBps(500, BONK, 0.1), 90);
 });

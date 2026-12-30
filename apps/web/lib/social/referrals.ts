@@ -1,16 +1,15 @@
 /**
- * REFERRALS, ON AXIOM'S STRUCTURE (the user's call, 19 Dec 2026).
+ * REFERRALS, ONE LEVEL (the user's call, 29 Dec 2026).
  *
- *   level 1   people who joined with your code      30% of the fee they pay
- *   level 2   people THEY brought                    3%
- *   level 3   people those people brought            2%
+ *   people who joined with your code      30% of the fee they pay
  *
- * and whoever joins with a code pays 10% less. This replaced 25% (CLAUDE.md)
- * and 20% (2 Dec), both one level only.
+ * and whoever joins with a code pays 10% less. Nothing from the people THEY
+ * bring. This replaced Axiom's 30% / 3% / 2% over three levels (19 Dec).
+ * The query below still walks a tree; LEVEL_SHARES' length is its depth.
  *
  * THE BASE IS THE FEE ACTUALLY PAID, after the 10% off: Axiom's "net fee". On
  * a real swap Jupiter keeps a fifth of that fee, so of every dollar a friend
- * pays, 80c reaches cipher and up to 35c is owed on, leaving at least 45c. A
+ * pays, 80c reaches cipher and 30c is owed on, leaving 50c. A
  * trade cipher earned nothing on (Jupiter took its own fee) owes nobody.
  *
  * Earnings are SUMMED from the trades every time, never stored, so there is no
@@ -54,7 +53,7 @@ export async function referralLevels(userId: string): Promise<ReferralLevel[]> {
       select p.user_id, t.level + 1, t.path || p.user_id
       from tree t
       join profiles p on p.referred_by = t.user_id
-      where t.level < 3 and not p.user_id = any(t.path)
+      where t.level < ${LEVEL_SHARES.length}::int and not p.user_id = any(t.path)
     )
     select t.level,
            count(*)::int as people,
@@ -79,10 +78,15 @@ export async function referralLevels(userId: string): Promise<ReferralLevel[]> {
   });
 }
 
-/** True when `owner` was brought in, at any of three levels, by `userId`. */
+/**
+ * True when `owner` was brought in by `userId`, however far up. This guards
+ * against circles, not shares, so it walks further than LEVEL_SHARES: with
+ * one level paid, A under C under B under A would still be a loop.
+ */
+const CIRCLE_DEPTH = 10;
 export async function broughtInBy(owner: string, userId: string): Promise<boolean> {
   let at: string | null = owner;
-  for (let i = 0; i < LEVEL_SHARES.length && at; i++) {
+  for (let i = 0; i < CIRCLE_DEPTH && at; i++) {
     const [r] = (await db()`select referred_by from profiles where user_id = ${at}`) as Record<string, unknown>[];
     at = typeof r?.referred_by === "string" ? r.referred_by : null;
     if (at === userId) return true;

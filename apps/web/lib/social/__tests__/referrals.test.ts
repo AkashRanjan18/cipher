@@ -25,27 +25,24 @@ const real = (u: string, cipher: number | null, jupiter: number | null) =>
   h.pg.query(`insert into execution_reports (live_fill_id, user_id, at, mint, side, cipher_fee_usd, jupiter_fee_usd) values ($1,$2,1,$3,'buy',$4,$5)`, [++n, u, MINT, cipher, jupiter]);
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
 
-test("30%, 3% and 2% down three levels, and nothing on the fourth", async () => {
-  for (const [who, under] of [[B, A], [C, B], [D, C], [E, D]]) assert.ok("ok" in (await join(who, under)));
-  for (const u of [A, B, C, D, E]) await paper(u, 100);
+test("30% of the people you brought, and nothing from the people they bring", async () => {
+  for (const [who, under] of [[B, A], [C, B], [D, C]]) assert.ok("ok" in (await join(who, under)));
+  for (const u of [A, B, C, D]) await paper(u, 100);
   const l = await referralLevels(A);
-  assert.deepEqual(l.map((x) => x.people), [1, 1, 1]);
+  assert.deepEqual(l.map((x) => x.people), [1], "one level only (29 Dec 2026)");
   near(l[0].paperEarnedUsd, 30);
-  near(l[1].paperEarnedUsd, 3);
-  near(l[2].paperEarnedUsd, 2);
   const s = await referralSummary(A);
-  near(s.earnedUsd, 35);
+  near(s.earnedUsd, 30);
   near(s.realEarnedUsd, 0);
 });
 
-test("one person's many trades are not multiplied by how many people they brought", async () => {
+test("one person's many trades are counted once each", async () => {
   await join(B, A); await join(C, B); await join(D, B);
   for (let i = 0; i < 3; i++) await paper(B, 10);
   await paper(C, 10); await paper(D, 10);
   const l = await referralLevels(A);
   near(l[0].paperFeesUsd, 30);
-  near(l[1].paperFeesUsd, 20);
-  assert.equal(l[1].people, 2);
+  assert.equal(l[0].people, 1);
 });
 
 test("real trades are counted apart from paper, on the whole fee paid", async () => {

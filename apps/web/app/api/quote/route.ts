@@ -117,7 +117,7 @@ export async function GET(request: Request) {
         /* The ledger's own schedule, so a preview and the fill it previews
            cannot quote different commissions. A flat percentage here would
            also have under-reported every order below $200, where the real
-           charge is the $0.95 floor rather than half a percent of nothing. */
+           charge is the $1 floor rather than a percent of nothing. */
         feeUsd: feeFor(usd, t.mint),
         slippageBps: q.slippageBps,
       },

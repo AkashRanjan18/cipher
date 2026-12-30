@@ -40,7 +40,7 @@ export const DUST = 1e-9;
  * quantity, which leaves a few millionths of a SOL behind. That remainder is
  * above DUST, so the position never goes flat, the cost basis never resets,
  * and the card claims an open position worth two hundredths of a cent —
- * which can never be closed, because the fee floor to sell it is $0.95.
+ * which can never be closed, because the fee floor to sell it is $1.
  *
  * A cent is deliberately far below anything a rounding remainder can reach
  * and far below anything a person would call a position, so this can never
@@ -146,74 +146,62 @@ export function heldMints(a: Account): string[] {
 }
 
 /**
- * cipher's fee: fomo's published schedule, exactly (the user's call, 29 Sep
- * 2026). From fomo's help centre, "Trading fees on fomo":
+ * cipher's fee (the user's call, 29 Dec 2026), one schedule for every coin:
  *
- *   under 5 USDC          a flat 0.10 USDC
- *   5 to 47.50 USDC       2% of the order value
- *   47.50 to 190 USDC     a flat 0.95 USDC
- *   190 USDC and above    0.50% per trade
+ *   up to $100      a flat $1
+ *   over $100       1% of the trade
  *
- *   select major tokens   0.05% per trade; "orders under 1,000 USDC are
- *                         charged a flat minimum fee of no more than 0.50
- *                         USDC" — read here as the ordinary band, capped
- *                         at $0.50, which meets 0.05% exactly at $1,000
+ * The two meet at $100 (1% of $100 is $1), so the fee never jumps as an
+ * order grows by a cent, and the total cost of a trade rises smoothly with
+ * its size — which is what lets notionalForBudget() solve "$500 spends $500".
  *
- * The bands meet at their edges (5 × 2% = 0.10, 47.50 × 2% = 0.95, 190 ×
- * 0.5% = 0.95), so the fee never jumps as an order grows by a cent — and the
- * total cost of a trade rises smoothly with its size, which is what lets
- * notionalForBudget() solve "$500 spends $500" on any band.
- *
- * This replaced "$0.95 under $200, 0.5% above" (19 Sep 2026), which CLAUDE.md
- * described as matching fomo and did not: a $5 buy cost $0.95 here and $0.10
- * there, and SOL paid 0.5% here and 0.05% there.
+ * This replaced fomo's published bands ($0.10 under $5, 2% to $47.50, $0.95
+ * to $190, 0.50% above, majors 0.05% from $1,000; 29 Sep 2026). SOL, BTC and
+ * ETH no longer have a rate of their own: the user's schedule names none.
  */
-export function feeFor(notionalUsd: number, mint?: string): number {
+export function feeFor(notionalUsd: number, _mint?: string): number {
   const n = notionalUsd;
   if (!(n > 0)) return 0;
-  const regular = n < 5 ? 0.1 : n < 47.5 ? n * 0.02 : n < 190 ? 0.95 : n * FEE_RATE;
-  if (mint !== undefined && MAJOR_MINTS.has(mint)) {
-    return n >= 1_000 ? n * MAJOR_FEE_RATE : Math.min(0.5, regular);
-  }
-  return regular;
+  return n <= FEE_FLAT_UP_TO ? FEE_FLAT : n * FEE_RATE;
 }
 
+/** The flat fee, and the trade size it covers. */
+export const FEE_FLAT = 1;
+export const FEE_FLAT_UP_TO = 100;
+
 /**
- * The majors fomo charges 0.05% on. fomo's page says "select major tokens"
- * without naming them; the user saw Bitcoin, Ethereum and Solana, and these
- * are those three as cipher trades them on Solana — native SOL and the
- * Portal-bridged BTC and ETH listed in lib/chain/markets.ts. Written out
- * rather than imported: this file stays free of network code by design.
+ * SOL, BTC and ETH as cipher trades them on Solana. They paid a lower fee
+ * until 29 Dec 2026; kept because the fee calculator on the homepage prices
+ * SOL by it.
  */
 export const MAJOR_MINTS = new Set([
   "So11111111111111111111111111111111111111112", // SOL
   "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh", // BTC (Portal WBTC)
   "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", // ETH (Portal WETH)
 ]);
-export const MAJOR_FEE_RATE = 0.0005;
 
 /** An invitee's discount. */
 export const REFERRAL_DISCOUNT = 0.1;
 /**
- * What a referrer earns of the fee paid: people they brought, people THOSE
- * brought, and one level more. Axiom's structure; see lib/social/referrals.ts.
+ * What a referrer earns of the fee paid by the people they brought. ONE
+ * level (the user's call, 29 Dec 2026): no share of the people those people
+ * bring. Replaced Axiom's 30% / 3% / 2%. See lib/social/referrals.ts.
  */
-export const LEVEL_SHARES = [0.3, 0.03, 0.02] as const;
+export const LEVEL_SHARES: readonly number[] = [0.3];
 
 /** The fee this account actually pays: feeFor(), less any referral discount. */
 export function feeForAccount(a: Pick<Account, "feeDiscount">, notionalUsd: number, mint?: string): number {
   return feeFor(notionalUsd, mint) * (1 - (a.feeDiscount ?? 0));
 }
 
-/** 0.50% from 190 USDC up, on everything that is not a major. */
-export const FEE_RATE = 0.005;
+/** 1% over $100. */
+export const FEE_RATE = 0.01;
 
 /**
  * How much of a dollar budget reaches the trade, WITH the fee inside it:
  * "$500" spends $500 in total — never the amount plus the fee.
  *
- * Solved by bisection because the fee has four bands (and two more for the
- * majors), each needing its own algebra. The total — notional plus fee —
+ * Solved by bisection, which needs no algebra per band. The total — notional plus fee —
  * rises strictly with the notional on every band and is continuous across
  * their edges, so the largest notional whose total fits the budget is found
  * to well under a cent in sixty halvings, whatever band it lands in.
@@ -461,7 +449,7 @@ export function quote(
         : `You hold ${held.toFixed(4)} ${unit} and that sells ${qty.toFixed(4)}.`;
   } else if (side === "sell" && notionalUsd <= feeUsd) {
     /* A sale smaller than its own fee is not a trade, it is a donation. The
-       $0.95 floor puts anything under about a dollar here. */
+       $1 floor puts anything up to a dollar here. */
     refusal = `The fee on that is $${feeUsd.toFixed(2)} and the sale is only $${notionalUsd.toFixed(2)}.`;
   }
 

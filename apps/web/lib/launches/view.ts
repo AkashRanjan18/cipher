@@ -17,11 +17,13 @@ import type { Bead } from "../beads/rows.ts";
 
 export type Lane = 0 | 1 | 2;
 
-/** The three lanes, over Beads' three columns. */
+/** The three stages of a launchpad coin, named the user's way (29 Dec 2026):
+ *  launch (just created), bonding (its curve filling), graduation (moved to
+ *  a real pool). The stage alone decides the lane; no market-cap or fee rule. */
 export const LANES = [
   { col: "fresh", title: "Just launched", empty: "Waiting for the next launch…" },
-  { col: "stretch", title: "Filling up", empty: "No coin on its curve has passed $15K and 1 SOL of fees right now." },
-  { col: "migrated", title: "Graduated", empty: "No graduations heard yet." },
+  { col: "stretch", title: "Bonding", empty: "No coin is bonding right now." },
+  { col: "migrated", title: "Graduation", empty: "No graduations heard yet." },
 ] as const;
 
 export type SortKey = "new" | "prog" | "mc" | "vol" | "net" | "hold";
@@ -123,7 +125,7 @@ export function sortBeads(list: Bead[], key: SortKey, lane: Lane, now: number): 
   const read = (b: Bead): number | null => {
     /* A coin nobody can price cannot be bought, so it is never "nearly full"
        or "biggest" ahead of one that can: seen 29 Dec 2026, unpriced coins
-       Jupiter called 99% filled sat on top of Filling up. */
+       Jupiter called 99% filled sat on top of Bonding. */
     if (key !== "new" && b.priceUsd === null) return null;
     if (key === "new") {
       const t = lane === 2 ? (b.graduatedAt ?? b.createdAt) : b.createdAt;
@@ -177,7 +179,7 @@ export function mapY(b: Bead): number {
 const money = (n: number) =>
   n >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${(n / 1e3).toFixed(n >= 1e5 ? 0 : 1)}K` : `$${Math.round(n)}`;
 
-/** A rule as the pill above the lanes says it: "Filling up: Top 10 under 25%". */
+/** A rule as the pill above the lanes says it: "Bonding: Top 10 under 25%". */
 export function ruleWords(r: Rule): string {
   const where = `${LANES[r.lane].title}: `;
   if (r.m === "links") return `${where}has X, website or Telegram`;

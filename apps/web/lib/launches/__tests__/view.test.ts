@@ -52,8 +52,8 @@ test("the map: further along is further right, more buying is higher", () => {
 });
 
 test("a rule reads back in plain words", () => {
-  assert.equal(ruleWords({ lane: 1, m: "top", op: "<", v: 25 }), "Filling up: Top 10 under 25%");
-  assert.equal(ruleWords({ lane: 2, m: "mc", op: ">", v: 50_000 }), "Graduated: Market cap over $50.0K");
+  assert.equal(ruleWords({ lane: 1, m: "top", op: "<", v: 25 }), "Bonding: Top 10 under 25%");
+  assert.equal(ruleWords({ lane: 2, m: "mc", op: ">", v: 50_000 }), "Graduation: Market cap over $50.0K");
 });
 
 test("a coin with no price sorts last, however full Jupiter says it is", () => {

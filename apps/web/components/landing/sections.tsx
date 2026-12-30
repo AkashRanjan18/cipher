@@ -274,11 +274,8 @@ export function Trust() {
 /** `calculator` goes between the fee heading and its table. */
 export function Costs({ calculator }: { calculator?: React.ReactNode }) {
   const bands: [string, string][] = [
-    ["Under $5", "$0.10"],
-    ["$5 to $47.50", "2%"],
-    ["$47.50 to $190", "$0.95"],
-    ["$190 and up", "0.5%"],
-    ["SOL, BTC, ETH from $1,000", "0.05%"],
+    ["Up to $100", "$1"],
+    ["Over $100", "1%"],
   ];
   const qa: [string, string][] = [
     ["What can I trade?", "Any coin on Solana: brand-new launches still on their bonding curve, graduated coins, and established tokens like SOL, BONK and JUP."],
@@ -290,7 +287,7 @@ export function Costs({ calculator }: { calculator?: React.ReactNode }) {
     <Screen id="fees">
       <div className="grid gap-16 lg:grid-cols-2 lg:gap-20">
         <div>
-          <H2>One fee. Lower as you size up.</H2>
+          <H2>One simple fee.</H2>
           <Body className="mt-5">Taken from the amount, so $500 spends $500 in total.</Body>
           {calculator}
           <dl className="mt-9 border-t border-(--line)">
@@ -303,14 +300,22 @@ export function Costs({ calculator }: { calculator?: React.ReactNode }) {
           </dl>
         </div>
 
-        <div id="faq" className="scroll-mt-24">
-          <h3 className="text-[clamp(26px,2.7vw,36px)] font-normal leading-[1.1] tracking-[-0.03em]">Bring a friend. You both win.</h3>
+        <div>
+          {/* Rewards and FAQs are the homepage nav's own stops (29 Dec 2026). */}
+          <h3 id="rewards" className="scroll-mt-24 text-[clamp(26px,2.7vw,36px)] font-normal leading-[1.1] tracking-[-0.03em]">Bring a friend. You both win.</h3>
           <p className="mt-5 text-[16.5px] leading-[1.6] text-(--soft)">
-            They pay <b className="font-medium text-white">{pct(REFERRAL_DISCOUNT)} less</b> on trades under $190. You earn{" "}
-            <b className="font-medium text-white">{pct(LEVEL_SHARES[0])} of their fees</b>, then {pct(LEVEL_SHARES[1])} from the
-            people they bring and {pct(LEVEL_SHARES[2])} one level further. Your link is on your profile.
+            They pay <b className="font-medium text-white">{pct(REFERRAL_DISCOUNT)} less</b> on every trade. You earn{" "}
+            <b className="font-medium text-white">{pct(LEVEL_SHARES[0])} of the fees they pay</b>, for as long as they trade.
+            Your link is on your profile.
           </p>
-          <div className="mt-10 border-t border-(--line)">
+          {/* The rewards pool (the user's call, 29 Dec 2026). cipher: nothing
+              scores accounts or pays this out yet; build both before the
+              first payout is due. */}
+          <p className="mt-5 text-[16.5px] leading-[1.6] text-(--soft)">
+            <b className="font-medium text-white">10% of Cipher&apos;s revenue</b> goes to the best accounts on Cipher, judged on
+            their trades and on their posts and the engagement they earn.
+          </p>
+          <div id="faq" className="mt-10 scroll-mt-24 border-t border-(--line)">
             {qa.map(([q, a]) => (
               <details key={q} className="group border-b border-(--line)">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-4 text-[16.5px]">

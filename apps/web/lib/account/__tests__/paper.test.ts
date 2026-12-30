@@ -68,26 +68,15 @@ test("the deposit is the whole account until something happens", () => {
   assert.equal(unrealised(a, MINT, 103), 0);
 });
 
-test("the fee is fomo's published schedule, band by band", () => {
-  /* help.fomo.family, "Trading fees on fomo" (the user's call, 29 Sep 2026). */
-  assert.equal(feeFor(3), 0.1, "under 5 USDC: a flat 0.10");
-  assert.ok(Math.abs(feeFor(20) - 0.4) < 1e-12, "5 to 47.50: 2%");
-  assert.equal(feeFor(100), 0.95, "47.50 to 190: a flat 0.95");
-  assert.equal(feeFor(1_000), 5, "190 and above: 0.50%");
-  /* The bands meet at their edges, so no order gets cheaper by growing. */
-  for (const edge of [5, 47.5, 190]) {
-    assert.ok(Math.abs(feeFor(edge - 1e-9) - feeFor(edge)) < 1e-6, `jump at $${edge}`);
-  }
-});
-
-test("the majors pay 0.05% from $1,000, and never more than $0.50 below it", () => {
+test("the fee is $1 up to $100, then 1%, for every coin", () => {
+  /* The user's schedule, 29 Dec 2026. */
+  assert.equal(feeFor(3), 1, "a $3 trade: the flat $1");
+  assert.equal(feeFor(100), 1, "up to and including $100: $1");
+  assert.ok(Math.abs(feeFor(1_000) - 10) < 1e-12, "over $100: 1%");
+  /* The two meet at $100, so no order gets cheaper by growing. */
+  assert.ok(Math.abs(feeFor(100 + 1e-9) - feeFor(100)) < 1e-6, "jump at $100");
   const SOL = "So11111111111111111111111111111111111111112";
-  const BTC = "3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh";
-  assert.equal(feeFor(5_000, SOL), 2.5, "a $5,000 SOL buy: $2.50, not $25");
-  assert.equal(feeFor(1_000, BTC), 0.5);
-  assert.equal(feeFor(500, SOL), 0.5, "under $1,000: capped at $0.50");
-  assert.equal(feeFor(3, SOL), 0.1, "and never above the ordinary band");
-  assert.equal(feeFor(5_000, MINT), 25, "an ordinary token still pays 0.50%");
+  assert.equal(feeFor(5_000, SOL), feeFor(5_000, MINT), "SOL has no rate of its own any more");
 });
 
 test("the spread is charged against the trader in both directions", () => {
@@ -101,7 +90,7 @@ test("a buy costs notional plus fee, and the fee lands in the cost basis", () =>
 
   const px = fillPrice(100, "buy"); // 100.10
   const notional = 10 * px; // 1001
-  const fee = notional * 0.005; // 5.005
+  const fee = notional * 0.01; // 10.01
 
   assert.equal(b.usdc, 10_000 - notional - fee);
   assert.equal(sol(b), 10);
@@ -162,7 +151,7 @@ test("a round trip nets out to realised P&L minus every fee charged", () => {
   assert.ok(Math.abs(equity(c, at(120)) - (10_000 + c.realisedUsd)) < 1e-9);
   // And the profit is smaller than the naive 20% by the spread and both fees.
   assert.ok(c.realisedUsd < 200);
-  assert.ok(c.realisedUsd > 180);
+  assert.ok(c.realisedUsd > 170);
 });
 
 test("it refuses rather than overdrawing", () => {
@@ -180,13 +169,13 @@ test("it refuses rather than short-selling", () => {
   assert.match((r as { refusal: string }).refusal, /you hold/i);
 });
 
-test("a small sale pays the small-order band, not the percentage", () => {
+test("a small sale pays the flat $1, not the percentage", () => {
   const a = openAccount(10_000);
   const { account: b } = fill(a, "buy", 10, 100);
-  /* ~$100 of sale: the flat $0.95 band (47.50 to 190). */
+  /* ~$100 of sale: the flat $1. */
   const r = execute(b, { mint: MINT, side: "sell", qty: 1, mark: 100, ts: 1 });
   assert.ok(!("refusal" in r));
-  if (!("refusal" in r)) assert.equal(r.fill.feeUsd, 0.95);
+  if (!("refusal" in r)) assert.equal(r.fill.feeUsd, 1);
 });
 
 test("percentOfPosition only means something on a sell", () => {
@@ -205,7 +194,7 @@ test("a usd amount resolves through the fill price, not the mark", () => {
   const a = openAccount(10_000);
   const qty = resolveQty({ kind: "usd", value: 1_000 }, "buy", a, MINT, 100)!;
   // The $1,000 is the whole budget, fee included.
-  assert.ok(Math.abs(qty - 1_000 / (fillPrice(100, "buy") * 1.005)) < 1e-9);
+  assert.ok(Math.abs(qty - 1_000 / (fillPrice(100, "buy") * 1.01)) < 1e-9);
   assert.ok(qty < 10, "you get less than the chart price implies, because you do");
 });
 
@@ -418,14 +407,14 @@ test("the commission is charged ONCE on a quoted fill", () => {
    */
   const a = openAccount(10_000);
   const price = 100;
-  const qty = 5; // $500 of notional, comfortably over the $200 floor
+  const qty = 5; // $500 of notional, comfortably over the $100 flat fee
   const q = quote(a, MINT, "buy", qty, price, {
     quoted: { price, impactBps: 0, route: "Orca" },
   });
 
   assert.equal(q.notionalUsd, 500);
-  assert.equal(q.feeUsd, 2.5); // 0.50%, once
-  assert.equal(q.cashUsd, 502.5);
+  assert.equal(q.feeUsd, 5); // 1%, once
+  assert.equal(q.cashUsd, 505);
 });
 
 test("a quoted fill and a modelled fill of the same price cost the same", () => {
@@ -440,13 +429,13 @@ test("a quoted fill and a modelled fill of the same price cost the same", () => 
   assert.equal(quoted.cashUsd, modelled.cashUsd);
 });
 
-test("a quoted fill under $200 pays the $0.95 fee", () => {
+test("a quoted fill up to $100 pays the flat $1", () => {
   const a = openAccount(10_000);
   const q = quote(a, MINT, "buy", 1, 50, {
     quoted: { price: 50, impactBps: 0, route: "Orca" },
   });
   assert.equal(q.notionalUsd, 50);
-  assert.equal(q.feeUsd, 0.95);
+  assert.equal(q.feeUsd, 1);
 });
 
 test("a $500 buy spends $500 in total, fee inside it", () => {
@@ -457,14 +446,14 @@ test("a $500 buy spends $500 in total, fee inside it", () => {
   if (!("refusal" in r)) assert.ok(Math.abs(10_000 - r.account.usdc - 500) < 0.01);
 });
 
-test("a $100 buy spends $100 in total, the $0.95 fee inside it", () => {
+test("a $100 buy spends $100 in total, the $1 fee inside it", () => {
   const a = openAccount(10_000);
   const qty = resolveQty({ kind: "usd", value: 100 }, "buy", a, MINT, 100)!;
   const r = execute(a, { mint: MINT, side: "buy", qty, mark: 100, ts: 1 });
   assert.ok(!("refusal" in r));
   if (!("refusal" in r)) {
     assert.ok(Math.abs(10_000 - r.account.usdc - 100) < 0.01);
-    assert.equal(r.fill.feeUsd, 0.95);
+    assert.equal(r.fill.feeUsd, 1);
   }
 });
 

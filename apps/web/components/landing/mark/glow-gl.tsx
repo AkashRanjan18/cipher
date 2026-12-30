@@ -22,6 +22,15 @@ import { useEffect, useRef } from "react";
  *
  * Cost: one full-screen pass, 46 line segments per pixel. It stops while the
  * hero is off screen or the tab is hidden.
+ *
+ * 4K BACKGROUND (29 and 31 Dec 2026: the user wants the navy behind the C to
+ * look like a 4K image, and the C itself to be only its thin line):
+ *   - the canvas draws at up to 4K's pixel count (3840x2160) whatever the
+ *     screen, so the gradient is smooth and the line edge crisp; if a frame
+ *     takes too long it steps down, so a weak GPU never stutters;
+ *   - the colour is dithered below one 8-bit step, which removes the rings
+ *     a smooth gradient shows on large screens;
+ *   - the C is a thin line with no glow, haze or pool of light round it.
  */
 
 const VERT = `#version 300 es
@@ -38,28 +47,29 @@ uniform float uT;
 uniform vec2 uRes;
 out vec4 o;
 
-/* One dash's light. Each dash is lit on its own and the two are added:
-   taking the nearest of both instead drew a hard line where the nearest
-   switched from the thin far dash to the thick near one. */
+/* One dash: the thin line of light and nothing round it (the user, 31 Dec
+   2026: "I just want that glowing part, the line ... I don't want brightness
+   around it"). Until then each dash also threw a tight glow, a wide haze and
+   light spilling into the ring; all three are gone.
+
+   The line is a band a few pixels wide, white along its middle and blue at
+   its edges, with a one-pixel soft edge so it stays smooth at any size.
+   Each dash is drawn on its own and the two are added. */
 vec3 dash(vec2 p, int from, float s) {
-  float dmin = 1e9, f = 0.0, dy = 0.0;
+  float dmin = 1e9, f = 0.0;
   for (int i = 0; i < 23; i++) {
     vec3 a = uPts[from + i], b = uPts[from + i + 1];
     vec2 ab = b.xy - a.xy, ap = p - a.xy;
     float h = clamp(dot(ap, ab) / dot(ab, ab), 0.0, 1.0);
-    vec2 q = a.xy + ab * h;
-    float d = length(p - q);
-    if (d < dmin) { dmin = d; f = mix(a.z, b.z, h); dy = q.y - p.y; }
+    float d = length(p - (a.xy + ab * h));
+    if (d < dmin) { dmin = d; f = mix(a.z, b.z, h); }
   }
-  float ws = mix(0.85, 1.8, f);
-  float core = exp(-pow(dmin / (1.7 * s * mix(0.9, 1.3, f)), 2.0));
-  float g1 = exp(-dmin / (9.0 * s * ws));
-  float g2 = exp(-dmin / (40.0 * s * ws));
-  /* the near edge throws light up into the ring, as DeepMind's does */
-  float spill = f * f * smoothstep(-30.0 * s, 60.0 * s, dy) * exp(-dmin / (140.0 * s));
-  return vec3(0.23, 0.36, 0.95) * g2 * 0.6
-       + vec3(0.55, 0.68, 1.0) * (g1 * 0.6 + spill * 0.4)
-       + vec3(1.0) * core * 0.95;
+  /* Half-width in pixels: thinner at the far edge, a little fuller near. */
+  float w = 1.6 * s * mix(0.85, 1.25, f);
+  float band = 1.0 - smoothstep(w - 0.75, w + 0.75, dmin);
+  float mid = 1.0 - smoothstep(0.0, w, dmin);
+  /* Brighter blue (31 Dec 2026): a vivid blue edge, pale blue middle. */
+  return band * mix(vec3(0.30, 0.52, 1.0), vec3(0.78, 0.87, 1.0), mid);
 }
 
 void main() {
@@ -67,11 +77,10 @@ void main() {
   float s = uS;
   vec3 col = dash(p, 0, s) + dash(p, 24, s);
 
+  /* The two dots: solid discs of the same light, no halo. */
   float dd = min(length(p - uDots[0].xy), length(p - uDots[1].xy));
-  col += vec3(0.55, 0.68, 1.0) * exp(-dd / (22.0 * s)) * 0.5 + vec3(1.0) * exp(-pow(dd / (11.0 * s), 2.0)) * 0.9;
-
-  vec2 pc = (p - (uC + vec2(0.0, 210.0 * s))) / vec2(330.0 * s, 120.0 * s);
-  col += vec3(0.23, 0.36, 0.95) * exp(-dot(pc, pc)) * (0.16 + 0.05 * sin(uT * 0.53) + 0.03 * sin(uT * 1.31));
+  float r0 = 9.0 * s;
+  col += (1.0 - smoothstep(r0 - 0.75, r0 + 0.75, dd)) * mix(vec3(0.30, 0.52, 1.0), vec3(0.78, 0.87, 1.0), 1.0 - smoothstep(0.0, r0, dd));
 
   /* The hero's navy, painted here because the canvas cannot blend onto the
      page behind it: mark.css .m-hero's stops, #1e263d to #020309. */
@@ -81,17 +90,33 @@ void main() {
           : r < 0.62 ? mix(vec3(0.075, 0.118, 0.212), vec3(0.047, 0.071, 0.145), (r - 0.32) / 0.30)
           : mix(vec3(0.047, 0.071, 0.145), vec3(0.008, 0.012, 0.035), clamp((r - 0.62) / 0.38, 0.0, 1.0));
 
-  o = vec4(bg + (1.0 - exp(-col * 1.15)), 1.0);
+  /* Dither under one 8-bit step: a smooth gradient on a big screen
+     otherwise shows as visible rings of colour. */
+  float n = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  o = vec4(mix(bg, min(col, vec3(1.0)), clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0)) + (n - 0.5) / 255.0, 1.0);
 }`;
 
 /* The C on its circle, in degrees, y pointing down — fitted from logo.tsx's
    geometry onto glow-c.tsx's circle (centre 720,440, radius 320). */
+/* Laid out from the dots (31 Dec 2026, the user): the left dot sits exactly
+   midway in its gap, 16 degrees to the top arm and 16 to the bottom one; the
+   bottom arm also stops 16 short of the right dot; and both arms are the
+   same length, 117.6 degrees. What is left over is the opening on the right.
+   The whole C is turned 8.4 degrees to the left so the right dot sits
+   straight below the end of the top arm: mirror angles, -38.4 and 38.4. */
 const ARCS: [number, number][] = [
-  [-131, -47],
-  [79.7, 163.6],
+  [-156.0, -38.4],
+  [54.4, 172.0],
 ];
-const DOTS = [-163.6, 46.8];
+const DOTS = [-172.0, 38.4];
 const N = 24;
+
+/* STILL (31 Dec 2026, the user: "for a while stop moving C and let's make it
+   static"). The C is drawn flat and face-on, once, and again only when the
+   window changes size: no tilt, no bend, no frame loop. With one frame to
+   draw there is no speed to protect, so it always renders at full 4K.
+   Set to false to bring the motion back exactly as it was. */
+const STILL = true;
 
 export function GlowGL() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -101,7 +126,7 @@ export function GlowGL() {
     const host = canvas?.parentElement;
     if (!canvas || !host) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "low-power" });
+    const gl = canvas.getContext("webgl2", { antialias: false, alpha: false, powerPreference: "high-performance" });
     if (!gl) return;
 
     const shader = (type: number, src: string) => {
@@ -133,33 +158,58 @@ export function GlowGL() {
     const dots = new Float32Array(6);
 
     let W = 0, H = 0, dpr = 1;
+    /* Steps down from 4K when the GPU cannot keep up: 1 is full quality. */
+    let quality = 1;
+    const FOURK = 3840 * 2160;
     const size = () => {
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       W = host.clientWidth;
       H = host.clientHeight;
+      const want = Math.max(window.devicePixelRatio || 1, Math.sqrt(FOURK / Math.max(1, W * H)));
+      dpr = Math.max(1, Math.min(want, 3) * quality);
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       gl.viewport(0, 0, canvas.width, canvas.height);
     };
     size();
-    const ro = new ResizeObserver(size);
+    const ro = new ResizeObserver(() => {
+      size();
+      if (STILL) run();
+    });
     ro.observe(host);
 
     /* Where the 1440x900 design frame sits: covering the hero on a wide
        screen, and wider than the screen on a phone so the C stays round the
        words — the same rules as glow-c.css. */
+    /* The coin strip along the foot of the first screen (31 Dec 2026) and
+       the nav at its top: the ring is centred between them and kept small
+       enough to clear both. */
+    const STRIP = 76, NAV = 72;
     const frame = () => {
+      const h = H - STRIP;
       if (W < 768) {
-        const k = H <= 700 ? 2.62 : 2.28;
-        return { s: (k * W) / 1440, cx: W / 2, cy: H * (H <= 700 ? 0.45 : 0.47) - 10 * ((k * W) / 1440) };
+        /* /0.88 undoes the desktop's smaller C on a phone, where the words
+           already fill the ring and a smaller one would cut through them. */
+        const k = (h <= 700 ? 2.62 : 2.28) / 0.88;
+        return { s: (k * W) / 1440, cx: W / 2, cy: h * (h <= 700 ? 0.45 : 0.47) - 10 * ((k * W) / 1440) };
       }
-      const s = Math.max(W / 1440, H / 900);
-      return { s, cx: W / 2, cy: H / 2 - 10 * s };
+      /* The ring may reach up beside the nav's lower edge (its links sit
+         higher, round 32px), never down under the strip. */
+      const top = NAV - 24;
+      const fit = (h - top - 16) / (2 * 281.6);
+      const s = Math.min(Math.max(W / 1440, h / 900), fit);
+      return { s, cx: W / 2, cy: (top + h) / 2 - 8 };
     };
 
     /* A point on the ring at angle `deg`, tilted and bent for time t. */
     const place = (deg: number, t: number, fr: { s: number; cx: number; cy: number }) => {
       const th = (deg * Math.PI) / 180;
+      if (STILL) {
+        /* Flat and face-on: a tilt draws the far side of the ring smaller,
+           which made the gaps either side of a dot look unequal. The ring is
+           kept clear of the nav and the strip by frame(), not by a tilt. */
+        const R0 = 281.6 * fr.s * dpr;
+        return [fr.cx * dpr + Math.cos(th) * R0, fr.cy * dpr + Math.sin(th) * R0, 0.5];
+      }
       const r = 1 + 0.035 * Math.sin(2 * th + t * 0.41) + 0.02 * Math.sin(3 * th - t * 0.67 + 1.1);
       let x = r * Math.cos(th), y = r * Math.sin(th), z = 0;
       const rz = 0.05 * Math.sin(t * 0.23 + 2.0);
@@ -169,15 +219,34 @@ export function GlowGL() {
       const ay = 0.1 * Math.sin(t * 0.29 + 0.5) + 0.05 * Math.sin(t * 0.73);
       [x, z] = [x * Math.cos(ay) + z * Math.sin(ay), -x * Math.sin(ay) + z * Math.cos(ay)];
       const k = 3.2 / (3.2 - z);
-      const R = 320 * fr.s * dpr;
+      /* 282, not the design's 320: made a fifth smaller, then a tenth bigger
+         again (31 Dec 2026), so 0.88 of the design. */
+      const R = 281.6 * fr.s * dpr;
       return [fr.cx * dpr + x * k * R, fr.cy * dpr + y * k * R, Math.min(1, Math.max(0, z / 0.9 + 0.5))];
     };
 
     let raf = 0, on = true, shown = false;
     const t0 = performance.now();
+    let last = 0, spent = 0, frames = 0;
     const draw = (now: number) => {
       raf = 0;
       if (!on) return;
+      /* Every 45 frames: slower than ~45 a second on average and it drops a
+         step, down to a quarter of 4K's pixels. A gap over 250ms is the tab
+         coming back, not a slow frame, and is not counted. */
+      const gap = now - last;
+      if (!STILL && last && gap < 250 && quality > 0.5) {
+        spent += gap;
+        if (++frames === 45) {
+          if (spent / frames > 22) {
+            quality = Math.max(0.5, quality - 0.25);
+            size();
+          }
+          spent = 0;
+          frames = 0;
+        }
+      }
+      last = now;
       const t = (now - t0) / 1000;
       const fr = frame();
       let j = 0;
@@ -201,7 +270,7 @@ export function GlowGL() {
         shown = true;
         host.dataset.gl = "on";
       }
-      raf = requestAnimationFrame(draw);
+      if (!STILL) raf = requestAnimationFrame(draw);
     };
     const run = () => {
       if (on && !raf) raf = requestAnimationFrame(draw);

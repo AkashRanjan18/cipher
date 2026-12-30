@@ -7,15 +7,16 @@ import { money } from "@/lib/format";
 import { Modal, label, secondary } from "./modal";
 
 /**
- * REWARDS: your link and what it has earned, at Axiom's 30 / 3 / 2.
+ * REWARDS: your link and what it has earned: 30% of the fees the people you
+ * invite pay, one level only (the user's call, 29 Dec 2026).
  *
  * Every number is from referralSummary() (lib/social/profiles.ts). There is
  * no "+$X this week" because nothing records earnings by week yet, and no
  * working Claim because payouts are not built: the button says so instead
  * of pretending.
  */
-const RATES = ["30%", "3%", "2%"];
-const WHO = ["People you invited", "People they invited", "One level further"];
+const RATES = ["30%"];
+const WHO = ["People you invited"];
 
 export function RewardsDialog({ onClose }: { onClose: () => void }) {
   const liveToken = useLiveToken();
@@ -95,7 +96,7 @@ export function RewardsDialog({ onClose }: { onClose: () => void }) {
           </div>
 
           <div>
-            <div className={label}>Your three levels</div>
+            <div className={label}>Your invites</div>
             <div className="mt-1.5 divide-y divide-hairline rounded-lg border border-hairline">
               {me.referral.levels.map((l, i) => (
                 <div key={i} className="flex items-center justify-between gap-3 px-3 py-2.5">

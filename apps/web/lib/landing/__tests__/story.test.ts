@@ -17,10 +17,10 @@ test("each order fills where the line crosses it, and not before", () => {
 });
 
 test("the money: half at double returns the stake, the stop returns the rest", () => {
-  assert.ok(Math.abs(ledgerAt(SOLD_HALF).banked - 198) < 0.1);
+  assert.ok(Math.abs(ledgerAt(SOLD_HALF).banked - 196.04) < 0.1);
   const end = ledgerAt(1);
   assert.equal(end.holding, 0);
-  assert.ok(Math.abs(end.banked - 276.65) < 0.1, String(end.banked));
+  assert.ok(Math.abs(end.banked - 274.25) < 0.1, String(end.banked));
   /* Nothing moves once everything is sold. */
   assert.equal(ledgerAt(STOPPED).banked, end.banked);
 });

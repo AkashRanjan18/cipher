@@ -13,7 +13,7 @@ import {
   fillPrice,
   maxSpendUsd,
   allInPrice,
-  positionOf, qtyForBudget, feeForAccount, MAJOR_MINTS } from "@/lib/account/paper";
+  positionOf, qtyForBudget, feeForAccount, FEE_FLAT_UP_TO } from "@/lib/account/paper";
 import { usd, money, compactWords } from "@/lib/format";
 import { useTradePreview, COSTLY_PCT } from "./use-trade-preview";
 import { DEFAULTS, newId } from "@cipher/shared";
@@ -267,9 +267,8 @@ export function Ticket({
   /*
    * THE FEE THIS TRADE PAYS, not the best rate on the schedule.
    *
-   * The line read "0.50% fee" at every size. The ledger charges fomo's bands,
-   * so a $100 buy pays $0.95 — 0.95% — and a $20 buy pays 2%: the label was
-   * true only from $190 up, on the one screen where the money leaves. With an
+   * The line once read "0.50% fee" at every size while the ledger charged
+   * bands: true only at one end, on the one screen where the money leaves. With an
    * amount typed it now states that amount's own fee in dollars and as a
    * share of the trade; with nothing typed it states the rate and where it
    * starts, and the tooltip beside it carries every band.
@@ -279,9 +278,7 @@ export function Ticket({
   const feeLine =
     cipherFee > 0 && feeBase > 0
       ? `${money(cipherFee)} fee (${((cipherFee / feeBase) * 100).toFixed(2)}%)`
-      : mint && MAJOR_MINTS.has(mint)
-        ? "0.05% fee from $1,000"
-        : "0.50% fee from $190";
+      : "$1 fee up to $100, then 1%";
   const preview = useTradePreview(
     tradable && !resting && value > 0 ? mint : null,
     side,
@@ -555,20 +552,15 @@ export function Ticket({
       : "";
 
   /*
-   * THE FEE, AS ITS BAND. "2%" where the band is a rate, "flat" where it is a
-   * fixed charge, so a $1 fee on a $10 buy reads as what it is. A resting
-   * live order goes to Jupiter Trigger and carries no cipher fee at all.
+   * THE FEE, AS ITS BAND. "flat" up to $100, "1%" above it (the schedule
+   * since 29 Dec 2026, lib/account/paper.ts), so a $1 fee on a $10 buy reads
+   * as what it is. A resting live order goes to Jupiter Trigger and carries
+   * no cipher fee at all.
    */
   const feeBand = (() => {
     if (resting && real) return null;
     if (!(feeBase > 0)) return "";
-    const n = feeBase;
-    if (mint && MAJOR_MINTS.has(mint)) {
-      if (n >= 1_000) return "0.05%";
-      const regular = n < 5 ? 0.1 : n < 47.5 ? n * 0.02 : n < 190 ? 0.95 : n * 0.005;
-      if (regular > 0.5) return "capped";
-    }
-    return n < 5 || (n >= 47.5 && n < 190) ? "flat" : n < 47.5 ? "2%" : "0.50%";
+    return feeBase <= FEE_FLAT_UP_TO ? "flat" : "1%";
   })();
   const referred = (account.feeDiscount ?? 0) > 0;
 
@@ -987,9 +979,7 @@ export function Ticket({
       </dl>
       {feeInfo && (
         <p className="mt-2 text-[12px] leading-relaxed text-ash">
-          {mint && MAJOR_MINTS.has(mint)
-            ? "SOL, BTC and ETH: 0.05% from $1,000; under $1,000 the usual fee, capped at $0.50. A referral code takes 10% off."
-            : "Under $5: $0.10 · $5–$47.50: 2% · $47.50–$190: $0.95 · $190 and up: 0.50%. A referral code takes 10% off."}{" "}
+          Up to $100: a flat $1 · over $100: 1% of the trade. A referral code takes 10% off.{" "}
           The fee comes out of the amount: {buying ? "the total is what you typed." : "it is taken from what you receive."}
           {account.feeDiscount ? " Your referral discount is applied." : ""}
         </p>

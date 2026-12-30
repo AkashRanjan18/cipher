@@ -179,14 +179,13 @@ export function SidePanel({
           {/* ---- the fee strip ----
               fomo runs a promo in this slot. Ours states the actual rate
               rather than claiming "lowest", which is a claim we would have to
-              keep true against every competitor, forever. "From $190",
-              because 0.50% is the rate only from there up — below it the
-              bands apply ($0.95 on a $100 buy), and a bare "0.50%" was a
-              number most trades on this list do not pay. */}
+              keep true against every competitor, forever. Both halves of
+              the schedule, because a bare "1%" is wrong for every trade up
+              to $100, which pays a flat $1. */}
           <div className="promo shrink-0">
             <FeeTagIcon className="text-action" />
             <span>
-              <b>0.50% fees from $190</b> · 10% off with a referral code
+              <b>$1 up to $100, then 1%</b> · 10% off with a referral code
             </span>
           </div>
         </>

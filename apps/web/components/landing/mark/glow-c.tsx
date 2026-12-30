@@ -28,9 +28,9 @@ import { GlowGL } from "./glow-gl";
    so the dots get their own width. A zero-length segment with a round cap is
    a dot — the logo's trick. */
 const ARCS =
-  "M 510.5 198.4 A 320 320 0 0 1 938.2 206.3 " +
-  "M 413.3 530.4 A 320 320 0 0 0 777 754.6";
-const DOTS = "M 413.3 349.9 h .01 M 938.2 672.2 h .01";
+  "M 427.7 309.8 A 320 320 0 0 1 970.8 241.2 " +
+  "M 403.1 484.5 A 320 320 0 0 0 906.3 700.2";
+const DOTS = "M 403.1 395.5 h .01 M 970.8 638.8 h .01";
 const C = `${ARCS} ${DOTS}`;
 
 export function GlowC() {
@@ -54,22 +54,12 @@ export function GlowC() {
         {/* Darkens the middle so the headline reads over the glow. */}
         <circle cx="720" cy="440" r="270" fill="url(#gcinner)" />
 
-        {/* Light pooling inside the lower half, as under DeepMind's ring. */}
-        <ellipse cx="720" cy="660" rx="300" ry="120" className="gc-floor" fill="#5f84ff" filter="url(#gc56)" />
-
-        <g fill="none" strokeLinecap="round">
-          <path d={C} className="gc-bloom" stroke="#2b5fd9" filter="url(#gc56)" />
-          <g className="gc-drift-a">
-            <path d={C} className="gc-haze" stroke="#6f9dff" filter="url(#gc24)" />
-          </g>
-          <g className="gc-drift-b">
-            <path d={ARCS} className="gc-glow" stroke="#bcd4ff" filter="url(#gc12)" />
-          </g>
-          <path d={ARCS} className="gc-rim" stroke="#e4eeff" filter="url(#gc6)" />
-          <path d={ARCS} className="gc-line" stroke="#ffffff" filter="url(#gc2)" />
-          <path d={DOTS} className="gc-dot-glow" stroke="#bcd4ff" filter="url(#gc12)" />
-          <path d={DOTS} className="gc-dot" stroke="#f4f8ff" filter="url(#gc6)" />
-          <path d={ARCS} className="gc-swell" pathLength={100} stroke="#ffffff" filter="url(#gc12)" />
+        {/* Only the thin line of the C and its two dots (the user, 31 Dec
+            2026): no bloom, haze, glow, pool or travelling highlight. */}
+        {/* 0.88 of the design's circle, about its centre. */}
+        <g fill="none" strokeLinecap="round" transform="translate(720 440) scale(0.88) translate(-720 -440)">
+          <path d={ARCS} className="gc-line" stroke="#7fa6ff" />
+          <path d={DOTS} className="gc-dot" stroke="#7fa6ff" />
         </g>
       </svg>
       {/* The WebGL version draws over this SVG and hides it once running. */}
