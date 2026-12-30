@@ -57,6 +57,17 @@ html:has(.home6) {
   font-family: inherit;
 }
 .home6 .m-login:hover { color: #fff; }
+/* Log in wears the Start trading button's colours (31 Dec 2026, the user):
+   near-white fill, dark text, white on hover. Ids over the shared button's
+   own variant classes, so it wins whatever the variant sets. */
+.home6 .m-login-solid,
+.home6 .m-login-solid:focus {
+  border: 0;
+  background: #f8f9fc;
+  color: #121317;
+  font-family: inherit;
+}
+.home6 .m-login-solid:hover { background: #fff; color: #121317; }
 /* DeepMind's "protected" button (read off deepmind.google, 21 Dec 2026):
    dark glass — a faint tint and a blur of whatever is behind it, a hairline,
    fully round. After .m-login so its border wins. */

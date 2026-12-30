@@ -126,7 +126,7 @@ function Nav() {
         <AuthButton
           variant="ghost"
           label="Log in"
-          className="m-login m-glass h-[34px] whitespace-nowrap px-4 text-[14.5px] font-[450]"
+          className="m-login-solid h-[36px] whitespace-nowrap rounded-full px-5 text-[15px] font-[450]"
         />
       </div>
     </header>
