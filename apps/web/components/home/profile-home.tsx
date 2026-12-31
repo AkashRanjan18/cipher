@@ -360,7 +360,10 @@ function ProfileTop({
   onRewards: () => void;
 }) {
   const handle = me?.profile.handle ?? null;
-  const display = me?.profile.displayName ?? name ?? handle;
+  /* What everyone else sees on your public profile: your display name, else
+     your handle, so home and /u/you never show two different names. */
+  void name;
+  const display = me ? (me.profile.displayName ?? handle) : null;
   const s = me?.stats;
   return (
     <section>

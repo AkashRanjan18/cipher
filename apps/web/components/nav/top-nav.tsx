@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { usePrivy } from "@privy-io/react-auth";
@@ -80,65 +80,13 @@ export function TopNav({ deck = false }: { deck?: boolean } = {}) {
   );
 }
 
-/**
- * Discover opens on hover (desktop) or tap (phone) to its three lists.
- * Clicking the word itself goes straight to Trending, so the menu is a
- * shortcut and never a required step.
- */
+/* Discover is a plain link, no menu (31 Dec 2026, the user): its lists are
+   tabs on the page itself. */
 function Discover({ on }: { on: boolean }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", away);
-    return () => document.removeEventListener("pointerdown", away);
-  }, [open]);
-
   return (
-    <div
-      ref={box}
-      className="relative"
-      onMouseEnter={() => setOpen(true)}
-      onMouseLeave={() => setOpen(false)}
-    >
-      <Link
-        href="/discover"
-        className={item(on)}
-        onClick={(e) => {
-          /* A touch has no hover: the first tap opens the menu. */
-          if (!open && window.matchMedia("(hover: none)").matches) {
-            e.preventDefault();
-            setOpen(true);
-          }
-        }}
-      >
-        Discover <span className="text-[10px] text-mute">▾</span>
-      </Link>
-      {open && (
-        /* pt-1 rather than a margin, so the pointer crosses no gap on its way
-           down and the hover never drops. Fixed, so the scrolling nav row
-           cannot clip it. */
-        <div className="fixed z-50 pt-1" role="menu">
-          <div className="w-44 overflow-hidden rounded-xl border border-line bg-panel shadow-xl">
-            {DISCOVER_LISTS.map((l) => (
-              <Link
-                key={l.key}
-                href={`/discover?list=${l.key}`}
-                role="menuitem"
-                onClick={() => setOpen(false)}
-                className="block px-3 py-2 font-sans text-[13px] text-ash hover:bg-slate hover:text-champagne"
-              >
-                {l.label}
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+    <Link href="/discover" className={item(on)}>
+      Discover
+    </Link>
   );
 }
 

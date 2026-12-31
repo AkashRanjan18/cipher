@@ -147,16 +147,64 @@ export function MarketSearch({ onSelect }: { onSelect: (symbol: string) => void 
     setPool(merged);
   }, []);
 
+  /*
+   * EVERY SOLANA COIN, not only the ones on cipher's lists (31 Dec 2026).
+   * Typing "pepe" or pasting Bonk's address found nothing, because the pool
+   * is only the three feeds. So the query also goes to Jupiter's own search,
+   * a moment after typing stops, and its matches join the pool.
+   */
+  const [far, setFar] = useState<{ q: string; hits: Hit[] }>({ q: "", hits: [] });
+  const [looking, setLooking] = useState(false);
+  useEffect(() => {
+    const needle = q.trim();
+    if (needle.length < 2) return;
+    let alive = true;
+    const id = window.setTimeout(async () => {
+      setLooking(true);
+      try {
+        const res = await fetch(`/api/token?list=1&q=${encodeURIComponent(needle)}`);
+        const body = res.ok ? ((await res.json()) as { tokens?: TokenInfo[] }) : null;
+        if (!alive) return;
+        setFar({
+          q: needle,
+          hits: (body?.tokens ?? []).map((t) => ({
+            id: t.mint,
+            symbol: t.symbol || "?",
+            name: t.name || t.symbol || "",
+            icon: t.icon ?? null,
+            cap: displayCap(t),
+            verified: Boolean(t.verified),
+          })),
+        });
+      } catch {
+        /* The local lists still answer. */
+      } finally {
+        if (alive) setLooking(false);
+      }
+    }, 300);
+    return () => {
+      alive = false;
+      window.clearTimeout(id);
+    };
+  }, [q]);
+
   const hits = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!needle) return [];
-    return pool
+    const seen = new Set<string>();
+    const local = pool
       .map((h, i) => ({ h, r: rank(h, needle), i }))
       .filter((x) => x.r >= 0)
       .sort((a, b) => a.r - b.r || a.i - b.i)
-      .slice(0, MAX_HITS)
       .map((x) => x.h);
-  }, [q, pool]);
+    /* A pasted address matches by mint, which rank() never looks at. */
+    const byMint = pool.filter((h) => h.id === q.trim());
+    const remote = far.q === q.trim() ? far.hits : [];
+    return [...byMint, ...local, ...remote]
+      .filter((h) => (seen.has(h.id) ? false : (seen.add(h.id), true)))
+      .slice(0, MAX_HITS);
+  }, [q, pool, far]);
+
 
   /*
    * "/" focuses the box, which is the convention on every trading terminal —
@@ -247,7 +295,9 @@ export function MarketSearch({ onSelect }: { onSelect: (symbol: string) => void 
           {hits.length === 0 ? (
             /* Says why, rather than showing an empty box that looks broken. */
             <p className="px-3 py-2.5 font-sans text-[11.5px] text-mute">
-              Nothing on cipher matches &ldquo;{q.trim()}&rdquo;.
+              {looking || (q.trim().length >= 2 && far.q !== q.trim())
+                ? "Searching every Solana coin…"
+                : <>No Solana coin matches &ldquo;{q.trim()}&rdquo;.</>}
             </p>
           ) : (
             hits.map((h, i) => (

@@ -38,6 +38,7 @@ import { SAY_EVENT, sayInSana, sayOf } from "@/lib/social/say";
 import { logSay } from "@/lib/social/client";
 import { useLiveToken } from "@/lib/auth/use-live-token";
 import { poll } from "@/components/trade/poll";
+import { useLiveAccount } from "@/lib/live/use-live-account";
 
 /**
  * The terminal shell.
@@ -1023,7 +1024,7 @@ function TerminalBody({
       {/* z-30: with a wallpaper on, the frosted blur makes the header its own
           stacking layer, and the settings and account menus that drop out of
           it were painted UNDER the columns below. */}
-      <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-3 py-2 lg:grid lg:grid-cols-[1fr_minmax(0,28rem)_1fr] lg:gap-3">
+      <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-3 py-2 lg:grid lg:grid-cols-[minmax(max-content,1fr)_minmax(0,28rem)_minmax(max-content,1fr)] lg:gap-3">
         {/* Cipher, then Discover, Beads, Traders, Profile: components/nav/top-nav.tsx. */}
         <TopNav deck={!phone} />
 
@@ -1163,6 +1164,18 @@ function TerminalBody({
  */
 function Cash() {
   const { account, hydrated } = usePaperAccount();
+  /* A real-money account shows its wallet's cash, the same figure the ticket
+     and the home page show. It said "$10,000.00 paper" over a ticket reading
+     "Balance $0.00" (31 Dec 2026): two answers to "what can I spend". */
+  const { live } = useLiveAccount();
+  if (live.live && typeof live.address === "string") {
+    return (
+      <div className="deck-cash hidden items-baseline gap-1.5 sm:flex" data-private>
+        <span className="font-mono text-[14px] tabular-nums">{live.solUsd != null ? money(live.solUsd) : "—"}</span>
+        <span className="text-[12px] text-ash">cash</span>
+      </div>
+    );
+  }
 
   return (
     /* One pill, as the user's design draws it (21 Dec 2026). Reset moved to

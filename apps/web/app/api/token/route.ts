@@ -21,7 +21,12 @@ export const dynamic = "force-dynamic";
 const SEARCH = "https://lite-api.jup.ag/tokens/v2/search";
 
 export async function GET(request: Request) {
-  const query = new URL(request.url).searchParams.get("q")?.trim() ?? "";
+  const params = new URL(request.url).searchParams;
+  const query = params.get("q")?.trim() ?? "";
+  /* ?list=1 is the search bar's: Jupiter's matches as they are, with no
+     resolving, so a coin outside cipher's lists (or a pasted address) can
+     still be found. The tick on each row tells the real coin from a copy. */
+  const list = params.get("list") === "1";
   if (!query || query.length > 64) {
     return NextResponse.json({ error: "bad request" }, { status: 400 });
   }
@@ -52,6 +57,7 @@ export async function GET(request: Request) {
     }
 
     const tokens = Array.isArray(raw) ? raw.map(fromJupiter) : [];
+    if (list) return NextResponse.json({ tokens: tokens.filter((t) => t.mint).slice(0, 10) });
     const resolution = resolveToken(query, tokens);
 
     /*

@@ -60,7 +60,7 @@ export function Leaders() {
       <div className="flex flex-wrap items-end justify-between gap-3 px-1 pt-3">
         <div>
           <div className="flex items-center gap-2.5">
-            <h1 className="text-[26px] font-bold tracking-tight text-champagne">Leaders</h1>
+            <h1 className="text-[26px] font-bold tracking-tight text-champagne">Leaderboard</h1>
             {demo && <DemoBadge />}
           </div>
           <p className="mt-0.5 text-[13px] text-ash">{about}</p>
