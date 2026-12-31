@@ -1166,12 +1166,13 @@ function Cash() {
   const { account, hydrated } = usePaperAccount();
   /* A real-money account shows its wallet's cash, the same figure the ticket
      and the home page show. It said "$10,000.00 paper" over a ticket reading
-     "Balance $0.00" (31 Dec 2026): two answers to "what can I spend". */
+     "Balance $0.00" (31 Dec 2026): two answers to "what can I spend".
+     solUsd is the price of ONE SOL, so cash is sol × solUsd. */
   const { live } = useLiveAccount();
   if (live.live && typeof live.address === "string") {
     return (
       <div className="deck-cash hidden items-baseline gap-1.5 sm:flex" data-private>
-        <span className="font-mono text-[14px] tabular-nums">{live.solUsd != null ? money(live.solUsd) : "—"}</span>
+        <span className="font-mono text-[14px] tabular-nums">{live.solUsd != null && live.sol != null ? money(live.sol * live.solUsd) : "—"}</span>
         <span className="text-[12px] text-ash">cash</span>
       </div>
     );
