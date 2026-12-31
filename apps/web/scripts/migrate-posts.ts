@@ -2,9 +2,9 @@ import { existsSync, readFileSync } from "node:fs";
 import postgres from "postgres";
 
 /**
- * Create the posts table on the live database (lib/db/migrations/009-posts.sql).
+ * Run a posts migration on the live database: 009-posts (default) or 010-post-engagement.
  *
- *   node --experimental-strip-types scripts/migrate-posts.ts          (from apps/web)
+ *   node --experimental-strip-types scripts/migrate-posts.ts [010-post-engagement]   (from apps/web)
  *
  * Additive and `if not exists`: safe to run twice and while the site serves.
  * Prints the row count only; never the connection string.
@@ -20,7 +20,7 @@ function databaseUrl(): string {
 }
 
 const sql = postgres(databaseUrl(), { prepare: false, max: 1 });
-await sql.unsafe(readFileSync("lib/db/migrations/009-posts.sql", "utf8"));
+await sql.unsafe(readFileSync(`lib/db/migrations/${process.argv[2] ?? "009-posts"}.sql`, "utf8"));
 const [row] = await sql`select count(*)::int as n from posts`;
 console.log(`posts table ready, ${row.n} rows`);
 await sql.end();

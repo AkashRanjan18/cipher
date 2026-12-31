@@ -32,6 +32,7 @@ import { TokenTabs } from "./token-tabs";
 import { Ticket } from "./ticket";
 import { AboutToken } from "./about-token";
 import { CoinPosts } from "./coin-posts";
+import { usePosts } from "@/components/social/posts";
 import { Positions } from "./positions";
 import { factor, scaleCandles, supplyOf, type Denom } from "@/lib/chain/denom";
 import { browserZone } from "@/lib/tz";
@@ -255,6 +256,12 @@ function TerminalBody({
   const traderMarks = useMemo(
     () => (coinFeed.rows ?? []).map((r) => ({ ts: r.ts, side: r.side, handle: r.handle })),
     [coinFeed.rows],
+  );
+  /* Posts on this coin, as their authors' faces on the chart. */
+  const coinPosts = usePosts({ mint: onChain ? symbol : null, skip: !onChain });
+  const faces = useMemo(
+    () => (Array.isArray(coinPosts) ? coinPosts.map((p) => ({ id: p.id, ts: Math.floor(p.at / 1000), handle: p.handle, body: p.body })) : []),
+    [coinPosts],
   );
 
   /*
@@ -883,6 +890,7 @@ function TerminalBody({
                 */
               seriesKey={`${drawnKey}|${denom}`}
               marks={otherMarket ? undefined : traderMarks}
+              faces={otherMarket ? undefined : faces}
               onNeedOlder={otherMarket ? undefined : loadOlder}
               /*
                 * NO LIVE PRICE INTO A SERIES THAT IS NOT THIS MARKET'S.

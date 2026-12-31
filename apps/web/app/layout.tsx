@@ -1,3 +1,4 @@
+import { AfterTrade } from "@/components/social/after-trade";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import localFont from "next/font/local";
@@ -119,6 +120,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 sign-in, whichever page the visitor signs in from. */}
             <ReferralCapture />
             {children}
+            {/* "Add a post" for a few seconds after any trade fills. */}
+            <AfterTrade />
           </LoginModalProvider>
         </Privy>
       </body>

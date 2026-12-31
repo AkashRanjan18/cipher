@@ -18,6 +18,7 @@ import type { Amount, ExitRule, Trigger } from "@cipher/shared";
 import { liveSwap } from "./client.ts";
 import { placeResting, checkResting, type RestingOutcome } from "./trigger/client.ts";
 import { money } from "../format.ts";
+import { emitTraded } from "../social/traded.ts";
 
 export interface LiveOrderRequest {
   mint: string;
@@ -79,6 +80,7 @@ export async function runLiveOrder(req: LiveOrderRequest): Promise<LiveResult> {
 
   const r = await liveSwap({ mint, label, side: entry.side, amount: entry.amount, slippageBps: entry.slippageBps, said, token });
   if (r.kind !== "filled") return { ok: false, text: r.message };
+  emitTraded({ mint, label, side: entry.side, usd: r.usd });
   /*
    * A WARNING, so it is done and then said (CLAUDE.md): Jupiter's /execute
    * picks the priority fee and sends with its own MEV protection, so a

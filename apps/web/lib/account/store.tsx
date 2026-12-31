@@ -1,5 +1,6 @@
 "use client";
 
+import { emitTraded } from "@/lib/social/traded";
 import {
   createContext,
   useCallback,
@@ -308,12 +309,14 @@ export function PaperAccountProvider({ children }: { children: ReactNode }) {
         return { refusal: r.refusal };
       }
       commit(r.account);
+      emitTraded({ mint: input.mint, label: input.symbol ?? "", side: input.side, usd: input.qty * input.mark });
       return { fill: r.fill };
     }
 
     const r = execute(latest.current, { ...input, ts: Math.floor(Date.now() / 1000) });
     if ("refusal" in r) return r;
     commit(r.account);
+    emitTraded({ mint: input.mint, label: input.symbol ?? "", side: input.side, usd: input.qty * input.mark });
     return { fill: r.fill };
   }, [commit, liveToken]);
 

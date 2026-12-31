@@ -19,7 +19,7 @@ async function setup() {
     insert into users (id) values ('did:a'), ('did:b') on conflict do nothing;
     insert into profiles (user_id, handle, referral_code) values ('did:a', 'alice', 'RA'), ('did:b', 'bob', 'RB') on conflict do nothing;
   `);
-  await h.pg.exec("truncate posts restart identity");
+  await h.pg.exec("truncate posts restart identity cascade");
   return h;
 }
 
@@ -60,5 +60,39 @@ test("only the author deletes or pins; one pin per person, first on their profil
   assert.deepEqual((await listPosts({ handle: "alice" })).filter((p) => p.pinned).map((p) => p.body), ["new"]);
   assert.equal(await deletePost("did:a", two.post.id), true);
   assert.deepEqual((await listPosts({ handle: "alice" })).map((p) => p.body), ["old"]);
+  await h.close();
+});
+
+test("likes, reposts, comments and views are counted, once per person", async () => {
+  const h = await setup();
+  await h.pg.exec("truncate post_likes, post_reposts, post_comments, post_views restart identity");
+  const { setLike, setRepost, addComment, listComments, deleteComment, recordViews, postFeed } = await import("../posts.ts");
+  const blank = { mint: null, symbol: null, priceUsd: null, capUsd: null };
+  const made = await createPost("did:a", { body: "call", ...blank }, 1_000);
+  assert.ok(made.ok);
+  const id = made.post.id;
+
+  await setLike("did:b", id, true);
+  await setLike("did:b", id, true);
+  await setLike("did:a", id, true);
+  assert.equal(await setRepost("did:a", id, true), false, "your own post is not reposted");
+  assert.equal(await setRepost("did:b", id, true, 5_000), true);
+  const c = await addComment("did:b", id, "agree");
+  assert.ok(c.ok);
+  assert.equal(await recordViews("did:b", [id, id]), 1);
+  assert.equal(await recordViews("anon-123", [id]), 1);
+  assert.equal(await recordViews("anon-123", [id]), 0);
+
+  const [p] = await listPosts({ handle: "alice", viewer: "did:b" });
+  assert.deepEqual([p.likes, p.reposts, p.comments, p.views, p.liked, p.reposted], [2, 1, 1, 2, true, true]);
+
+  const feed = await postFeed(null);
+  assert.deepEqual(feed.map((x) => x.repostedBy ?? null), ["bob", null], "the repost leads, at its own time");
+
+  await setLike("did:b", id, false);
+  assert.equal((await listPosts({ handle: "alice" }))[0].likes, 1);
+
+  assert.ok(c.ok && (await deleteComment("did:a", c.comment.id)), "the post's author can remove a comment");
+  assert.deepEqual(await listComments(id), []);
   await h.close();
 });

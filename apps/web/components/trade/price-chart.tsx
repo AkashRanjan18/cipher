@@ -24,6 +24,7 @@ import { TimeZoneBadge } from "./chart-header";
 import type { Interval as Iv } from "@/lib/market";
 import { addPriceSeries, StudyLayer, Presenter, type Palette } from "./chart/series";
 import { offsetMinutes } from "@/lib/tz";
+import { Avatar } from "./avatar";
 
 /**
  * Price chart.
@@ -337,9 +338,19 @@ export interface ChartMark {
   handle: string;
 }
 
+/** A post on this coin, drawn as its author's face on the bar it was written in. */
+export interface ChartFace {
+  id: string;
+  /** Unix seconds. */
+  ts: number;
+  handle: string;
+  body: string;
+}
+
 export function PriceChart({
   candles,
   marks,
+  faces,
   livePrice,
   barSeconds,
   name,
@@ -399,6 +410,8 @@ export function PriceChart({
   onNeedOlder?: (oldest: number) => void;
   /** Cipher traders' fills in this coin, drawn as arrows on their bars. */
   marks?: ChartMark[];
+  /** Posts on this coin: the author's face above the bar it was written in. */
+  faces?: ChartFace[];
   /** The range buttons pick a bar size to go with the span, as on fomo. */
   onInterval?: (i: Iv) => void;
   /** The clock in the bottom bar sets the axis's time zone. */
@@ -1135,6 +1148,9 @@ export function PriceChart({
     <div ref={root} className="flex h-full w-full flex-col bg-panel">
       <div className="relative min-h-0 flex-1">
         <div ref={box} className="h-full w-full" />
+        {faces && faces.length > 0 && !empty && (
+          <ChartFaces faces={faces} candles={candles} interval={interval} zone={zone ?? null} chart={chart} series={priceSeries} />
+        )}
 
         {empty && (
           <div className="absolute inset-0 flex items-center justify-center rounded-2xl border border-line bg-panel">
@@ -1205,5 +1221,97 @@ function ScaleButton({ on, onClick, label, children }: { on: boolean; onClick: (
     >
       {children}
     </button>
+  );
+}
+
+
+/*
+ * FACES ON THE CHART (31 Dec 2026, the user; fomo draws each thesis author's
+ * avatar on the candle it was written in).
+ *
+ * The chart library's markers are arrows and text, so faces are HTML laid
+ * over the canvas: each one is placed at its bar's time and just above that
+ * bar's high, and re-placed every animation frame by writing the transform
+ * straight onto the element, so panning and zooming move them with the bars
+ * without re-rendering React. A face whose bar is off screen is hidden.
+ * Several posts in one bar share one face with a count.
+ */
+function ChartFaces({
+  faces,
+  candles,
+  interval,
+  zone,
+  chart,
+  series,
+}: {
+  faces: ChartFace[];
+  candles: Candle[];
+  interval: Interval;
+  zone: string | null;
+  chart: React.RefObject<IChartApi | null>;
+  series: React.RefObject<ISeriesApi<SeriesType> | null>;
+}) {
+  const offset = tzOffsetSeconds(zone);
+  const byTime = new Map(candles.map((c) => [c.time, c]));
+  const groups = new Map<number, ChartFace[]>();
+  for (const f of faces) {
+    const t = barStart(f.ts, interval);
+    if (!byTime.has(t)) continue;
+    groups.set(t, [...(groups.get(t) ?? []), f]);
+  }
+  const spots = [...groups.entries()].map(([time, list]) => ({ time, high: byTime.get(time)!.high, list }));
+  const els = useRef(new Map<number, HTMLDivElement>());
+
+  useEffect(() => {
+    let raf = 0;
+    const place = () => {
+      const c = chart.current;
+      const s = series.current;
+      if (c && s) {
+        for (const spot of spots) {
+          const el = els.current.get(spot.time);
+          if (!el) continue;
+          const x = c.timeScale().timeToCoordinate((spot.time + offset) as Time);
+          const y = s.priceToCoordinate(spot.high);
+          if (x === null || y === null) {
+            el.style.visibility = "hidden";
+          } else {
+            el.style.visibility = "visible";
+            el.style.transform = `translate(${x - 11}px, ${y - 30}px)`;
+          }
+        }
+      }
+      raf = requestAnimationFrame(place);
+    };
+    raf = requestAnimationFrame(place);
+    return () => cancelAnimationFrame(raf);
+  });
+
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden">
+      {spots.map((spot) => {
+        const first = spot.list[0];
+        return (
+          <div
+            key={spot.time}
+            ref={(el) => {
+              if (el) els.current.set(spot.time, el);
+              else els.current.delete(spot.time);
+            }}
+            className="pointer-events-auto absolute left-0 top-0"
+            style={{ visibility: "hidden" }}
+          >
+            <a href={`/u/${first.handle}`} title={spot.list.map((f) => `@${f.handle}: ${f.body.slice(0, 120)}`).join("\n\n")} className="relative block">
+              <Avatar who={first.handle} size={22} />
+              {spot.list.length > 1 && (
+                <span className="absolute -right-1.5 -top-1.5 rounded-full bg-ink px-1 font-sans text-[9px] font-bold text-champagne ring-1 ring-line">
+                  {spot.list.length}
+                </span>
+              )}
+            </a>
+          </div>
+        );
+      })}
+    </div>
   );
 }

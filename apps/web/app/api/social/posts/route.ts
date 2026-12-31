@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth/session";
 import { hasDb } from "@/lib/db/client";
-import { createPost, deletePost, isMint, listPosts, pinPost } from "@/lib/social/posts";
+import { createPost, deletePost, isMint, listPosts, pinPost, postFeed } from "@/lib/social/posts";
 import { coinNow } from "@/lib/social/post-coin";
 
 /**
  * Posts. Logic and tests: lib/social/posts.ts.
  *
- *   GET    ?mint= | ?handle= | neither (everyone)    public, no sign-in
+ *   GET    ?mint= | ?handle= | neither (everyone, with reposts)   public
  *   POST   { body, mint? }                            the author is the session
  *   PATCH  { id, pinned }                             author only
  *   DELETE ?id=                                       author only
@@ -29,7 +29,12 @@ export async function GET(request: Request) {
   if (mint && !isMint(mint)) return NextResponse.json({ error: "bad mint" }, { status: 400 });
   if (handle && !/^[a-z0-9_]{3,20}$/.test(handle)) return NextResponse.json({ error: "bad handle" }, { status: 400 });
   try {
-    const posts = await listPosts({ mint: mint ?? undefined, handle: handle ?? undefined });
+    /* The viewer, only to mark their own likes and reposts. */
+    const viewer = (await getSession(request))?.userId ?? null;
+    const posts =
+      !mint && !handle
+        ? await postFeed(viewer)
+        : await listPosts({ mint: mint ?? undefined, handle: handle ?? undefined, viewer });
     return NextResponse.json({ posts }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     if (missingTable(e)) return notSetUp();

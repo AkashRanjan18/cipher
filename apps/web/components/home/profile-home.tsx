@@ -544,7 +544,7 @@ function Activity({ authenticated, handle, write }: { authenticated: boolean; ha
   /* Posts first: it is the one place on home where you write. */
   const [tab, setTab] = useState<"posts" | "feed" | "tx">("posts");
   const [bump, setBump] = useState(0);
-  const posts = usePosts({ handle: handle ?? "__none__" }, bump);
+  const posts = usePosts({ handle, skip: !handle }, bump);
   useEffect(() => {
     if (write > 0) setTab("posts");
   }, [write]);
