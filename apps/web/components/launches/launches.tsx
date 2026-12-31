@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/nav/app-header";
 import { useLaunchFeed } from "./use-launch-feed";
@@ -10,7 +11,8 @@ import type { Bead } from "@/lib/beads/rows";
 import { LANES, passes, ruleWords, sortBeads, sortsFor, SORTS, type Lane, type Rule } from "@/lib/launches/view";
 import { money } from "@/lib/format";
 import { ClimbMap } from "./climb-map";
-import { CoinRow, type Holding } from "./coin-row";
+import { type Holding } from "./coin-row";
+import { PulseRow } from "./pulse-row";
 import { DisplayDialog, FilterDialog, QuickDialog } from "./dialogs";
 import { useLaunchSettings } from "./settings";
 
@@ -48,7 +50,10 @@ function LaunchesBody() {
   const [s, update] = useLaunchSettings();
   const { account, hydrated, trade } = usePaperAccount();
 
-  const [find, setFind] = useState("");
+  /* One search per lane, opened from the lane's own search button (31 Dec 2026). */
+  const router = useRouter();
+  const [find, setFind] = useState<[string, string, string]>(["", "", ""]);
+  const [searching, setSearching] = useState<[boolean, boolean, boolean]>([false, false, false]);
   const [paused, setPaused] = useState(false);
   const [sound, setSound] = useState(false);
   const [onlyWatched, setOnlyWatched] = useState(false);
@@ -73,23 +78,24 @@ function LaunchesBody() {
   const clock = now ?? Date.now();
   const watch = useMemo(() => new Set(s.watch), [s.watch]);
   const hidden = useMemo(() => new Set(s.hidden), [s.hidden]);
-  const q = find.trim().toLowerCase().replace(/^[$@]/, "");
   const live = useMemo(
     () =>
       COLS.map((col, i) => {
         const lane = i as Lane;
+        const raw = find[i]!.trim();
+        const q = raw.toLowerCase().replace(/^[$@]/, "");
         const list = feed[col].filter(
           (b) =>
             !hidden.has(b.mint) &&
             (!onlyWatched || watch.has(b.mint)) &&
-            (!q || `${b.symbol} ${b.name} ${b.mint}`.toLowerCase().includes(q) || b.mint === find.trim()) &&
+            (!q || `${b.symbol} ${b.name} ${b.mint}`.toLowerCase().includes(q) || b.mint === raw) &&
             passes(b, lane, s.rules, clock),
         );
         return sortBeads(list, s.sort[lane], lane, clock);
       }),
     // `clock` moves every second; the lists only need to when the feed or a setting does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [feed, hidden, watch, onlyWatched, q, s.rules, s.sort],
+    [feed, hidden, watch, onlyWatched, find, s.rules, s.sort],
   );
 
   /* ---- holding still: a held lane keeps its order, with fresh figures ---- */
@@ -184,11 +190,9 @@ function LaunchesBody() {
       () => say(m),
     );
 
-  const pick = (mint: string, lane: Lane) => {
-    setOpen(mint);
-    setTab(lane);
-    window.setTimeout(() => document.getElementById(`coin-${mint}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50);
-  };
+  /* A dot on the map is a coin too: clicking it opens its trading page
+     (31 Dec 2026, the user). */
+  const pick = (mint: string, _lane: Lane) => router.push(`/trade?mint=${mint}`);
 
   /* The map draws what the lanes draw, so a dot always has a row to open. */
   const mapCoins = shown.flatMap((l, i) => l.list.slice(0, limit[i]).map((b) => ({ b, lane: i as Lane })));
@@ -199,64 +203,20 @@ function LaunchesBody() {
       <div className="mx-auto flex w-full max-w-[1720px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
         <AppHeader />
 
-        {/* ── title and one-tap buy ── */}
-        <div className="flex flex-wrap items-end gap-x-7 gap-y-4 px-1.5 pb-1 pt-4 sm:pt-6">
-          <div>
-            <h1 className="font-sans text-[30px] font-bold leading-tight tracking-tight text-champagne sm:text-[34px]">Launches</h1>
-            <p className="mt-1 font-sans text-[14px] text-ash">
-              New Solana coins, from first trade to open market.{" "}
-              <span className={feed.failed ? "text-down" : ""}>{feed.failed
-                  ? "Feed unreachable, retrying."
-                  : feed.live
-                    ? "Live."
-                    : "Connecting…"}</span>
-            </p>
-          </div>
-          <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-line bg-panel px-3 pb-2.5 pt-2 sm:static sm:ml-auto sm:flex-wrap sm:justify-end sm:border-0 sm:bg-transparent sm:p-0">
-            <span className="font-sans text-[13px] leading-tight text-ash sm:text-[15px]">
-              One-tap buy
-              <span className="block font-sans text-[12px] text-mute sm:inline sm:pl-2 sm:text-[13px]" data-private>
-                {hydrated ? `${money(account.usdc)} paper` : "—"}
-              </span>
-            </span>
-            <div className="flex rounded-full border border-line bg-panel p-1" role="group" aria-label="One-tap buy amount">
-              {s.sizes.map((v) => (
-                <button
-                  key={v}
-                  onClick={() => update((p) => ({ ...p, size: v }))}
-                  aria-pressed={v === s.size}
-                  className={`min-h-[36px] whitespace-nowrap rounded-full px-3 font-sans text-[14px] sm:px-4 ${
-                    v === s.size ? "bg-slate font-semibold text-champagne" : "font-medium text-ash"
-                  }`}
-                >
-                  ${v}
-                </button>
-              ))}
-            </div>
-            <button onClick={() => setDialog({ kind: "quick" })} className={PILL}>
-              Edit
-            </button>
-          </div>
-        </div>
-
-        <ClimbMap coins={mapCoins} open={open} held={held} onPick={pick} />
-
-        {/* ── search, filters in force, and the page's switches ── */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <label className="flex min-h-10 flex-[1_1_100%] items-center gap-2 rounded-xl border border-line bg-slate px-3 focus-within:border-action sm:flex-[0_1_320px]">
-            <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" className="shrink-0 text-ash" aria-hidden>
-              <circle cx="6.5" cy="6.5" r="4.7" />
-              <path d="M10.2 10.2 14 14" />
-            </svg>
-            <input
-              value={find}
-              onChange={(e) => setFind(e.target.value)}
-              placeholder="Search name or address"
-              aria-label="Search these launches by ticker, name or address"
-              className="min-h-10 w-full bg-transparent font-sans text-[15px] text-champagne outline-none placeholder:text-ash"
-            />
-          </label>
-          <div className="mr-auto flex flex-wrap items-center gap-2" aria-live="polite">
+        {/* The page title and the all-lanes search were removed on the
+            user's word (31 Dec 2026): the map sits right under the top bar,
+            the page's switches and one-tap buy on its title line, and each
+            lane has its own search. */}
+        <ClimbMap
+          coins={mapCoins}
+          open={open}
+          held={held}
+          onPick={pick}
+          right={
+            <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2" aria-live="polite">
+            {/* Only a failure is worth words here; a live feed says nothing. */}
+            {feed.failed && <span className="font-sans text-[13.5px] text-down">Feed unreachable, retrying.</span>}
             {s.rules.map((r, i) => (
               <button key={i} onClick={() => removeRule(r)} aria-label={`Remove ${ruleWords(r)}`} className={`${PILL} text-champagne`}>
                 {ruleWords(r)}
@@ -296,7 +256,34 @@ function LaunchesBody() {
           <button onClick={() => setDialog({ kind: "display" })} className={PILL}>
             Display
           </button>
-        </div>
+          <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-line bg-panel px-3 pb-2.5 pt-2 sm:static sm:flex-wrap sm:justify-end sm:border-0 sm:bg-transparent sm:p-0">
+            <span className="font-sans text-[13px] leading-tight text-ash sm:text-[15px]">
+              One-tap buy
+              <span className="block font-sans text-[12px] text-mute sm:inline sm:pl-2 sm:text-[13px]" data-private>
+                {hydrated ? `${money(account.usdc)} paper` : "—"}
+              </span>
+            </span>
+            <div className="flex rounded-full border border-line bg-panel p-1" role="group" aria-label="One-tap buy amount">
+              {s.sizes.map((v) => (
+                <button
+                  key={v}
+                  onClick={() => update((p) => ({ ...p, size: v }))}
+                  aria-pressed={v === s.size}
+                  className={`min-h-[36px] whitespace-nowrap rounded-full px-3 font-sans text-[14px] sm:px-4 ${
+                    v === s.size ? "bg-slate font-semibold text-champagne" : "font-medium text-ash"
+                  }`}
+                >
+                  ${v}
+                </button>
+              ))}
+            </div>
+            <button onClick={() => setDialog({ kind: "quick" })} className={PILL}>
+              Edit
+            </button>
+          </div>
+                    </div>
+          }
+        />
 
         {/* ── phone and tablet: one lane at a time ── */}
         <div className="flex rounded-full border border-line bg-panel p-1 min-[1080px]:hidden">
@@ -319,11 +306,34 @@ function LaunchesBody() {
             const nRules = s.rules.filter((r) => r.lane === lane).length;
             return (
               <section key={l.col} className={`overflow-hidden rounded-2xl border border-line bg-panel ${tab === lane ? "" : "max-[1079px]:hidden"}`}>
-                <div className="flex min-h-[60px] items-center gap-2.5 border-b border-hairline px-4 py-2.5">
+                <div className="flex min-h-[48px] items-center gap-2 border-b border-hairline px-3.5 py-1.5">
                   <h2 className="whitespace-nowrap font-sans text-[16px] font-semibold text-champagne">{l.title}</h2>
+                  <button
+                    onClick={() => setSearching((p) => p.map((v, j) => (j === i ? !v : v)) as typeof p)}
+                    aria-pressed={searching[i]}
+                    aria-label={`Search ${l.title}`}
+                    title={`Search ${l.title}`}
+                    className={`grid size-8 shrink-0 place-items-center rounded-lg ${searching[i] || find[i] ? "bg-slate text-champagne" : "text-ash hover:text-champagne"}`}
+                  >
+                    <svg width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
+                      <circle cx="6.5" cy="6.5" r="4.7" />
+                      <path d="M10.2 10.2 14 14" />
+                    </svg>
+                  </button>
+                  {searching[i] && (
+                    <input
+                      autoFocus
+                      value={find[i]}
+                      onChange={(e) => setFind((p) => p.map((v, j) => (j === i ? e.target.value : v)) as typeof p)}
+                      onKeyDown={(e) => e.key === "Escape" && setSearching((p) => p.map((v, j) => (j === i ? false : v)) as typeof p)}
+                      placeholder="Name or address"
+                      aria-label={`Search ${l.title} by name or address`}
+                      className="h-8 min-w-0 flex-1 rounded-lg border border-line bg-slate px-2 font-sans text-[13.5px] text-champagne outline-none placeholder:text-ash focus:border-action"
+                    />
+                  )}
                   {/* No count here (the user's call, 29 Dec 2026). Only whether
                       the lane is holding still under the pointer. */}
-                  <span className="mr-auto truncate font-sans text-[13px] text-ash">{still ? (waiting ? "New coins waiting" : "Held still") : ""}</span>
+                  <span className={`truncate font-sans text-[13px] text-ash ${searching[i] ? "hidden" : "mr-auto"}`}>{still ? (waiting ? "New coins waiting" : "Held still") : ""}</span>
                   <select
                     value={s.sort[lane]}
                     onChange={(e) =>
@@ -347,7 +357,7 @@ function LaunchesBody() {
                   </button>
                 </div>
                 <div
-                  className="min-[1080px]:h-[calc(100dvh-180px)] min-[1080px]:max-h-[980px] min-[1080px]:min-h-[560px] min-[1080px]:overflow-y-auto [overflow-anchor:none] [scrollbar-width:thin]"
+                  className="min-[1080px]:h-[calc(100dvh-180px)] min-[1080px]:max-h-[980px] min-[1080px]:min-h-[560px] min-[1080px]:overflow-y-auto overflow-x-hidden [overflow-anchor:none] [scrollbar-width:thin]"
                   onPointerEnter={(e) => e.pointerType === "mouse" && setOver((p) => p.map((v, j) => (j === i ? true : v)) as typeof p)}
                   onPointerLeave={() => setOver((p) => p.map((v, j) => (j === i ? false : v)) as typeof p)}
                 >
@@ -358,7 +368,7 @@ function LaunchesBody() {
                   ) : (
                     list.slice(0, limit[i]).map((b) => (
                       <div key={b.mint} id={`coin-${b.mint}`}>
-                        <CoinRow
+                        <PulseRow
                           b={b}
                           lane={lane}
                           now={now}

@@ -48,7 +48,8 @@ export function TopNav({ deck = false }: { deck?: boolean } = {}) {
         aria-label="Cipher home"
         className="shrink-0 font-sans text-xl font-extrabold tracking-tight text-champagne"
       >
-        {deck ? <Logo bold className="h-[26px] w-auto" /> : "Cipher"}
+        {/* The drawn logo everywhere (31 Dec 2026, the user), not the word. */}
+        <Logo bold className={deck ? "h-[26px] w-auto" : "h-[24px] w-auto"} />
       </Link>
       <nav className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
         {deck && (
@@ -59,9 +60,6 @@ export function TopNav({ deck = false }: { deck?: boolean } = {}) {
         <Discover on={path.startsWith("/discover")} />
         <Link href="/beads" className={item(path.startsWith("/beads"))}>
           Beads
-        </Link>
-        <Link href="/launches" className={item(path.startsWith("/launches"))}>
-          Launches
         </Link>
         <Link href="/traders" className={item(path.startsWith("/traders"))}>
           Leaders

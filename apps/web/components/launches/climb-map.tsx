@@ -24,21 +24,25 @@ export function ClimbMap({
   open,
   held,
   onPick,
+  right,
 }: {
   coins: { b: Bead; lane: Lane }[];
   open: string | null;
   held: Set<string>;
   onPick: (mint: string, lane: Lane) => void;
+  /** The page's switches, on the map's own title line to save a row. */
+  right?: React.ReactNode;
 }) {
   const [tip, setTip] = useState(TIP);
   return (
-    <section className="rounded-2xl border border-line bg-panel px-3 pb-3 pt-4 sm:px-5">
-      <div className="flex justify-between gap-4 font-sans text-[13px] text-ash">
+    <section className="rounded-2xl border border-line bg-panel px-3 pb-2.5 pt-3 sm:px-5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-[13px] text-ash">
         <h2 className="whitespace-nowrap text-[15px] font-semibold text-champagne">Who is climbing</h2>
-        <span className="hidden truncate sm:block">{tip}</span>
+        <span className="hidden min-w-0 flex-1 truncate xl:block">{tip}</span>
+        {right}
       </div>
 
-      <div className="relative mx-3 mt-3 h-[140px] sm:mx-4 sm:h-[168px]" onPointerLeave={() => setTip(TIP)}>
+      <div className="relative mx-3 mt-2 h-[84px] sm:mx-4 sm:h-[100px]" onPointerLeave={() => setTip(TIP)}>
         {/* the middle line: as many buys as sells */}
         <div className="absolute inset-x-[-14px] top-1/2 border-t border-dashed border-line" />
         {/* the graduated band */}

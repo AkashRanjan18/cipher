@@ -16,9 +16,9 @@ type Update = { date: string; title: string; text: string; href?: string };
 const UPDATES: Update[] = [
   {
     date: "29 Dec",
-    title: "Launches",
+    title: "Beads",
     text: "Every new Solana coin in three lanes: Just launched, Bonding and Graduation. Hundreds of coins, live, with one-tap paper buys and your own filters.",
-    href: "/launches",
+    href: "/beads",
   },
   {
     date: "29 Dec",
@@ -50,9 +50,9 @@ const UPDATES: Update[] = [
   },
   {
     date: "19 Dec",
-    title: "Beads and Discover",
-    text: "Coins nearing graduation and just graduated, with Axiom's safety defaults, and a page to find coins.",
-    href: "/beads",
+    title: "Discover",
+    text: "A page to find coins: trending, gainers and Cipher verified.",
+    href: "/discover",
   },
   {
     date: "19 Dec",

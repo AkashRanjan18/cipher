@@ -1,9 +1,7 @@
-import type { Metadata } from "next";
-import { Launches } from "@/components/launches/launches";
+import { redirect } from "next/navigation";
 
-/* The user's design of 29 Dec 2026, on Beads' live feed. Logic in components/launches and lib/launches. */
-export const metadata: Metadata = { title: "Launches — Cipher" };
-
+/* Launches was renamed Beads on 31 Dec 2026 and moved to /beads; old links
+   land there. */
 export default function LaunchesPage() {
-  return <Launches />;
+  redirect("/beads");
 }

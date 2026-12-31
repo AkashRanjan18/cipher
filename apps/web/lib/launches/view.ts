@@ -23,7 +23,7 @@ export type Lane = 0 | 1 | 2;
 export const LANES = [
   { col: "fresh", title: "Just launched", empty: "Waiting for the next launch…" },
   { col: "stretch", title: "Bonding", empty: "No coin is bonding right now." },
-  { col: "migrated", title: "Graduation", empty: "No graduations heard yet." },
+  { col: "migrated", title: "Migrated", empty: "No coin has migrated yet." },
 ] as const;
 
 export type SortKey = "new" | "prog" | "mc" | "vol" | "net" | "hold";
