@@ -184,7 +184,9 @@ export function ProfileHome() {
 
 /* ───────────────────────────── left: coins ───────────────────────────── */
 
-function CoinPanel() {
+/* Shared with the trading page (31 Dec 2026, the user): the same left panel
+   there. `onPick` opens a coin in place; `onCollapse` adds a close button. */
+export function CoinPanel({ onPick, onCollapse, className = "" }: { onPick?: (mint: string) => void; onCollapse?: () => void; className?: string } = {}) {
   const [tab, setTab] = useState<"tokens" | "leaders" | "feed">("tokens");
   const [lane, setLane] = useState<Lane>("trending");
   const pool = usePool();
@@ -205,7 +207,7 @@ function CoinPanel() {
   }, [lane, pool]);
 
   return (
-    <aside className="hidden min-h-0 flex-col rounded-2xl border border-line bg-panel lg:flex">
+    <aside className={`hidden min-h-0 flex-col rounded-2xl border border-line bg-panel lg:flex ${className}`}>
       <div className="flex items-center gap-1 border-b border-line px-3 py-2.5">
         {(
           [
@@ -218,6 +220,11 @@ function CoinPanel() {
             {t}
           </button>
         ))}
+        {onCollapse && (
+          <button onClick={onCollapse} aria-label="Close the coin list" title="Close" className="ml-auto grid size-7 place-items-center rounded-lg text-mute hover:text-champagne">
+            «
+          </button>
+        )}
       </div>
       {tab === "tokens" && (
         <>
@@ -239,7 +246,16 @@ function CoinPanel() {
               <Empty>No coins here right now.</Empty>
             ) : (
               rows.map((r) => (
-                <Link key={r.mint} href={`/trade?mint=${r.mint}`} className="flex items-center gap-3 rounded-xl px-2.5 py-2.5 hover:bg-white/[0.03]">
+                <Link
+                  key={r.mint}
+                  href={`/trade?mint=${r.mint}`}
+                  onClick={(e) => {
+                    if (!onPick || e.metaKey || e.ctrlKey) return;
+                    e.preventDefault();
+                    onPick(r.mint);
+                  }}
+                  className="flex items-center gap-3 rounded-xl px-2.5 py-2.5 hover:bg-white/[0.03]"
+                >
                   <CoinMark symbol={r.symbol} icon={r.icon} size={40} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-sans text-[15px] font-semibold text-champagne">{r.symbol}</div>

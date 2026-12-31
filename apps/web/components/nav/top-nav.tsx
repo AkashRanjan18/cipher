@@ -62,11 +62,6 @@ export function TopNav({ deck = false }: { deck?: boolean } = {}) {
             Home
           </Link>
         )}
-        {deck && (
-          <Link href="/trade" className={item(path.startsWith("/trade"))}>
-            Trade
-          </Link>
-        )}
         <Discover on={path.startsWith("/discover")} />
         <Link href="/beads" className={item(path.startsWith("/beads"))}>
           Beads

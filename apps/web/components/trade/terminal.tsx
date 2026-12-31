@@ -12,6 +12,7 @@ import { useTokenInfo } from "./use-token-info";
 import { SolPriceProvider, useSolPrices } from "./sol-prices";
 import { PriceChart } from "./price-chart";
 import { SidePanel } from "./side-panel";
+import { CoinPanel } from "@/components/home/profile-home";
 import { ChartHeader } from "./chart-header";
 import { TopNav } from "@/components/nav/top-nav";
 import { MarketSearch } from "./market-search";
@@ -156,9 +157,9 @@ function TerminalBody({
   const [lowerH, setLowerH] = useState(232);
   const dragging = useRef(false);
   const bodyRef = useRef<HTMLDivElement>(null);
-  /* Closed by default since 21 Dec 2026: the user's design has no market
-     list. The » in the coin card opens it. */
-  const [panelOpen, setPanelOpen] = useState(false);
+  /* Closed by default from 21 Dec 2026 until 31 Dec 2026. Open by itself whenever the page is opened (31 Dec 2026, the user):
+     the coin list on the left is there without pressing ». */
+  const [panelOpen, setPanelOpen] = useState(true);
   /* Bumped to reframe the chart from outside it — see PriceChart.resetSignal. */
   const [chartReset, setChartReset] = useState(0);
   /* Price or market cap. One constant multiplies the series; see denom.ts. */
@@ -1087,14 +1088,9 @@ function TerminalBody({
       >
         {panelOpen && (
           <div className="sticky top-0 flex h-[calc(100dvh-140px)] min-h-0 flex-col">
-            <SidePanel
-              majors={majors}
-              symbol={symbol}
-              onSelect={setSymbol}
-              split={split}
-              onSplit={setSplit}
-              onCollapse={() => setPanelOpen(false)}
-            />
+            {/* The home page's left panel, the same one (31 Dec 2026, the
+                user). SidePanel stays for the phone's market sheet. */}
+            <CoinPanel className="h-full" onPick={setSymbol} onCollapse={() => setPanelOpen(false)} />
           </div>
         )}
 
