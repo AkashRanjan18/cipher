@@ -40,6 +40,7 @@ import { logSay } from "@/lib/social/client";
 import { useLiveToken } from "@/lib/auth/use-live-token";
 import { poll } from "@/components/trade/poll";
 import { useLiveAccount } from "@/lib/live/use-live-account";
+import { HeaderMoney } from "@/components/nav/header-money";
 
 /**
  * The terminal shell.
@@ -1027,7 +1028,8 @@ function TerminalBody({
           it were painted UNDER the columns below. */}
       <header className="relative z-30 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-3 py-2 lg:grid lg:grid-cols-[minmax(max-content,1fr)_minmax(0,28rem)_minmax(max-content,1fr)] lg:gap-3">
         {/* Cipher, then Discover, Beads, Traders, Profile: components/nav/top-nav.tsx. */}
-        <TopNav deck={!phone} />
+        {/* The same bar as every other page (31 Dec 2026, the user). */}
+        <TopNav />
 
         {/* On a platform with more markets than fit a list, search is the
             primary navigation — so it takes the centre. */}
@@ -1037,7 +1039,7 @@ function TerminalBody({
         </div>
 
         <div className="flex items-center justify-end gap-2 lg:gap-3">
-          <Cash />
+          <HeaderMoney />
 
           <SettingsMenu />
 

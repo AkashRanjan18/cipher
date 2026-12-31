@@ -137,29 +137,11 @@ export function ProfileHome() {
       | undefined)?.address ?? null;
   const held = wallet && wallet !== "failed" ? wallet : null;
 
-  const cashBox = authenticated ? (
-    <div className="hidden items-center gap-2 lg:flex">
-      <div className="rounded-xl border border-line px-3 py-1.5 leading-tight">
-        <div className={`text-[13px] text-champagne ${NUM}`} data-private>
-          {held ? money(held.solUsd) : "…"} <span className="font-sans text-[12px] font-normal text-ash">cash</span>
-        </div>
-        <button onClick={() => setDialog("deposit")} disabled={!address} className="font-sans text-[12px] font-semibold text-action hover:brightness-125 disabled:opacity-40">
-          Deposit more
-        </button>
-      </div>
-      <div className="rounded-xl border border-line px-3 py-1.5 leading-tight">
-        <div className={`text-[13px] text-champagne ${NUM}`} data-private>
-          {held?.totalUsd != null ? money(held.totalUsd) : "…"}
-        </div>
-        <div className="font-sans text-[12px] text-ash">Portfolio</div>
-      </div>
-    </div>
-  ) : null;
 
   return (
     <div className="flex h-dvh flex-col">
       <div className="mx-auto flex w-full max-w-[1920px] min-h-0 flex-1 flex-col gap-3 p-2 sm:px-4 sm:pt-3">
-        <AppHeader right={cashBox} />
+        <AppHeader />
         <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
           <CoinPanel />
           <main className="min-h-0 overflow-y-auto rounded-2xl">

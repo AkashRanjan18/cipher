@@ -11,6 +11,7 @@ import { SOL_MINT } from "@/lib/chain/markets";
 import { MAJOR_MINTS } from "@/lib/discover/majors";
 import { displayCap, type TokenInfo } from "@/lib/chain/tokens";
 import { cipherVerified, merge, trending } from "@/lib/discover/rank";
+import { gainers, majorList, trendingNow } from "@/lib/discover/lists";
 import { breadth, FRAMES, line, matches, type Frame, type Line } from "@/lib/discover/view";
 import { compactUsd, pct, usd } from "@/lib/format";
 import { Table } from "./table";
@@ -19,8 +20,9 @@ type List = (typeof DISCOVER_LISTS)[number]["key"];
 
 const ABOUT: Record<List, string> = {
   top: "The coins trading the most dollars in the window you pick, largest first. Dollar coins, staked SOL and tokenised stocks left out.",
-  trending: "Most liquidity and most volume together, over 24 hours. Dollar coins, staked SOL and tokenised stocks left out.",
-  major: "SOL, BTC, ETH and the blue chips with a real Solana market, largest first.",
+  trending: "Busiest for their size in the window: real trading (wash loops taken out) as a share of market cap. At least $10K liquidity and enough trades to mean something.",
+  gainers: "Biggest price move up in the window, among coins with at least $10K liquidity and enough trades that the move is real.",
+  major: "SOL, BTC, ETH and the majors, plus every memecoin that clears the blue-chip bar: 30+ days old, $10M+ market cap, 10,000+ holders, verified, honestly traded. Largest first.",
   verified:
     "Jupiter-verified, no more can be minted, no wallet can be frozen, $100K+ liquidity, 1,000+ holders, real trading, top 10 under half.",
 };
@@ -48,11 +50,12 @@ function usePool() {
         .then((b: { tokens?: TokenInfo[] } | null) => b?.tokens ?? null)
         .catch(() => null);
     const load = async () => {
-      const [a, b] = await Promise.all([get("traded"), get("organic")]);
+      /* "new" too, so Trending and Gainers can find a coin hours old. */
+      const [a, b, c] = await Promise.all([get("traded"), get("organic"), get("new")]);
       if (!alive) return;
       /* A failed poll keeps the last good list on screen. */
-      if (!a && !b) return set((p) => ({ ...p, loaded: true, failed: p.tokens.length === 0 }));
-      set({ tokens: merge(a ?? [], b ?? []), loaded: true, failed: false, at: Date.now() });
+      if (!a && !b && !c) return set((p) => ({ ...p, loaded: true, failed: p.tokens.length === 0 }));
+      set({ tokens: merge(a ?? [], b ?? [], c ?? []), loaded: true, failed: false, at: Date.now() });
     };
     void load();
     const stop = poll(load, 20_000);
@@ -105,12 +108,18 @@ export function Discover() {
   const majors = useMajorTokens(list === "major");
 
   const ranked = useMemo(
-    () => ({ trending: trending(pool.tokens), verified: cipherVerified(pool.tokens) }),
-    [pool.tokens],
+    () => ({
+      /* Top keeps the old trending pool (liquidity and volume together),
+         re-ranked on volume in the window below. */
+      top: trending(pool.tokens),
+      trending: trendingNow(pool.tokens, frame),
+      gainers: gainers(pool.tokens, frame),
+      major: majorList(majors.tokens, pool.tokens),
+      verified: cipherVerified(pool.tokens),
+    }),
+    [pool.tokens, majors.tokens, frame],
   );
-  /* Top is the trending pool ranked on volume in the chosen window, so it
-     moves when the timeframe does. */
-  const source = list === "major" ? majors.tokens : list === "top" ? ranked.trending : ranked[list];
+  const source = ranked[list];
   const loading = list === "major" ? !majors.loaded : !pool.loaded;
   const at = list === "major" ? majors.at : pool.at;
 
@@ -120,9 +129,10 @@ export function Discover() {
     return all.filter((l) => matches(l.token, find));
   }, [source, frame, find, list]);
   const counts: Record<List, number | null> = {
-    top: pool.loaded ? ranked.trending.length : null,
+    top: pool.loaded ? ranked.top.length : null,
     trending: pool.loaded ? ranked.trending.length : null,
-    major: MAJOR_MINTS.length,
+    gainers: pool.loaded ? ranked.gainers.length : null,
+    major: majors.loaded ? ranked.major.length : null,
     verified: pool.loaded ? ranked.verified.length : null,
   };
 

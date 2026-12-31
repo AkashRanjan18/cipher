@@ -26,6 +26,7 @@ import { Logo } from "@/components/brand/logo";
 export const DISCOVER_LISTS = [
   { key: "top", label: "Top" },
   { key: "trending", label: "Trending" },
+  { key: "gainers", label: "Gainers" },
   { key: "major", label: "Major" },
   { key: "verified", label: "Cipher verified" },
 ] as const;

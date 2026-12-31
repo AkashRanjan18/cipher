@@ -5,6 +5,7 @@ import { TopNav } from "./top-nav";
 import { MarketSearch } from "@/components/trade/market-search";
 import { NotificationBell } from "@/components/auth/notification-bell";
 import { AccountMenu } from "@/components/auth/account-menu";
+import { HeaderMoney } from "./header-money";
 
 /**
  * The top bar for pages that are not the terminal: Cipher and the four places
@@ -26,6 +27,7 @@ export function AppHeader({ right }: { right?: React.ReactNode }) {
       </div>
       <div className="flex items-center justify-end gap-2 lg:gap-3">
         {right}
+        <HeaderMoney />
         <NotificationBell />
         <AccountMenu />
       </div>
