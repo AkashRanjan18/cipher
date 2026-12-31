@@ -54,7 +54,7 @@ export function Leaders() {
   const about = BOARDS.find((b) => b.key === board)!.about;
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[1320px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[1920px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
       <AppHeader />
 
       <div className="flex flex-wrap items-end justify-between gap-3 px-1 pt-3">

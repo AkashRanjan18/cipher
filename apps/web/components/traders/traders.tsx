@@ -10,7 +10,7 @@ import { FeedList, LeaderList } from "@/components/trade/rail";
  */
 export function Traders() {
   return (
-    <div className="mx-auto flex h-dvh w-full max-w-[1320px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
+    <div className="mx-auto flex h-dvh w-full max-w-[1920px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
       <AppHeader />
       <div className="px-1 pt-2">
         <h1 className="font-sans text-[22px] font-bold tracking-tight text-champagne">Traders</h1>

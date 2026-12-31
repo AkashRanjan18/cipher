@@ -17,7 +17,7 @@ export function AccountPage({ title, sub, children }: { title: string; sub?: Rea
       | { address: string }
       | undefined)?.address ?? null;
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[1320px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[1920px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
       <AppHeader />
       <main className="mx-auto flex w-full max-w-[760px] flex-col gap-4 py-4">
         <div>

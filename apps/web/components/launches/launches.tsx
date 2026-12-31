@@ -200,7 +200,7 @@ function LaunchesBody() {
 
   return (
     <div className="min-h-dvh pb-20 sm:pb-6">
-      <div className="mx-auto flex w-full max-w-[1720px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
+      <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
         <AppHeader />
 
         {/* The page title and the all-lanes search were removed on the

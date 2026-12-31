@@ -9,6 +9,7 @@ import { useTokenMeta } from "@/components/trade/use-token-meta";
 import { TraderProfile } from "@/components/people/trader-profile";
 import { fromProfile } from "@/lib/people/source";
 import { ReferralLevels } from "./referral-levels";
+import { AppHeader } from "@/components/nav/app-header";
 
 /**
  * A trader's public page.
@@ -64,7 +65,14 @@ export function ProfileView({ handle }: { handle: string }) {
             </button>
           </p>
         ) : (
-          <p className="text-ash">Loading…</p>
+          /* The shape of the profile, quietly, rather than a word. */
+          <div className="flex items-center gap-6 sm:gap-16" aria-label="Loading profile">
+            <span className="size-[92px] shrink-0 animate-pulse rounded-full bg-line sm:size-[150px]" />
+            <span className="flex flex-col gap-3">
+              <span className="h-5 w-40 animate-pulse rounded bg-line" />
+              <span className="h-4 w-56 animate-pulse rounded bg-line/60" />
+            </span>
+          </div>
         )}
       </Shell>
     );
@@ -100,16 +108,16 @@ export function ProfileView({ handle }: { handle: string }) {
   );
 }
 
+/* While loading or missing, the same frame as every page: the top bar and
+   the profile's width, so nothing jumps when it arrives. The old shell had
+   no top bar and a "Back to the terminal" link, and flashed for a moment on
+   every visit (31 Dec 2026, the user). */
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-dvh bg-ink px-4 py-6">
-      <div className="mx-auto flex max-w-2xl flex-col gap-4">
-        <Link href="/trade" className="self-start font-sans text-[12px] text-ash hover:text-champagne">
-          ← Back to the terminal
-        </Link>
-        {children}
-      </div>
-    </main>
+    <div className="mx-auto flex min-h-dvh w-full max-w-[1920px] flex-col gap-3 p-2 pb-16 sm:px-4 sm:pt-3">
+      <AppHeader />
+      <main className="mx-auto w-full max-w-[975px] px-3 pt-8 font-sans text-[14px] sm:px-6">{children}</main>
+    </div>
   );
 }
 

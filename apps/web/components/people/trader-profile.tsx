@@ -88,7 +88,7 @@ export function TraderProfile({
   );
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[1320px] flex-col gap-3 p-2 pb-16 sm:px-4 sm:pt-3">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[1920px] flex-col gap-3 p-2 pb-16 sm:px-4 sm:pt-3">
       <AppHeader />
 
       <main className="mx-auto w-full max-w-[975px]">

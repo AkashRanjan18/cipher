@@ -128,7 +128,7 @@ export function Discover() {
 
   return (
     <div className="min-h-dvh">
-      <div className="mx-auto flex w-full max-w-[1720px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
+      <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
         <AppHeader />
 
         <div className="flex flex-wrap items-end justify-between gap-2 px-1 pt-2">

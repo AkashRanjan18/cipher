@@ -136,7 +136,7 @@ export function HomeView() {
 
   return (
     <div className="min-h-dvh">
-      <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
+      <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
         <AppHeader />
 
         {/* ── hero: money on the left, Sana on the right ── */}
