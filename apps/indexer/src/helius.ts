@@ -13,6 +13,48 @@
  */
 import { keep } from "./keeper.ts";
 
+/*
+ * WHEN HELIUS IS SPENT, SOLANA'S OWN PUBLIC NODE (31 Dec 2026).
+ *
+ * The free Helius plan has a monthly allowance. On 19 Dec it ran out and
+ * Helius answered every read and every socket with 429 "max usage reached"
+ * for twelve days: no live prices, so new coins could not reach Final
+ * Stretch or stay in Migrated until Jupiter caught up, up to 19 minutes
+ * behind Axiom. Solana's public endpoint speaks the same JSON-RPC and the
+ * same accountSubscribe, free, at a lower rate limit. So:
+ *
+ *   a read that comes back "max usage reached" marks Helius spent and is
+ *   asked again of the public node at once;
+ *   the socket reads its URL on every dial, so the next redial goes public;
+ *   every ten minutes Helius is asked once, and when its allowance resets
+ *   the relay moves back.
+ */
+const PUBLIC_HTTP = "https://api.mainnet-beta.solana.com";
+const PUBLIC_WS = "wss://api.mainnet-beta.solana.com";
+let spent = false;
+export const heliusSpent = () => spent;
+const httpUrl = (key: string) => (spent || !key ? PUBLIC_HTTP : `https://mainnet.helius-rpc.com/?api-key=${key}`);
+const wsUrl = (key: string) => (spent || !key ? PUBLIC_WS : `wss://mainnet.helius-rpc.com/?api-key=${key}`);
+
+/** Ask Helius once whether it is serving; flips `spent` either way. */
+export async function probeHelius(key: string, log: (l: string) => void = () => {}): Promise<void> {
+  if (!key) return;
+  try {
+    const res = await fetch(`https://mainnet.helius-rpc.com/?api-key=${key}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getHealth" }),
+      signal: AbortSignal.timeout(8_000),
+    });
+    const text = await res.text();
+    const now = res.status === 429 && /max usage/i.test(text);
+    if (now !== spent) log(now ? "Helius allowance used up: using Solana's public node" : "Helius serving again: back on Helius");
+    spent = now;
+  } catch {
+    /* A network blip says nothing about the allowance. */
+  }
+}
+
 const MAX = 900; // Helius allows 1,000 subscriptions on one socket
 
 /*
@@ -48,11 +90,15 @@ const turn = (low: boolean) => new Promise<void>((r) => {
 export async function rpc<T = any>(apiKey: string, method: string, params: unknown[], low = false): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     await turn(low);
-    const res = await fetch(`https://mainnet.helius-rpc.com/?api-key=${apiKey}`, {
+    const res = await fetch(httpUrl(apiKey), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
     });
+    if (res.status === 429 && !spent && /max usage/i.test(await res.clone().text())) {
+      spent = true;
+      continue;
+    }
     if (res.status === 429 && attempt < 5) {
       await new Promise((r) => setTimeout(r, 250 * 2 ** attempt));
       continue;
@@ -133,7 +179,7 @@ export function connectHelius(
    */
   const line = keep({
     name: "helius",
-    url: `wss://mainnet.helius-rpc.com/?api-key=${apiKey}`,
+    url: () => wsUrl(apiKey),
     silentMs: 50_000,
     connectMs: 15_000,
     ping: { everyMs: 20_000, text: () => JSON.stringify({ jsonrpc: "2.0", id: 0, method: "slotUnsubscribe", params: [0] }) },

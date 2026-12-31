@@ -23,7 +23,8 @@
 
 export interface KeeperOptions {
   name: string;
-  url: string;
+  /** Read on every dial, so a line can move to another endpoint. */
+  url: string | (() => string);
   /** Called on every open: subscribe here (a new socket knows nothing). */
   onOpen: (send: (text: string) => boolean) => void;
   onMessage: (text: string) => void;
@@ -107,7 +108,7 @@ export function keep(o: KeeperOptions): Keeper {
     if (closed || ws) return;
     let sock: WebSocket;
     try {
-      sock = new WS(o.url);
+      sock = new WS(typeof o.url === "function" ? o.url() : o.url);
     } catch (e) {
       later(`could not dial (${(e as Error).message})`);
       return;

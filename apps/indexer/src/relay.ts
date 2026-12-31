@@ -27,7 +27,7 @@
  */
 import { createServer, type ServerResponse } from "node:http";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
-import { connectHelius, rpc, readMany } from "./helius.ts";
+import { connectHelius, probeHelius, rpc, readMany } from "./helius.ts";
 import { connectLaunches } from "./pumpportal.ts";
 import { connectSolUsd } from "./sol-usd.ts";
 import { Board } from "./board.ts";
@@ -139,6 +139,9 @@ setInterval(refreshLaunches, 5_000).unref();
 /* ---- what is known: the latest price of every watched mint, in SOL ---- */
 const latest = new Map<string, { sol: number; slot: number }>();
 
+/* Before the first dial, so a spent allowance goes public from the start. */
+await probeHelius(key, (l) => log(`[helius] ${l}`));
+setInterval(() => void probeHelius(key, (l) => log(`[helius] ${l}`)), 10 * 60_000).unref();
 const watcher = connectHelius(key, (u) => {
   const c = curves.onCurve(u.account, u.data, u.slot);
   if (c) return publish(c.mint, c.priceSol, c.slot);
