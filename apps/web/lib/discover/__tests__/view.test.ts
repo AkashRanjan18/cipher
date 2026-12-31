@@ -12,7 +12,7 @@ function coin(mint: string, over: Partial<TokenInfo> = {}): TokenInfo {
     holderCount: 100, liquidityUsd: 1000, priceUsd: 1, mcap: null, fdv: 1000, audit: null,
     lifecycle: "legacy", launchpad: null, graduatedAt: null, dev: null, createdAt: null,
     volume24hUsd: 500, traders24h: null, change24h: 10, icon: null,
-    windows: { "5m": null, "1h": win({ priceChangePct: -2, buyVolumeUsd: 30, sellVolumeUsd: 10, buys: 3, sells: 1 }), "4h": null, "24h": null },
+    windows: { "5m": null, "1h": win({ priceChangePct: -2, buyVolumeUsd: 30, sellVolumeUsd: 10, buys: 3, sells: 1 }), "6h": null, "24h": null },
     ...over,
   } as TokenInfo;
 }

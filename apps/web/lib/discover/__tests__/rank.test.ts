@@ -13,7 +13,7 @@ function coin(mint: string, over: Partial<TokenInfo> = {}): TokenInfo {
     audit: { mintAuthorityDisabled: true, freezeAuthorityDisabled: true, topHoldersPercentage: 20, devBalancePercentage: null, devMints: null },
     lifecycle: "legacy", launchpad: null, graduatedAt: null, dev: null, createdAt: null,
     volume24hUsd: 1_000_000, traders24h: null, change24h: 0, icon: null,
-    windows: { "5m": null, "1h": null, "4h": null, "24h": null },
+    windows: { "5m": null, "1h": null, "6h": null, "24h": null },
     ...over,
   } as TokenInfo;
 }

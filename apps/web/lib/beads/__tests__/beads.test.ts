@@ -34,7 +34,7 @@ const jup = (over: Partial<TokenInfo>): TokenInfo =>
     liquidityUsd: 1000, priceUsd: 0.00001, mcap: 10_000, fdv: 10_000, audit: null, lifecycle: "bonding",
     launchpad: "pump.fun", graduatedAt: null, dev: null, createdAt: "2026-12-18T00:00:00Z",
     volume24hUsd: null, traders24h: null, change24h: null, icon: null,
-    windows: { "5m": null, "1h": null, "4h": null, "24h": null },
+    windows: { "5m": null, "1h": null, "6h": null, "24h": null },
     ...over,
   }) as TokenInfo;
 
@@ -102,7 +102,7 @@ test("activity comes from the longest window that has trades in it", () => {
   });
   const c = columns({
     ...base,
-    jupiter: { m: jup({ mint: "m", launchpad: "letsbonk.fun", windows: { "5m": w(3, 30), "1h": w(9, 90), "4h": null, "24h": null } }) },
+    jupiter: { m: jup({ mint: "m", launchpad: "letsbonk.fun", windows: { "5m": w(3, 30), "1h": w(9, 90), "6h": null, "24h": null } }) },
   });
   assert.equal(c.fresh[0].window, "1h");
   assert.equal(c.fresh[0].buys, 9);

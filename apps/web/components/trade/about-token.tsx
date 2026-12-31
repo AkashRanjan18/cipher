@@ -32,7 +32,7 @@ import { compactUsd, pct } from "@/lib/format";
 const LABEL: Record<WindowKey, string> = {
   "5m": "5M",
   "1h": "1H",
-  "4h": "4H",
+  "6h": "6H",
   "24h": "1D",
 };
 

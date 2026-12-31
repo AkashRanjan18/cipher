@@ -44,11 +44,11 @@ export const MIN_LIQUIDITY = 10_000;
 
 /* Trades a window needs before its figures mean anything. Fewer than this and
    one wallet can paint the whole picture. */
-export const MIN_TRADES: Record<WindowKey, number> = { "5m": 20, "1h": 50, "4h": 100, "24h": 200 };
+export const MIN_TRADES: Record<WindowKey, number> = { "5m": 20, "1h": 50, "6h": 120, "24h": 200 };
 
 /* Organic dollars a window needs for Trending: honest buying and selling,
    with wash loops taken out by Jupiter's own scoring. */
-export const MIN_ORGANIC: Record<WindowKey, number> = { "5m": 2_000, "1h": 10_000, "4h": 25_000, "24h": 50_000 };
+export const MIN_ORGANIC: Record<WindowKey, number> = { "5m": 2_000, "1h": 10_000, "6h": 30_000, "24h": 50_000 };
 
 /**
  * TRENDING = HOW BUSY A COIN IS FOR ITS SIZE, in the window, counting only

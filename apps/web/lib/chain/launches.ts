@@ -54,7 +54,7 @@ export function fromRelay(r: RelayLaunch): TokenInfo & { warnings: string[] } {
     traders24h: null,
     change24h: null,
     icon: null,
-    windows: { "5m": null, "1h": null, "4h": null, "24h": null },
+    windows: { "5m": null, "1h": null, "6h": null, "24h": null },
     warnings: [UNCHECKED],
   } as TokenInfo & { warnings: string[] };
 }

@@ -19,7 +19,7 @@ function coin(mint: string, over: Partial<TokenInfo> = {}, h1: Partial<TokenWind
     holderCount: 500, liquidityUsd: 50_000, priceUsd: 0.01, mcap: null, fdv: 500_000,
     audit: null, lifecycle: "graduated", launchpad: null, graduatedAt: null, dev: null, createdAt: null,
     volume24hUsd: 100_000, traders24h: null, change24h: 0, icon: null,
-    windows: { "5m": null, "1h": h1 === null ? null : win(h1), "4h": null, "24h": null },
+    windows: { "5m": null, "1h": h1 === null ? null : win(h1), "6h": null, "24h": null },
     ...over,
   } as TokenInfo;
 }

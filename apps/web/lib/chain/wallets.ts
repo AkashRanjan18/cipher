@@ -36,12 +36,8 @@ import type { WindowKey } from "./tokens.ts";
 const GECKO_WINDOW: Record<WindowKey, string | null> = {
   "5m": "m5",
   "1h": "h1",
-  /*
-   * NOTHING REPORTS FOUR HOURS. Jupiter has 5m/1h/6h/24h, DexScreener has
-   * m5/h1/h6/h24, GeckoTerminal has m5/m15/m30/h1/h6/h24. Three feeds, three
-   * different granularities, no four-hour window between them.
-   */
-  "4h": null,
+  /* 6h, as Jupiter reports it: no feed has a four-hour window. */
+  "6h": "h6",
   "24h": "h24",
 };
 

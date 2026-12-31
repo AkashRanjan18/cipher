@@ -9,8 +9,8 @@ import type { TokenInfo, WindowKey } from "../chain/tokens.ts";
  * the coin now and do not have a window.
  */
 
-export type Frame = WindowKey; // "5m" | "1h" | "4h" | "24h"
-export const FRAMES: Frame[] = ["5m", "1h", "4h", "24h"];
+export type Frame = WindowKey; // "5m" | "1h" | "6h" | "24h"
+export const FRAMES: Frame[] = ["5m", "1h", "6h", "24h"];
 
 export interface Line {
   token: TokenInfo;
