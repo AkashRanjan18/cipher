@@ -6,6 +6,9 @@ import { usePrivy } from "@privy-io/react-auth";
 import { useLiveToken } from "@/lib/auth/use-live-token";
 import { fetchMe, fetchProfile, follow, saveMe, type Me, type PublicProfile } from "@/lib/social/client";
 import { useTokenMeta } from "@/components/trade/use-token-meta";
+import { usePosts } from "@/components/social/posts";
+import type { TraderPost } from "@/lib/people/types";
+import { compactUsd } from "@/lib/format";
 import { TraderProfile } from "@/components/people/trader-profile";
 import { fromProfile } from "@/lib/people/source";
 import { ReferralLevels } from "./referral-levels";
@@ -29,6 +32,8 @@ export function ProfileView({ handle }: { handle: string }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const meta = useTokenMeta(data && data !== "missing" ? data.trades.map((t) => t.mint) : []);
+  /* What they wrote (Post), shown first in their Posts grid. */
+  const written = usePosts({ handle });
 
   /* Did the last load fail? A server error left this page on "Loading…" for
      good; it now says so and offers the retry. */
@@ -87,7 +92,20 @@ export function ProfileView({ handle }: { handle: string }) {
 
   /* The same page a demo trader gets (components/people), fed from the
      server's sums. Your own page adds your settings under the numbers. */
-  const trader = fromProfile(data, (m) => meta[m]?.symbol ?? `${m.slice(0, 4)}…`);
+  const built = fromProfile(data, (m) => meta[m]?.symbol ?? `${m.slice(0, 4)}…`);
+  const own: TraderPost[] = Array.isArray(written)
+    ? written.map((p) => ({
+        id: `post-${p.id}`,
+        kind: "thought",
+        caption: p.symbol ? `${p.body}\n\n$${p.symbol}${p.capUsd != null ? ` at ${compactUsd(p.capUsd)} MC` : ""}` : p.body,
+        agoMin: Math.max(0, Math.round((Date.now() - p.at) / 60_000)),
+        pinned: p.pinned,
+        likes: null,
+        comments: null,
+      }))
+    : [];
+  /* Pinned first (theirs, then the profit line), then newest. */
+  const trader = { ...built, posts: [...own.filter((p) => p.pinned), ...built.posts.filter((p) => p.pinned), ...own.filter((p) => !p.pinned), ...built.posts.filter((p) => !p.pinned)] };
   return (
     <TraderProfile
       t={trader}

@@ -12,6 +12,7 @@ import { DepositDialog } from "@/components/live/deposit-dialog";
 import { WithdrawDialog } from "@/components/account/withdraw-dialog";
 import { RewardsDialog } from "@/components/account/rewards-dialog";
 import { TradeRow } from "@/components/social/trade-row";
+import { PostBox, PostList, usePosts } from "@/components/social/posts";
 import { poll } from "@/components/trade/poll";
 import { useTokenMeta } from "@/components/trade/use-token-meta";
 import { useLiveToken } from "@/lib/auth/use-live-token";
@@ -121,6 +122,8 @@ const moveOf = (n: number | null) => (n == null ? null : { text: pct(n), cls: n 
 export function ProfileHome() {
   const { ready, authenticated, user } = usePrivy();
   const { open: openLogin } = useLoginModal();
+  /* Bumped by the Post button: opens the Posts tab with the box focused. */
+  const [write, setWrite] = useState(0);
   const liveToken = useLiveToken();
   const wallet = useWallet(authenticated);
   const [me, setMe] = useState<Me | null>(null);
@@ -145,14 +148,14 @@ export function ProfileHome() {
         <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
           <CoinPanel />
           <main className="min-h-0 overflow-y-auto rounded-2xl">
-            <ProfileTop ready={ready} authenticated={authenticated} me={me} name={user?.google?.name ?? null} onLogin={openLogin} onRewards={() => setDialog("rewards")} />
+            <ProfileTop ready={ready} authenticated={authenticated} me={me} name={user?.google?.name ?? null} onLogin={openLogin} onRewards={() => setDialog("rewards")} onPost={() => setWrite((n) => n + 1)} />
             <div className="mt-4 grid gap-4 border-t border-line pt-4 xl:grid-cols-2">
               <div className="flex flex-col gap-3">
                 <PortfolioValue held={held} authenticated={authenticated} />
                 <Cash held={held} authenticated={authenticated} address={address} onDeposit={() => setDialog("deposit")} onWithdraw={() => setDialog("withdraw")} onLogin={openLogin} />
                 <Positions held={held} authenticated={authenticated} />
               </div>
-              <Activity authenticated={authenticated} handle={me?.profile.handle ?? null} />
+              <Activity authenticated={authenticated} handle={me?.profile.handle ?? null} write={write} />
             </div>
           </main>
         </div>
@@ -325,16 +328,32 @@ function EveryoneFeed() {
       .then((r) => set(r ?? "failed"));
   }, [liveToken]);
   const meta = useTokenMeta(trades && trades !== "failed" ? trades.map((t) => t.mint) : []);
+  /* Posts sit in the feed beside trades, by time: what people did and what
+     they said about it, in one stream. Trades are unix seconds, posts ms. */
+  const posts = usePosts({});
+  const written = Array.isArray(posts) ? posts : [];
+  const stream = [
+    ...(trades && trades !== "failed" ? trades.slice(0, 40).map((t) => ({ at: t.ts, trade: t, post: null })) : []),
+    ...written.map((p) => ({ at: Math.floor(p.at / 1000), trade: null, post: p })),
+  ].sort((a, b) => b.at - a.at);
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-      {trades == null ? (
+      {trades == null && posts === null ? (
         <Empty>Loading the feed…</Empty>
-      ) : trades === "failed" ? (
+      ) : trades === "failed" && written.length === 0 ? (
         <Empty>Couldn&apos;t load the feed.</Empty>
-      ) : trades.length === 0 ? (
-        <Empty>No trades yet.</Empty>
+      ) : stream.length === 0 ? (
+        <Empty>No trades or posts yet.</Empty>
       ) : (
-        trades.slice(0, 40).map((t) => <TradeRow key={t.id} t={t} meta={meta[t.mint]} now={now} use="link" />)
+        stream.map((x) =>
+          x.trade ? (
+            <TradeRow key={`t${x.trade.id}`} t={x.trade} meta={meta[x.trade.mint]} now={now} use="link" />
+          ) : (
+            <div key={`p${x.post!.id}`} className="px-1">
+              <PostList posts={[x.post!]} />
+            </div>
+          ),
+        )
       )}
     </div>
   );
@@ -349,6 +368,7 @@ function ProfileTop({
   name,
   onLogin,
   onRewards,
+  onPost,
 }: {
   ready: boolean;
   authenticated: boolean;
@@ -356,6 +376,7 @@ function ProfileTop({
   name: string | null;
   onLogin: () => void;
   onRewards: () => void;
+  onPost: () => void;
 }) {
   const handle = me?.profile.handle ?? null;
   /* What everyone else sees on your public profile: your display name, else
@@ -382,6 +403,9 @@ function ProfileTop({
           <Count n={s?.followers} label="Followers" />
           {authenticated ? (
             <div className="flex items-center gap-2">
+              <button onClick={onPost} className="rounded-xl bg-[#f8f9fc] px-4 py-2 font-sans text-[14px] font-semibold text-[#121317] hover:bg-white">
+                Post
+              </button>
               {handle && (
                 <Link href={`/u/${handle}`} className="rounded-xl border border-line px-4 py-2 font-sans text-[14px] font-semibold text-champagne hover:border-ash">
                   View profile
@@ -515,9 +539,15 @@ function Positions({ held, authenticated }: { held: WalletBalance | null; authen
 
 /* ───────────────────────────── main: activity ───────────────────────────── */
 
-function Activity({ authenticated, handle }: { authenticated: boolean; handle: string | null }) {
+function Activity({ authenticated, handle, write }: { authenticated: boolean; handle: string | null; write: number }) {
   const liveToken = useLiveToken();
-  const [tab, setTab] = useState<"feed" | "tx">("feed");
+  /* Posts first: it is the one place on home where you write. */
+  const [tab, setTab] = useState<"posts" | "feed" | "tx">("posts");
+  const [bump, setBump] = useState(0);
+  const posts = usePosts({ handle: handle ?? "__none__" }, bump);
+  useEffect(() => {
+    if (write > 0) setTab("posts");
+  }, [write]);
   const [trades, setTrades] = useState<PublicTrade[] | null>(null);
   const [txs, setTxs] = useState<HistoryItem[] | null>(null);
   const [now, setNow] = useState<number | null>(null);
@@ -542,6 +572,7 @@ function Activity({ authenticated, handle }: { authenticated: boolean; handle: s
       <div className="flex items-center gap-1 border-b border-line px-3 py-2.5">
         {(
           [
+            ["posts", "Posts"],
             ["feed", "Feed"],
             ["tx", "Transactions"],
           ] as const
@@ -551,7 +582,16 @@ function Activity({ authenticated, handle }: { authenticated: boolean; handle: s
           </button>
         ))}
       </div>
-      {!authenticated ? (
+      {tab === "posts" ? (
+        <div className="p-3">
+          <PostBox key={write} autoFocus={write > 0} onPosted={() => setBump((n) => n + 1)} />
+          {authenticated && (
+            <div className="mt-1 px-1">
+              <PostList posts={handle ? posts : []} mine={handle} onChanged={() => setBump((n) => n + 1)} empty="Your posts show here, on your profile, and in the feed." />
+            </div>
+          )}
+        </div>
+      ) : !authenticated ? (
         <Empty>No activity yet</Empty>
       ) : tab === "feed" ? (
         trades == null ? (

@@ -31,6 +31,7 @@ import { SettingsMenu } from "./settings-menu";
 import { TokenTabs } from "./token-tabs";
 import { Ticket } from "./ticket";
 import { AboutToken } from "./about-token";
+import { CoinPosts } from "./coin-posts";
 import { Positions } from "./positions";
 import { factor, scaleCandles, supplyOf, type Denom } from "@/lib/chain/denom";
 import { browserZone } from "@/lib/tz";
@@ -1062,6 +1063,7 @@ function TerminalBody({
             <>
               <Ticket price={last} symbol={symbol} market={market.base} depthUsd={depth} marketCap={marketCap} />
               {onChain && <AboutToken token={token} symbol={market.base} name={market.name} />}
+              {onChain && <CoinPosts mint={symbol} symbol={market.base} price={last} />}
             </>
           }
           positions={<Positions />}
@@ -1119,6 +1121,7 @@ function TerminalBody({
           <Ticket price={last} symbol={symbol} market={market.base} depthUsd={depth} marketCap={marketCap} />
           <AccountCard mint={onChain ? symbol : null} coin={market.base} price={last} />
           {onChain && <AboutToken token={token} symbol={market.base} name={market.name} />}
+          {onChain && <CoinPosts mint={symbol} symbol={market.base} price={last} />}
         </aside>
       </div>
       )}
