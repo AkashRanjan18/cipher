@@ -34,7 +34,7 @@ const BOARDS: { key: Board; label: string; about: string }[] = [
     label: "Win rate",
     about: `Ranked on the share of closed trades that made money. ${MIN_TRADES_FOR_RATE} closed trades to qualify.`,
   },
-  { key: "copiers", label: "Made copiers", about: "Ranked on what copying them made other people. You cannot fake that." },
+  { key: "copiers", label: "Made backers", about: "Ranked on what copying them made other people. You cannot fake that." },
 ];
 
 function rank(list: Trader[], board: Board): Trader[] {
@@ -106,7 +106,7 @@ export function Leaders() {
                     <span>Trader</span>
                     <span className="text-right">Earned</span>
                     <span className="pl-3">Win rate</span>
-                    <span className="text-right">Made copiers</span>
+                    <span className="text-right">Made backers</span>
                     <span>Profit line</span>
                     <span />
                   </div>
@@ -177,7 +177,7 @@ function Podium({ t, place, board, onCopy }: { t: Trader; place: number; board: 
           <dd className={`${NUM} text-[13px] text-champagne`}>{t.trades ? `${Math.round(winRate(t))}%` : "—"}</dd>
         </div>
         <div>
-          <dt>Copiers</dt>
+          <dt>Backers</dt>
           <dd className={`${NUM} text-[13px] text-champagne`}>{t.copiers ?? "—"}</dd>
         </div>
         <div>

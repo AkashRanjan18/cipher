@@ -55,7 +55,7 @@ export function Social() {
             <Link href="/traders" aria-label="Open Leaders" className="m-shot relative block aspect-[2200/1840] overflow-hidden rounded-lg border border-(--n-line) sm:rounded-2xl">
               <Image
                 src="/landing/social-profile.jpg"
-                alt="A Cipher trader profile: posts, followers, profit and copiers"
+                alt="A Cipher trader profile: posts, followers, profit and backers"
                 fill
                 sizes="(min-width: 1360px) 700px, 94vw"
                 className="object-cover"

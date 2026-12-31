@@ -140,12 +140,12 @@ export function TraderProfile({
             sub={t.trades ? `${t.wins} of ${t.trades} trades` : "no closed trades"}
           />
           <Stat
-            label="Copiers"
+            label="Backers"
             value={t.copiers === null ? "—" : t.copiers.toLocaleString("en-US")}
             sub={t.copiers ? "copying right now" : undefined}
           />
           <Stat
-            label="Earned for copiers"
+            label="Earned for backers"
             value={signed(t.madeCopiersUsd)}
             cls={tone(t.madeCopiersUsd)}
             sub={t.feesEarnedUsd ? `${signed(t.feesEarnedUsd).slice(1)} in fees to ${t.handle}` : undefined}

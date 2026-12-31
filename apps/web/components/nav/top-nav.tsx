@@ -21,7 +21,10 @@ import { Logo } from "@/components/brand/logo";
  * one weight and the browser would fake a bold on it.
  */
 
+/* Top, then Trending, first (31 Dec 2026, the user); Major and Cipher
+   verified kept after them. */
 export const DISCOVER_LISTS = [
+  { key: "top", label: "Top" },
   { key: "trending", label: "Trending" },
   { key: "major", label: "Major" },
   { key: "verified", label: "Cipher verified" },
@@ -52,6 +55,13 @@ export function TopNav({ deck = false }: { deck?: boolean } = {}) {
         <Logo bold className={deck ? "h-[26px] w-auto" : "h-[24px] w-auto"} />
       </Link>
       <nav className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
+        {/* Logged in, Home sits right of the logo and goes to the same
+            place: the profile home with the coin panel (31 Dec 2026, the user). */}
+        {authenticated && (
+          <Link href="/home" className={item(path === "/home")}>
+            Home
+          </Link>
+        )}
         {deck && (
           <Link href="/trade" className={item(path.startsWith("/trade"))}>
             Trade
@@ -62,7 +72,7 @@ export function TopNav({ deck = false }: { deck?: boolean } = {}) {
           Beads
         </Link>
         <Link href="/traders" className={item(path.startsWith("/traders"))}>
-          Leaders
+          Leaderboard
         </Link>
         <Profile on={path.startsWith("/u/")} />
       </nav>

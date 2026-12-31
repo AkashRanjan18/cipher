@@ -507,7 +507,7 @@ function TopLeaders({ traders, demo }: { traders: ReturnType<typeof useTraders>[
           ))}
         </div>
       ) : top.length === 0 ? (
-        <p className="px-4 pb-4 font-sans text-[12.5px] text-ash">No leaders yet. The first trader to make their copiers money tops this list.</p>
+        <p className="px-4 pb-4 font-sans text-[12.5px] text-ash">No leaders yet. The first trader to make their backers money tops this list.</p>
       ) : (
         <ul className="border-t border-hairline">
           {top.map((t, i) => (

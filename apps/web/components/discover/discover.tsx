@@ -18,6 +18,7 @@ import { Table } from "./table";
 type List = (typeof DISCOVER_LISTS)[number]["key"];
 
 const ABOUT: Record<List, string> = {
+  top: "The coins trading the most dollars in the window you pick, largest first. Dollar coins, staked SOL and tokenised stocks left out.",
   trending: "Most liquidity and most volume together, over 24 hours. Dollar coins, staked SOL and tokenised stocks left out.",
   major: "SOL, BTC, ETH and the blue chips with a real Solana market, largest first.",
   verified:
@@ -32,9 +33,8 @@ const ABOUT: Record<List, string> = {
  *   toolbar     the three lists · the timeframe · a filter
  *   table       components/discover/table.tsx
  *
- * Centred in a 1320px column. Full-width on a 2560px screen is a table whose
- * eye has to travel a metre from the name to the Trade button; this is the
- * width where every column still has room and nothing is stretched.
+ * As wide as Beads (1720px), so the table fills the page the way the
+ * trenches screens do (31 Dec 2026, the user).
  */
 
 /** Jupiter's top traded and top organic coins, ~200, through /api/discover's shared cache. */
@@ -97,7 +97,7 @@ export function Discover() {
   const q = useSearchParams();
   const router = useRouter();
   const asked = q?.get("list");
-  const list: List = DISCOVER_LISTS.some((l) => l.key === asked) ? (asked as List) : "trending";
+  const list: List = DISCOVER_LISTS.some((l) => l.key === asked) ? (asked as List) : "top";
   const [frame, setFrame] = useState<Frame>("24h");
   const [find, setFind] = useState("");
 
@@ -108,15 +108,19 @@ export function Discover() {
     () => ({ trending: trending(pool.tokens), verified: cipherVerified(pool.tokens) }),
     [pool.tokens],
   );
-  const source = list === "major" ? majors.tokens : ranked[list];
+  /* Top is the trending pool ranked on volume in the chosen window, so it
+     moves when the timeframe does. */
+  const source = list === "major" ? majors.tokens : list === "top" ? ranked.trending : ranked[list];
   const loading = list === "major" ? !majors.loaded : !pool.loaded;
   const at = list === "major" ? majors.at : pool.at;
 
-  const lines = useMemo(
-    () => source.map((t, i) => line(t, i + 1, frame)).filter((l) => matches(l.token, find)),
-    [source, frame, find],
-  );
+  const lines = useMemo(() => {
+    let all = source.map((t, i) => line(t, i + 1, frame));
+    if (list === "top") all = all.sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0)).map((l, i) => ({ ...l, rank: i + 1 }));
+    return all.filter((l) => matches(l.token, find));
+  }, [source, frame, find, list]);
   const counts: Record<List, number | null> = {
+    top: pool.loaded ? ranked.trending.length : null,
     trending: pool.loaded ? ranked.trending.length : null,
     major: MAJOR_MINTS.length,
     verified: pool.loaded ? ranked.verified.length : null,
@@ -124,7 +128,7 @@ export function Discover() {
 
   return (
     <div className="min-h-dvh">
-      <div className="mx-auto flex w-full max-w-[1320px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
+      <div className="mx-auto flex w-full max-w-[1720px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
         <AppHeader />
 
         <div className="flex flex-wrap items-end justify-between gap-2 px-1 pt-2">

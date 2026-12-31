@@ -25,7 +25,7 @@ import { compact, compactUsd, pct, usd } from "@/lib/format";
 /* One grid for the header and every row, so columns cannot drift. The phone
    gets three columns and a second line under the coin instead. */
 const GRID =
-  "grid items-center gap-3 px-4 grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[1.75rem_minmax(12rem,1.7fr)_6.5rem_5rem_5.5rem_5.5rem_5.5rem_7.5rem_6.5rem_5.25rem] xl:grid-cols-[1.75rem_minmax(14rem,1.7fr)_7rem_5.5rem_6rem_6rem_6rem_8rem_4.5rem_7rem_5.5rem]";
+  "grid items-center gap-3 px-4 grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[1.75rem_minmax(12rem,1.7fr)_6.5rem_5rem_5.5rem_5.5rem_5.5rem_7.5rem_7.5rem_5.25rem] xl:grid-cols-[1.75rem_minmax(16rem,2fr)_7.5rem_6rem_6.5rem_6.5rem_6.5rem_9rem_5rem_8rem_5.5rem]";
 
 const HEADS: { key: SortKey; label: string; cls?: string }[] = [
   { key: "rank", label: "#" },
@@ -90,14 +90,14 @@ function Row({ l, now }: { l: Line; now: number }) {
       tabIndex={0}
       onClick={() => router.push(href)}
       onKeyDown={(e) => e.key === "Enter" && router.push(href)}
-      className={`${GRID} cursor-pointer border-b border-hairline py-3 font-sans text-[13px] tabular-nums transition-colors last:border-b-0 hover:bg-panel`}
+      className={`${GRID} cursor-pointer border-b border-hairline py-3.5 font-sans text-[13px] tabular-nums transition-colors last:border-b-0 hover:bg-panel`}
     >
       <span className="hidden text-[12px] text-mute md:block">{l.rank}</span>
 
       {/* Coin. On a phone the market figures ride under the name. */}
       <span className="flex min-w-0 items-center gap-3">
         <span className="relative shrink-0">
-          <CoinMark symbol={t.symbol} icon={t.icon} size={38} />
+          <CoinMark symbol={t.symbol} icon={t.icon} size={44} />
           {t.verified && (
             <span title="Verified by Jupiter" className="absolute -bottom-0.5 -right-0.5 grid h-3.5 w-3.5 place-items-center rounded-full bg-action text-[8px] font-bold text-white ring-2 ring-ink">
               ✓
@@ -174,9 +174,11 @@ function Pressure({ l }: { l: Line }) {
 }
 
 /**
- * Two facts, each a pill. Top 10: what share of the supply ten wallets hold
- * (red over 30%). Safe / Risk: whether more can be minted or any wallet
- * frozen. An unknown is never shown as safe.
+ * Two facts, each a symbol and its figure, the way the trenches screens show
+ * them (31 Dec 2026, the user). Person with a star: the share of supply ten
+ * wallets hold (red over 30%). Shield: whether more can be minted or any
+ * wallet frozen; a tick when neither, a cross when either. An unknown is
+ * never shown as safe. The words are in each tooltip.
  */
 function Safety({ l }: { l: Line }) {
   const a = l.token.audit;
@@ -184,16 +186,28 @@ function Safety({ l }: { l: Line }) {
   const locked = a?.mintAuthorityDisabled === true && a?.freezeAuthorityDisabled === true;
   const risks = [a?.mintAuthorityDisabled !== true && "more can be minted", a?.freezeAuthorityDisabled !== true && "wallets can be frozen"].filter(Boolean).join(", ");
   return (
-    <span className="flex flex-wrap items-center gap-1 text-[10.5px] font-semibold">
+    <span className="flex flex-wrap items-center gap-1 text-[11.5px] font-medium">
       {top !== null && (
-        <span title="Share of supply held by the 10 largest wallets" className={`rounded px-1.5 py-0.5 ${top > 30 ? "bg-down/15 text-down" : "bg-up/10 text-up"}`}>
-          T10 {top.toFixed(0)}%
+        <span title={`Top 10 wallets hold ${top.toFixed(0)}% of the supply`} className={`flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${top > 30 ? "border-down/40 text-down" : "border-up/30 text-up"}`}>
+          <Glyph d="M7 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM2 14c0-2.6 2.2-4.2 5-4.2 1 0 1.9.2 2.6.5M12.5 9.5l.7 1.4 1.5.2-1.1 1 .3 1.5-1.4-.7-1.4.7.3-1.5-1.1-1 1.5-.2Z" />
+          {top.toFixed(0)}%
         </span>
       )}
-      <span title={locked ? "No more can be minted and no wallet can be frozen" : risks} className={`rounded px-1.5 py-0.5 ${locked ? "bg-up/10 text-up" : "bg-id-coral/15 text-id-coral"}`}>
-        {locked ? "Safe" : "Risk"}
+      <span
+        title={locked ? "Safe: no more can be minted and no wallet can be frozen" : `Risk: ${risks}`}
+        className={`flex items-center rounded-md border px-1.5 py-0.5 ${locked ? "border-up/30 text-up" : "border-down/40 text-down"}`}
+      >
+        <Glyph d={locked ? "M8 1.5 2.5 3.5v4c0 3.3 2.3 5.9 5.5 7 3.2-1.1 5.5-3.7 5.5-7v-4ZM5.5 8l1.8 1.8L10.7 6.4" : "M8 1.5 2.5 3.5v4c0 3.3 2.3 5.9 5.5 7 3.2-1.1 5.5-3.7 5.5-7v-4ZM6 6l4 4M10 6l-4 4"} />
       </span>
     </span>
+  );
+}
+
+function Glyph({ d }: { d: string }) {
+  return (
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={d} />
+    </svg>
   );
 }
 
