@@ -20,6 +20,12 @@ import type { Lifecycle } from "@/lib/chain/tokens";
 
 export const dynamic = "force-dynamic";
 
+/* Vercel's edge answers repeat polls for a few seconds instead of running
+   this function for every visitor (31 Dec 2026: every public list was a
+   cache MISS, so each poll from each person was a function run). Display
+   lists only; nothing a trade is priced from is cached. */
+const edge = (feed: string) => ({ "Vercel-CDN-Cache-Control": `s-maxage=${feed === "new" ? 5 : 15}, stale-while-revalidate=30` });
+
 const STAGES: Lifecycle[] = ["bonding", "graduated", "legacy"];
 
 export async function GET(request: Request) {
@@ -70,7 +76,7 @@ export async function GET(request: Request) {
        * from THIS response, not from one they might make later.
        */
       tokens: tokens.map((t) => ({ ...t, warnings: launchRisks(t) })),
-    });
+    }, { headers: edge(feed) });
   } catch (e) {
     console.error("[cipher] discover failed:", e);
     return NextResponse.json({ error: "token feed unavailable" }, { status: 502 });

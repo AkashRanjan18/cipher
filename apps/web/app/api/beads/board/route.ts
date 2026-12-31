@@ -37,6 +37,12 @@ import {
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
+/* Vercel's edge answers repeat polls for a few seconds instead of running
+   this function for every visitor (31 Dec 2026: every public list was a
+   cache MISS, so each poll from each person was a function run). Display
+   lists only; nothing a trade is priced from is cached. */
+const EDGE = { "Vercel-CDN-Cache-Control": "s-maxage=3, stale-while-revalidate=10" };
+
 const GEMS = "https://datapi.jup.ag/v1/pools/gems";
 
 /* Axiom's defaults, in the board's own filter names. */
@@ -69,7 +75,7 @@ export async function GET() {
       stretch: read(raw.aboutToGraduate),
       /* A graduated coin's curve is finished by definition. */
       migrated: read(raw.graduated).map((t) => ({ ...t, bonding: 1 })),
-    });
+    }, { headers: EDGE });
   } catch {
     return NextResponse.json({ error: "board unavailable" }, { status: 502 });
   }
