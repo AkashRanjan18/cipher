@@ -367,7 +367,7 @@ function ProfileTop({
     <section>
       {/* The cover: plain for now, the slot a picture of their own goes in. */}
       <div className="h-[150px] rounded-2xl border border-line bg-panel" />
-      <div className="-mt-12 flex flex-wrap items-end justify-between gap-4 px-2">
+      <div className="relative z-10 -mt-12 flex flex-wrap items-end justify-between gap-4 px-2">
         <div className="flex items-end gap-4">
           <div className="rounded-full bg-ground p-1.5">
             <Avatar who={handle ?? "you"} size={92} />
