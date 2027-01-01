@@ -230,13 +230,13 @@ function LaunchesBody() {
             ) : (
               s.watch.length > 0 && (
                 <button onClick={() => setOnlyWatched(true)} className={PILL}>
-                  Show only watched, {s.watch.length}
+                  Show only watched
                 </button>
               )
             )}
             {s.hidden.length > 0 && (
               <button onClick={() => update((p) => ({ ...p, hidden: [] }))} className={PILL}>
-                Bring back {s.hidden.length} hidden
+                Bring back hidden
               </button>
             )}
           </div>

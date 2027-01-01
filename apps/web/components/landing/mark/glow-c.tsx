@@ -28,9 +28,9 @@ import { GlowGL } from "./glow-gl";
    so the dots get their own width. A zero-length segment with a round cap is
    a dot — the logo's trick. */
 const ARCS =
-  "M 410.9 357.2 A 320 320 0 0 1 970.8 241.2 " +
-  "M 401.2 467.9 A 320 320 0 0 0 932.5 679.3";
-const DOTS = "M 401.2 412.1 h .01 M 970.8 638.8 h .01";
+  "M 403.9 389.9 A 320 320 0 0 1 970.8 241.2 " +
+  "M 400.4 456.7 A 320 320 0 0 0 948.6 663.9";
+const DOTS = "M 400.4 423.3 h .01 M 970.8 638.8 h .01";
 const C = `${ARCS} ${DOTS}`;
 
 export function GlowC() {

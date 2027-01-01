@@ -95,7 +95,7 @@ export function IndicatorPicker({ onClose }: { onClose: () => void }) {
                   tab === t && !q ? "bg-raised text-champagne" : "text-ash hover:text-champagne"
                 }`}
               >
-                {t === "on" ? `On chart${prefs.studies.length ? ` · ${prefs.studies.length}` : ""}` : t === "all" ? "All" : t}
+                {t === "on" ? "On chart" : t === "all" ? "All" : t}
               </button>
             ))}
           </nav>

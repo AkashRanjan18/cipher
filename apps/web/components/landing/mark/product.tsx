@@ -19,26 +19,26 @@ import { useEffect, useRef, useState } from "react";
  * proof. Retake both from a real leader once there is one.
  */
 const VIEWS = [
-  { name: "Terminal", src: "/landing/terminal-2.jpg", href: "/trade", say: "Chart, ticket, holders and Sana on one screen." },
+  { name: "Terminal", src: "/landing/terminal-2.jpg", href: "/trade", say: "Chart, order ticket, holders and the Sana prompt bar on one screen." },
   {
     name: "Social",
     src: "/landing/social.jpg",
     href: "/traders",
-    say: "Every trader's page: their wins, losses and notes as posts. Shown with demo traders.",
+    say: "A profile for every trader: performance, positions and posts. Shown with demo traders.",
   },
   {
     name: "Copy trading",
     src: "/landing/copy.jpg",
     href: "/traders",
-    say: "Pick an amount per trade and a loss to stop at. Shown with demo traders; copied trades are coming soon.",
+    say: "Set a size per trade and a loss limit. Shown with demo traders; copy execution launches soon.",
   },
   {
     name: "Discover",
     src: "/landing/discover.jpg",
     href: "/discover",
-    say: "What is trending, what is major, what is verified.",
+    say: "Trending, top gainers, majors and verified tokens.",
   },
-  { name: "Beads", src: "/landing/beads.jpg", href: "/beads", say: "Every launch, from its first second to graduation." },
+  { name: "Beads", src: "/landing/beads.jpg", href: "/beads", say: "Every new launch, from its first second to graduation." },
 ];
 
 export function Product() {
@@ -71,11 +71,11 @@ export function Product() {
 
   const v = VIEWS[i];
   return (
-    <section id="product" className="overflow-hidden px-5 pb-24 pt-8 sm:px-10 lg:pb-32">
-      <div className="mx-auto max-w-[1280px]">
+    <section id="product" className="overflow-hidden px-5 pb-14 pt-4 sm:px-10 lg:pb-20">
+      <div className="mx-auto max-w-[1080px]">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
           <div>
-            <h2 className="text-[clamp(32px,3.9vw,54px)] leading-[1.04] tracking-[-0.035em]">Built for people who trade.</h2>
+            <h2 className="text-[clamp(30px,3.4vw,48px)] leading-[1.04] tracking-[-0.035em]">Built for active traders.</h2>
             <p className="mt-4 text-[16.5px] text-(--soft)">{v.say}</p>
           </div>
           <div className="flex flex-wrap gap-1" role="group" aria-label="Screens">

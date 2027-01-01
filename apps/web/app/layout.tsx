@@ -68,8 +68,10 @@ const head = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Cipher",
-  description: "From thoughts to trade.",
+  metadataBase: new URL("https://cipherlabs.trade"),
+  title: "Cipher | Prompt trading and copy trading on Solana",
+  description:
+    "Trade any Solana token in plain English. Follow proven traders, copy their moves, and verify every fill onchain.",
   /* Opened from an iPhone's Home Screen: full screen, no Safari bars. */
   appleWebApp: { capable: true, title: "Cipher", statusBarStyle: "black-translucent" },
 };

@@ -211,7 +211,7 @@ export function Trade() {
             </span>
           </label>
           <p className="mt-3 text-[13px] text-[#a9b7dc] lg:absolute lg:left-0 lg:top-full">
-            {own === null ? "This bar works. Try typing your own order." : "Nothing is placed from this page."}
+            {own === null ? "Live preview. Type your own order to try it." : "Preview only. No order is placed from this page."}
           </p>
         </div>
 
@@ -255,12 +255,12 @@ export function Trade() {
             <Position flow={flow} coin={coin} entry={coin?.price ?? null} />
           )}
           <p className="mt-2.5 flex justify-between gap-3 text-[12.5px] text-(--n-mute) lg:absolute lg:inset-x-0 lg:top-full">
-            <span>Example at {flow.coin.symbol}&rsquo;s live price</span>
+            <span>Preview at {flow.coin.symbol}&rsquo;s live price</span>
             <Link
               href={sayHref({ sentence: flow.say.trim(), mint: flow.coin.mint })}
               className="font-medium text-white hover:underline"
             >
-              Take it to the terminal
+              Open in terminal
             </Link>
           </p>
         </div>

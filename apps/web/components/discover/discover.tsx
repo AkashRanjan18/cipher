@@ -117,45 +117,45 @@ export function Discover() {
     if (list === "top") all = all.sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0)).map((l, i) => ({ ...l, rank: i + 1 }));
     return all.filter((l) => matches(l.token, find));
   }, [source, frame, find, list]);
-  const counts: Record<List, number | null> = {
-    top: pool.loaded ? ranked.top.length : null,
-    trending: pool.loaded ? ranked.trending.length : null,
-    gainers: pool.loaded ? ranked.gainers.length : null,
-    major: majors.loaded ? ranked.major.length : null,
-    verified: pool.loaded ? ranked.verified.length : null,
-  };
 
   return (
     <div className="min-h-dvh">
       <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-3 p-2 sm:px-4 sm:pt-3">
         <AppHeader />
 
-        {/* Toolbar: what to look at, over what window, narrowed by what. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex w-full rounded-xl border border-line bg-panel p-1 sm:w-auto">
+        {/* Toolbar, laid out like the trenches screens (2 Jan 2027, the
+            user's reference): the chain, the lists as plain words (no
+            symbols, the user), then the windows as one pill, filter on the right. */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-1">
+          {/* Cipher is Solana only, so this is a label, not a menu. */}
+          <span className="flex h-10 items-center gap-2 rounded-full border border-line px-3.5 font-sans text-[15px] font-semibold text-champagne">
+            <img src="/coins/SOL.png" alt="" width={20} height={20} className="rounded-full" />
+            SOL
+          </span>
+
+          <nav className="no-scrollbar flex min-w-0 items-center gap-5 overflow-x-auto">
             {DISCOVER_LISTS.map((l) => (
               <button
                 key={l.key}
                 onClick={() => router.replace(`/discover?list=${l.key}`, { scroll: false })}
                 aria-pressed={list === l.key}
-                className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-sans text-[15px] font-semibold transition-colors ${
-                  list === l.key ? "bg-line text-champagne" : "text-ash hover:text-champagne"
+                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap font-sans text-[18px] transition-colors ${
+                  list === l.key ? "font-bold text-champagne" : "font-semibold text-mute hover:text-ash"
                 }`}
               >
                 {l.label}
-                {counts[l.key] !== null && <span className="text-[12.5px] font-medium text-mute">{counts[l.key]}</span>}
               </button>
             ))}
-          </div>
+          </nav>
 
-          <div className="flex rounded-xl border border-line bg-panel p-1">
+          <div className="flex h-10 items-center rounded-full border border-line p-1">
             {FRAMES.map((f) => (
               <button
                 key={f}
                 onClick={() => setFrame(f)}
                 aria-pressed={frame === f}
-                className={`rounded-lg px-2.5 py-1.5 font-sans text-[14px] font-semibold transition-colors ${
-                  frame === f ? "bg-line text-champagne" : "text-ash hover:text-champagne"
+                className={`h-full rounded-full px-4 font-sans text-[15px] transition-colors ${
+                  frame === f ? "bg-line font-bold text-champagne" : "font-medium text-mute hover:text-ash"
                 }`}
               >
                 {f}
@@ -163,16 +163,19 @@ export function Discover() {
             ))}
           </div>
 
-          <input
-            value={find}
-            onChange={(e) => setFind(e.target.value)}
-            placeholder="Filter by name or address"
-            className="h-[38px] min-w-0 flex-1 rounded-xl border border-line bg-panel px-3 font-sans text-[15px] text-champagne outline-none placeholder:text-mute focus:border-action sm:ml-auto sm:w-64 sm:flex-none"
-          />
-          <Updated at={at} failed={pool.failed && list !== "major"} />
+          <div className="ml-auto flex items-center gap-4">
+            <input
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              placeholder="Filter by name or address"
+              className="h-10 w-full min-w-0 rounded-full border border-line bg-transparent px-4 font-sans text-[15px] text-champagne outline-none placeholder:text-mute focus:border-action sm:w-64"
+            />
+            <Updated at={at} failed={pool.failed && list !== "major"} />
+          </div>
         </div>
 
         <Table
+          frame={frame}
           lines={lines}
           loading={loading}
           empty={find ? `Nothing in this list matches “${find}”.` : pool.failed ? "Couldn’t reach the token feed. Trying again." : "No coin passes this list’s rules right now."}

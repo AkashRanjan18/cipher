@@ -54,7 +54,7 @@ export function LandingSections() {
 function Screen({ id, children }: { id: string; children: React.ReactNode }) {
   return (
     <section id={id} className="home-frame scroll-mt-12">
-      <div className="mx-auto max-w-[1280px] border-t border-(--line) px-6 py-20 sm:px-10 lg:py-32">{children}</div>
+      <div className="mx-auto max-w-[1280px] border-t border-(--line) px-6 py-14 sm:px-10 lg:py-20">{children}</div>
     </section>
   );
 }
@@ -278,17 +278,17 @@ export function Costs({ calculator }: { calculator?: React.ReactNode }) {
     ["Over $100", "1%"],
   ];
   const qa: [string, string][] = [
-    ["What can I trade?", "Any coin on Solana: brand-new launches still on their bonding curve, graduated coins, and established tokens like SOL, BONK and JUP."],
-    ["What if my sentence is unclear?", "Cipher asks before it does anything. If something can\u2019t be done, it refuses and tells you why."],
-    ["Do stops work if I close the tab?", "Yes. With real money, Jupiter\u2019s trigger service holds them in your own vault and fires them whether or not cipher is open."],
-    ["Does it work on my phone?", "Yes, in your phone\u2019s browser. Add it to your Home Screen and it opens like an app, with the same account as your desktop."],
+    ["What can I trade?", "Any Solana token: new launches on their bonding curve, graduated tokens, and established assets such as SOL, JUP and BONK."],
+    ["What happens if an order is unclear?", "Cipher asks for clarification before acting. If an order cannot be executed, it is declined with the reason."],
+    ["Do stop losses execute when I am offline?", "Yes. Live stops and targets are held by Jupiter\u2019s trigger service in your own vault and execute whether or not Cipher is open."],
+    ["Is there a mobile app?", "Cipher runs in your phone\u2019s browser. Add it to your Home Screen for an app-like experience, on the same account as desktop."],
   ];
   return (
     <Screen id="fees">
       <div className="grid gap-16 lg:grid-cols-2 lg:gap-20">
         <div>
-          <H2>One simple fee.</H2>
-          <Body className="mt-5">Taken from the amount, so $500 spends $500 in total.</Body>
+          <H2>Transparent pricing.</H2>
+          <Body className="mt-5">The fee is included in your order amount. A $500 order costs $500 in total.</Body>
           {calculator}
           <dl className="mt-9 border-t border-(--line)">
             {bands.map(([a, b]) => (
@@ -302,18 +302,18 @@ export function Costs({ calculator }: { calculator?: React.ReactNode }) {
 
         <div>
           {/* Rewards and FAQs are the homepage nav's own stops (29 Dec 2026). */}
-          <h3 id="rewards" className="scroll-mt-24 text-[clamp(26px,2.7vw,36px)] font-normal leading-[1.1] tracking-[-0.03em]">Bring a friend. You both win.</h3>
+          <h3 id="rewards" className="scroll-mt-24 text-[clamp(26px,2.7vw,36px)] font-normal leading-[1.1] tracking-[-0.03em]">Referrals and rewards.</h3>
           <p className="mt-5 text-[16.5px] leading-[1.6] text-(--soft)">
-            They pay <b className="font-medium text-white">{pct(REFERRAL_DISCOUNT)} less</b> on every trade. You earn{" "}
-            <b className="font-medium text-white">{pct(LEVEL_SHARES[0])} of the fees they pay</b>, for as long as they trade.
-            Your link is on your profile.
+            Referred traders receive <b className="font-medium text-white">{pct(REFERRAL_DISCOUNT)} off</b> every trade. You
+            earn <b className="font-medium text-white">{pct(LEVEL_SHARES[0])} of their fees</b> for as long as they trade.
+            Your referral link is on your profile.
           </p>
           {/* The rewards pool (the user's call, 29 Dec 2026). cipher: nothing
               scores accounts or pays this out yet; build both before the
               first payout is due. */}
           <p className="mt-5 text-[16.5px] leading-[1.6] text-(--soft)">
-            <b className="font-medium text-white">10% of Cipher&apos;s revenue</b> goes to the best accounts on Cipher, judged on
-            their trades and on their posts and the engagement they earn.
+            <b className="font-medium text-white">10% of platform revenue</b> is distributed to Cipher&apos;s top accounts, based on
+            trading performance and community engagement.
           </p>
           <div id="faq" className="mt-10 scroll-mt-24 border-t border-(--line)">
             {qa.map(([q, a]) => (
@@ -336,7 +336,7 @@ export function Costs({ calculator }: { calculator?: React.ReactNode }) {
 
 /* ── the way in, and the footer ────────────────────────────────────────── */
 
-export function Closing({ title = "From thoughts to trade." }: { title?: string }) {
+export function Closing({ title = "From thoughts to trade." }: { title?: React.ReactNode }) {
   const links: [string, string][] = [
     ["Terminal", "/trade"],
     ["Discover", "/discover"],
@@ -346,15 +346,15 @@ export function Closing({ title = "From thoughts to trade." }: { title?: string 
   ];
   return (
     <section className="home-frame">
-      <div className="mx-auto max-w-[1280px] border-t border-(--line) px-6 pb-9 pt-20 sm:px-10">
+      <div className="mx-auto max-w-[1280px] border-t border-(--line) px-6 pb-9 pt-14 sm:px-10">
         <div className="flex flex-wrap items-end justify-between gap-8">
-          <h2 className="text-balance text-[clamp(42px,5.7vw,84px)] font-light leading-[1] tracking-[-0.05em]">{title}</h2>
+          <h2 className="text-balance text-[clamp(34px,4vw,56px)] font-light leading-[1] tracking-[-0.045em]">{title}</h2>
           <Btn href="/trade" solid>
             Launch terminal
           </Btn>
         </div>
-        <footer className="mt-16 flex flex-wrap items-baseline justify-between gap-x-10 gap-y-5 border-t border-(--line) pt-7 text-[13.5px] text-(--soft)">
-          <p>© 2026 Cipher. Memecoins can go to zero. Nothing here is financial advice.</p>
+        <footer className="mt-12 flex flex-wrap items-baseline justify-between gap-x-10 gap-y-5 border-t border-(--line) pt-7 text-[13.5px] text-(--soft)">
+          <p>© 2027 Cipher Labs. Digital assets are volatile and can lose all value. Nothing on this site is financial advice.</p>
           <nav className="flex flex-wrap gap-x-6 gap-y-2">
             {links.map(([t, h]) => (
               <Link key={t} href={h} className="hover:text-white">

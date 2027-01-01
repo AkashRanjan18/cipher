@@ -166,7 +166,7 @@ interface Row {
  */
 const ROWS_WINDOW_MS = 20_000;
 
-function rows(mint: string, jupInterval: string, count: number, toMs?: number): Promise<Row[]> {
+export function rows(mint: string, jupInterval: string, count: number, toMs?: number): Promise<Row[]> {
   return fresh(`rows:${mint}:${jupInterval}:${count}:${toMs ?? "now"}`, ROWS_WINDOW_MS, () =>
     loadRows(mint, jupInterval, count, toMs),
   );

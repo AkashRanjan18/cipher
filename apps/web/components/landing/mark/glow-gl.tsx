@@ -105,13 +105,14 @@ void main() {
    The whole C is turned 8.4 degrees to the left so the right dot sits
    straight below the end of the top arm: mirror angles, -38.4 and 38.4. */
 /* 2 Jan 2027, the user: the gaps between the dots and the arms were too
-   wide. Each gap is now 10 degrees instead of 16; the arms grow to 126.6
-   degrees each to take up the space, so every rule above still holds. */
+   wide. Each gap is now 6 degrees (16, then 10, then 6 at the user's word
+   "even closer"); the arms grow to 132.6 degrees each to take up the space,
+   so every rule above still holds. */
 const ARCS: [number, number][] = [
-  [-165.0, -38.4],
-  [48.4, 175.0],
+  [-171.0, -38.4],
+  [44.4, 177.0],
 ];
-const DOTS = [-175.0, 38.4];
+const DOTS = [-177.0, 38.4];
 const N = 24;
 
 /* STILL (31 Dec 2026, the user: "for a while stop moving C and let's make it

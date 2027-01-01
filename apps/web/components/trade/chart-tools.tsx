@@ -29,7 +29,6 @@ export function ChartTools({
 }) {
   const prefs = useChartPrefs();
   const style = STYLES.find((s) => s.id === prefs.style) ?? STYLES[0];
-  const count = prefs.studies.length;
   const [picking, setPicking] = useState(false);
 
   /*
@@ -73,7 +72,6 @@ export function ChartTools({
       >
         <span className="font-serif text-[16px] italic leading-none text-ash">ƒ<span className="text-[11px]">x</span></span>
         Indicators
-        {count > 0 && <span className="text-[12px] text-mute">{count}</span>}
       </button>
       {picking && <IndicatorPicker onClose={() => setPicking(false)} />}
     </div>

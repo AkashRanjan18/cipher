@@ -23,10 +23,10 @@ const LOW = 0.5;
 const Y = (m: number) => 18 + ((TOP - m) / (TOP - LOW)) * (H - 36);
 
 const PARTS: { from: number; title: string; body: string }[] = [
-  { from: 0, title: "You say it once.", body: "The buy fills. The stop and the target go in with it." },
-  { from: 0.15, title: "It dips. You do nothing.", body: "Down 12%. Your stop is at 20%, so you are still in." },
-  { from: 0.36, title: "It doubles. Half is sold.", body: "$196 is back in your account, and half the coins are still yours." },
-  { from: 0.77, title: "It crashes. You are out.", body: "The stop sells the rest. The price keeps falling without you." },
+  { from: 0, title: "One order.", body: "The buy fills. The stop loss and the take-profit are placed with it." },
+  { from: 0.15, title: "A drawdown. No action needed.", body: "Down 12%. The stop sits at 20%, so the position stays open." },
+  { from: 0.36, title: "Target hit. Half is sold.", body: "$196 returns to your balance. The other half stays in the position." },
+  { from: 0.77, title: "The reversal. You are out.", body: "The stop loss sells the remainder before the price falls further." },
 ];
 
 export function Story() {
@@ -65,7 +65,7 @@ export function Story() {
   const up = now.profit >= 0;
 
   return (
-    <section id="story" ref={track} className="relative h-[330svh] scroll-mt-0 border-t border-(--line)">
+    <section id="story" ref={track} className="relative h-[220svh] scroll-mt-0 border-t border-(--line)">
       <div className="sticky top-0 flex h-[100svh] flex-col justify-center overflow-hidden px-5 pb-5 pt-[76px] sm:px-10">
         <div className="mx-auto grid w-full max-w-[1280px] gap-5 lg:grid-cols-[0.8fr_1.2fr] lg:items-center lg:gap-16">
           <div>
@@ -140,7 +140,7 @@ export function Story() {
               />
             </dl>
             <p className="mt-4 text-[12.5px] leading-relaxed text-(--soft)">
-              A drawn example, with real fees. Real coins can fall faster than a stop can sell, and then it fills lower.
+              Illustrative example with actual fees. In fast markets a stop can fill below its trigger price.
             </p>
           </div>
         </div>

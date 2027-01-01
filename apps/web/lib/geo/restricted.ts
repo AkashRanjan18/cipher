@@ -72,6 +72,9 @@ const OPEN_PREFIXES = [
   "/_next",
   "/favicon",
   "/opengraph-image",
+  /* For search engines: they must read these from anywhere. */
+  "/sitemap.xml",
+  "/robots.txt",
 ] as const;
 
 export function isOpenPath(pathname: string): boolean {

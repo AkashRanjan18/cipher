@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { MAJOR_MINTS } from "@/lib/discover/majors";
 import { price, pct } from "@/lib/format";
+import { Spark, useSparks } from "@/components/discover/spark";
 
 /**
  * The price row under the hero: real prices for the majors
@@ -48,6 +49,10 @@ export function Ticker() {
     };
   }, []);
 
+  /* The day's price line beside each coin (2 Jan 2027, the user: "that up
+     and down thing"), from the same route as Discover's row charts. */
+  const spark = useSparks(coins.map((c) => c.mint), "24h");
+
   return (
     <div className="home-tape-wrap relative h-[76px] overflow-hidden">
       {coins.length > 0 && (
@@ -74,6 +79,7 @@ export function Ticker() {
                       )}
                     </span>
                   </span>
+                  <Spark data={spark(c.mint)} up={c.change} width={64} height={26} />
                 </a>
               ))}
             </div>

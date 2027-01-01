@@ -47,8 +47,8 @@ export function TradesTab({ t, meta }: { t: Trader; meta: Meta }) {
         <div className="-mb-px flex gap-5 overflow-x-auto">
           {(
             [
-              ["positions", `Positions (${t.positions.length})`],
-              ["closed", `Closed (${t.closed.length})`],
+              ["positions", "Positions"],
+              ["closed", "Closed"],
               ["timeline", "Timeline"],
               ["tx", "Transactions"],
             ] as const

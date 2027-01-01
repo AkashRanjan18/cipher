@@ -3,12 +3,12 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { AuthButton } from "@/components/auth/auth-button";
 import { Logo } from "@/components/brand/logo";
-import { Closing, Costs, Live, Trust } from "../sections";
+import { Closing, Costs } from "../sections";
 import { Ticker } from "../ticker";
 import { FeeSlider } from "./fee-slider";
 import { GlowC } from "./glow-c";
+import { CopyTrading } from "./copy-trading";
 import { Product } from "./product";
-import { Social } from "./social";
 import { Story } from "./story";
 import { Trade } from "./trade";
 import "./mark.css";
@@ -21,12 +21,15 @@ import "./mark.css";
  * and reverses "nothing moves" on this screen.
  *
  *   1. the glowing C, the headline inside it, two buttons
- *   2. live prices, then a prompt bar anyone can type in (trade.tsx)
- *   3. the real screens (product.tsx)
- *   4. one sentence followed from buy to exit as you scroll (story.tsx)
- *   5. the launch board, live
- *   6. safety and copy trading
- *   7. fees you can work out yourself (fee-slider.tsx), referrals, questions
+ *   2. a prompt bar anyone can type in (trade.tsx)
+ *   3. what Cipher is, in six lines
+ *   4. copy trading (copy-trading.tsx)
+ *   5. fees you can work out yourself (fee-slider.tsx), referrals, questions
+ *
+ * Five screens in all (2 Jan 2027, the user: the page was twelve). The real
+ * screens, the scrolling story and the live launch board were cut for
+ * length; the user then asked for the screens (product.tsx) and the story
+ * (story.tsx) back, so those two returned, tightened.
  *
  * No user counts, volumes, awards or quotes: cipher has none yet.
  */
@@ -47,7 +50,7 @@ export function MarkHome() {
           <div className="relative flex flex-1 flex-col items-center px-5">
           <div className="relative z-10 flex flex-1 flex-col items-center justify-center pb-[4svh] pt-[72px]">
             <p className="mb-[18px] text-[12px] uppercase tracking-[0.18em] text-[#9cc2ff] sm:text-[15px]">
-              Prompt · Copy · Onchain
+              Prompt trading · Copy trading · Solana
             </p>
             <h1 className="text-[clamp(46px,12vw,80px)] font-medium leading-[0.98] tracking-[-0.0272em] text-white lg:text-[clamp(64px,min(5.4vw,9svh),96px)]">
               From thoughts
@@ -55,7 +58,7 @@ export function MarkHome() {
               to trade.
             </h1>
             <p className="mt-6 max-w-[280px] text-pretty text-[14px] leading-[1.45] tracking-[0.012em] text-[#c3cee6] sm:max-w-[500px] sm:text-[17.5px]">
-              Trade meme coins in plain words. Follow traders, read why they trade, copy them, and check every real fill onchain.
+              Trade any Solana token in plain English. Follow proven traders, copy their moves, and verify every fill onchain.
             </p>
             {/* One button, under the paragraph (31 Dec 2026): Explore traders
                 is gone from here; the nav's Copy trading leads there. */}
@@ -73,22 +76,31 @@ export function MarkHome() {
             <Ticker />
           </div>
         </section>
-        <section id="orders" className="mx-auto max-w-[1440px] scroll-mt-20 px-5 pb-16 pt-20 sm:px-10 sm:max-lg:max-w-[560px] lg:pb-28 lg:pt-28">
-          <h2 className="mb-9 text-balance text-[clamp(32px,3.9vw,54px)] font-normal leading-[1.04] tracking-[-0.035em] lg:mb-24">
-            Type an order. See what Cipher does with it.
+        <section id="orders" className="mx-auto max-w-[1440px] scroll-mt-20 px-5 pb-14 pt-16 sm:px-10 sm:max-lg:max-w-[560px] lg:pb-20 lg:pt-20">
+          <h2 className="mb-9 text-balance text-[clamp(32px,3.9vw,54px)] font-normal leading-[1.04] tracking-[-0.035em] lg:mb-14">
+            Describe the trade. Cipher places it.
           </h2>
           <Trade />
         </section>
-        <Facts />
+        {/* Back on the user's word (2 Jan 2027): the screens, with the
+            trading chart, and the trade followed up and down. */}
         <Product />
-        <Social />
         <Story />
-        <Live />
-        <Trust />
+        <Facts />
+        <CopyTrading />
         <Costs calculator={<FeeSlider />} />
       </main>
       <div className="m-close relative isolate overflow-hidden">
-        <Closing title="Say your first trade." />
+        {/* "Cipher" as the drawn logo, its C the symbol and bold
+            (2 Jan 2027, the user). */}
+        <Closing
+          title={
+            <>
+              Start trading on{" "}
+              <Logo bold className="inline-block h-[0.74em] w-auto translate-y-[0.02em] align-baseline" />
+            </>
+          }
+        />
       </div>
     </div>
   );
@@ -133,22 +145,29 @@ function Nav() {
   );
 }
 
-/* What the sections around it show but do not say. */
+/* What Cipher is, in six lines (2 Jan 2027): replaces the four facts and
+   the trust section. Label, then one sentence, the way trading products
+   write it: short, plain, no first person. */
 function Facts() {
   const facts: [string, string][] = [
-    ["1 sentence", "The buy, the stop and the targets, placed together."],
-    ["24/7", "Real-money stops and targets fire with your tab closed. $10 minimum each."],
-    ["Your keys", "Cipher never holds your coins."],
-    ["$0 to start", "Practise with paper money. No sign-up."],
+    ["One-line orders", "Entry, stop loss and take-profit targets, placed together from a single sentence."],
+    ["Always on", "Live stops and targets execute with your browser closed. $10 minimum per order."],
+    ["Self-custody", "Your keys, your coins. Cipher never holds or moves your funds."],
+    ["Checked before you buy", "Holder concentration, developer wallet and mint and freeze authority on every token."],
+    ["Every trade on record", "The order text is stored beside its transaction signature on Solana."],
+    ["Paper trading", "Start with $10,000 in paper money. No sign-up required."],
   ];
   return (
-    <section id="about" className="mx-auto grid max-w-[1280px] scroll-mt-20 grid-cols-2 gap-x-8 gap-y-9 px-6 py-14 sm:px-10 lg:grid-cols-4 lg:py-16">
-      {facts.map(([a, b]) => (
-        <div key={a}>
-          <p className="text-[28px] font-medium tracking-[-0.035em] sm:text-[38px] text-(--ice)">{a}</p>
-          <p className="mt-2 text-[14.5px] leading-normal text-(--soft)">{b}</p>
-        </div>
-      ))}
+    <section id="about" className="home-frame scroll-mt-20">
+      {/* Each in its own rounded card (2 Jan 2027, the user). */}
+      <div className="mx-auto grid max-w-[1280px] gap-4 border-t border-(--line) px-6 py-14 sm:grid-cols-2 sm:px-10 lg:grid-cols-3 lg:gap-5 lg:py-20">
+        {facts.map(([a, b]) => (
+          <div key={a} className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 lg:p-7">
+            <p className="text-[12.5px] font-medium uppercase tracking-[0.16em] text-[#9cc2ff]">{a}</p>
+            <p className="mt-3 max-w-[360px] text-[16.5px] leading-[1.5] text-(--ice)">{b}</p>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
