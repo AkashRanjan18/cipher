@@ -260,3 +260,7 @@ dl + .m-arrow {
 @media (prefers-reduced-motion: reduce) {
   .m-part, .m-fill { transition: none; }
 }
+
+/* The Ladder example's four cards (ladder-result.tsx): the terminal's own
+   cards, drawn smaller so the stack stays near the height of one row. */
+.m-ladder .pnl { --size: 300px; }

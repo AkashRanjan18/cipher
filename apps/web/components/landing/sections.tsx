@@ -346,7 +346,7 @@ export function Closing({ title = "From thoughts to trade.", stage }: { title?: 
   ];
   return (
     <section className="home-frame">
-      <div className="mx-auto max-w-[1280px] border-t border-(--line) px-6 pb-9 pt-14 sm:px-10">
+      <div className={`mx-auto max-w-[1280px] border-t border-(--line) px-6 pb-9 ${stage ? "pt-6" : "pt-14"} sm:px-10`}>
         {stage ?? (
         <div className="flex flex-wrap items-end justify-between gap-8">
           <h2 className="text-balance text-[clamp(34px,4vw,56px)] font-light leading-[1] tracking-[-0.045em]">{title}</h2>

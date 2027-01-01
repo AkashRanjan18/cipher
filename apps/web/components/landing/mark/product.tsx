@@ -34,11 +34,11 @@ const VIEWS = [
   },
   {
     name: "Discover",
-    src: "/landing/discover.jpg",
+    src: "/landing/discover-2.jpg",
     href: "/discover",
-    say: "Trending, top gainers, majors and verified tokens.",
+    say: "Trending, top gainers, majors and verified tokens, each with its live chart.",
   },
-  { name: "Beads", src: "/landing/beads.jpg", href: "/beads", say: "Every new launch, from its first second to graduation." },
+  { name: "Beads", src: "/landing/beads-2.jpg", href: "/beads", say: "Every new launch, from its first second to graduation." },
 ];
 
 export function Product() {

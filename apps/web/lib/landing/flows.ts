@@ -29,18 +29,6 @@ const SOL = { symbol: "SOL", mint: "So11111111111111111111111111111111111111112"
 
 export const FLOWS: Flow[] = [
   {
-    name: "Limit buy",
-    say: "buy $300 of WIF if it drops 10%, stop at -15%",
-    orders: [
-      { label: "BUY", value: "$300 of WIF" },
-      { label: "WHEN", value: "it reaches {limit}" },
-      { label: "STOP", value: "sell 100% if it falls 15% below your entry" },
-    ],
-    coin: { symbol: "WIF", mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm" },
-    usd: 300,
-    dropPct: 10,
-  },
-  {
     name: "Ladder",
     say: "buy $1000 of SOL, sell 25% at 2x, 25% at 3x, stop the rest at -15%",
     orders: [
@@ -51,6 +39,18 @@ export const FLOWS: Flow[] = [
     ],
     coin: SOL,
     usd: 1000,
+  },
+  {
+    name: "Limit buy",
+    say: "buy $300 of WIF if it drops 10%, stop at -15%",
+    orders: [
+      { label: "BUY", value: "$300 of WIF" },
+      { label: "WHEN", value: "it reaches {limit}" },
+      { label: "STOP", value: "sell 100% if it falls 15% below your entry" },
+    ],
+    coin: { symbol: "WIF", mint: "EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm" },
+    usd: 300,
+    dropPct: 10,
   },
   {
     name: "Stop loss",

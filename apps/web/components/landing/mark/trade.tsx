@@ -9,6 +9,7 @@ import { compactUsd, money, units, usd } from "@/lib/format";
 import { FLOWS } from "@/lib/landing/flows";
 import type { Read } from "@/lib/landing/read";
 import { sayHref } from "@/lib/social/say";
+import { LadderResult } from "./ladder-result";
 
 /**
  * The order types, read from left to right: the sentence, one box per order
@@ -251,6 +252,15 @@ export function Trade() {
         <div className={`relative ${asking ? "invisible" : ""}`}>
           {waits ? (
             <Waiting flow={flow} coin={coin} at={limit} />
+          ) : !mine && FLOWS[i].name === "Ladder" ? (
+            <LadderResult
+              position={<Position flow={flow} coin={coin} entry={coin?.price ?? null} />}
+              orders={flow.orders}
+              coin={coin}
+              symbol={flow.coin.symbol}
+              mint={flow.coin.mint}
+              spend={flow.usd}
+            />
           ) : (
             <Position flow={flow} coin={coin} entry={coin?.price ?? null} />
           )}
