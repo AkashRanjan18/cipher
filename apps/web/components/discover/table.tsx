@@ -25,7 +25,7 @@ import { compact, compactUsd, pct, usd } from "@/lib/format";
 /* One grid for the header and every row, so columns cannot drift. The phone
    gets three columns and a second line under the coin instead. */
 const GRID =
-  "grid items-center gap-3 px-4 grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[1.75rem_minmax(12rem,1.7fr)_6.5rem_5rem_5.5rem_5.5rem_5.5rem_7.5rem_7.5rem_5.25rem] xl:grid-cols-[1.75rem_minmax(14rem,2fr)_7.5rem_6rem_6.5rem_6.5rem_6.5rem_9rem_5rem_10.5rem_5.5rem]";
+  "grid items-center gap-3 px-4 grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[2rem_minmax(13rem,1.7fr)_7.5rem_5.75rem_6.25rem_6.25rem_6.25rem_8.5rem_8.5rem_6rem] xl:grid-cols-[2rem_minmax(15rem,2fr)_8.5rem_7rem_7.5rem_7.5rem_7.5rem_10.5rem_5.75rem_12rem_6.25rem]";
 
 const HEADS: { key: SortKey; label: string; cls?: string }[] = [
   { key: "rank", label: "#" },
@@ -47,7 +47,7 @@ export function Table({ lines, loading, empty }: { lines: Line[]; loading: boole
 
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-ink">
-      <div className={`${GRID} sticky top-0 z-10 hidden border-b border-hairline bg-panel py-2.5 font-sans text-[11px] font-medium uppercase tracking-[0.06em] text-mute md:grid`}>
+      <div className={`${GRID} sticky top-0 z-10 hidden border-b border-hairline bg-panel py-2.5 font-sans text-[12.5px] font-medium uppercase tracking-[0.06em] text-mute md:grid`}>
         {HEADS.map((h, i) => {
           const sortable = h.label !== "Coin" && h.label !== "Safety" && h.label !== "Price";
           const on = sortable && sort.key === h.key && (h.key !== "rank" || h.label === "#");
@@ -69,7 +69,7 @@ export function Table({ lines, loading, empty }: { lines: Line[]; loading: boole
       {loading ? (
         <Skeleton />
       ) : rows.length === 0 ? (
-        <p className="px-4 py-16 text-center font-sans text-[13px] text-ash">{empty}</p>
+        <p className="px-4 py-16 text-center font-sans text-[15px] text-ash">{empty}</p>
       ) : (
         rows.map((l) => <Row key={l.token.mint} l={l} now={now} />)
       )}
@@ -90,9 +90,9 @@ function Row({ l, now }: { l: Line; now: number }) {
       tabIndex={0}
       onClick={() => router.push(href)}
       onKeyDown={(e) => e.key === "Enter" && router.push(href)}
-      className={`${GRID} cursor-pointer border-b border-hairline py-3.5 font-sans text-[13px] tabular-nums transition-colors last:border-b-0 hover:bg-panel`}
+      className={`${GRID} cursor-pointer border-b border-hairline py-3.5 font-sans text-[15px] tabular-nums transition-colors last:border-b-0 hover:bg-panel`}
     >
-      <span className="hidden text-[12px] text-mute md:block">{l.rank}</span>
+      <span className="hidden text-[13.5px] text-mute md:block">{l.rank}</span>
 
       {/* Coin. On a phone the market figures ride under the name. */}
       <span className="flex min-w-0 items-center gap-3">
@@ -106,14 +106,14 @@ function Row({ l, now }: { l: Line; now: number }) {
         </span>
         <span className="min-w-0">
           <span className="flex items-center gap-1.5">
-            <span className="truncate text-[14px] font-semibold text-champagne">{t.symbol || "?"}</span>
-            {born && <span className="shrink-0 rounded bg-line px-1 text-[10px] font-medium text-ash">{born}</span>}
+            <span className="truncate text-[16.5px] font-semibold text-champagne">{t.symbol || "?"}</span>
+            {born && <span className="shrink-0 rounded bg-line px-1 text-[11px] font-medium text-ash">{born}</span>}
           </span>
-          <span className="flex items-center gap-1.5 text-[11.5px] text-ash">
+          <span className="flex items-center gap-1.5 text-[13px] text-ash">
             <span className="truncate">{t.name}</span>
             <Copy mint={t.mint} />
           </span>
-          <span className="mt-0.5 block text-[11px] text-mute md:hidden">
+          <span className="mt-0.5 block text-[12.5px] text-mute md:hidden">
             {cap ? `${compactUsd(cap)} MC` : "—"} · {l.volume ? `${compactUsd(l.volume)} vol` : "— vol"}
           </span>
         </span>
@@ -143,7 +143,7 @@ function Row({ l, now }: { l: Line; now: number }) {
         <Link
           href={href}
           onClick={(e) => e.stopPropagation()}
-          className="rounded-lg border border-action/40 bg-action/10 px-3 py-1.5 text-[12px] font-semibold text-action transition-colors hover:bg-action hover:text-white"
+          className="rounded-lg border border-action/40 bg-action/10 px-3 py-1.5 text-[13.5px] font-semibold text-action transition-colors hover:bg-action hover:text-white"
         >
           Trade
         </Link>
@@ -162,7 +162,7 @@ function Pressure({ l }: { l: Line }) {
   if (l.buyShare === null) return <span className="text-mute">—</span>;
   return (
     <span className="block">
-      <span className="flex justify-between text-[11.5px]">
+      <span className="flex justify-between text-[13px]">
         <span className="text-up">{compact(l.buys)}</span>
         <span className="text-down">{compact(l.sells)}</span>
       </span>
@@ -188,7 +188,7 @@ function Safety({ l }: { l: Line }) {
   const locked = a?.mintAuthorityDisabled === true && a?.freezeAuthorityDisabled === true;
   const risks = [a?.mintAuthorityDisabled !== true && "more can be minted", a?.freezeAuthorityDisabled !== true && "wallets can be frozen"].filter(Boolean).join(", ");
   return (
-    <span className="flex flex-wrap items-center gap-1 text-[11.5px] font-medium">
+    <span className="flex flex-wrap items-center gap-1 text-[13px] font-medium">
       {top !== null && (
         <span title={`Top 10 wallets hold ${top.toFixed(0)}% of the supply`} className={`flex items-center gap-1 rounded-md border px-1.5 py-0.5 ${top > 30 ? "border-down/40 text-down" : "border-up/30 text-up"}`}>
           <Glyph d="M7 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM2 14c0-2.6 2.2-4.2 5-4.2 1 0 1.9.2 2.6.5M12.5 9.5l.7 1.4 1.5.2-1.1 1 .3 1.5-1.4-.7-1.4.7.3-1.5-1.1-1 1.5-.2Z" />
