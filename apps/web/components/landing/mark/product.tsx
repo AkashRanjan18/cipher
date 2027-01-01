@@ -73,12 +73,15 @@ export function Product() {
   return (
     <section id="product" className="overflow-hidden px-5 pb-14 pt-4 sm:px-10 lg:pb-20">
       <div className="mx-auto max-w-[1080px]">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
-          <div>
+        {/* The tabs stay on the right whatever the caption says (2 Jan 2027,
+            the user): the caption takes the room that is left and may wrap,
+            and its two-line height is reserved so nothing jumps. */}
+        <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between lg:gap-10">
+          <div className="min-w-0 lg:flex-1">
             <h2 className="text-[clamp(30px,3.4vw,48px)] leading-[1.04] tracking-[-0.035em]">Built for active traders.</h2>
-            <p className="mt-4 text-[16.5px] text-(--soft)">{v.say}</p>
+            <p className="mt-4 min-h-[3.2em] text-[16.5px] leading-[1.6] text-(--soft)">{v.say}</p>
           </div>
-          <div className="flex flex-wrap gap-1" role="group" aria-label="Screens">
+          <div className="flex shrink-0 flex-wrap gap-1" role="group" aria-label="Screens">
             {VIEWS.map((x, n) => (
               <button
                 key={x.name}

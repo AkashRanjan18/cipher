@@ -356,7 +356,7 @@ export function Closing({ title = "From thoughts to trade.", stage }: { title?: 
         </div>
         )}
         <footer className="mt-12 flex flex-wrap items-baseline justify-between gap-x-10 gap-y-5 border-t border-(--line) pt-7 text-[13.5px] text-(--soft)">
-          <p>© 2027 Cipher Labs. Digital assets are volatile and can lose all value. Nothing on this site is financial advice.</p>
+          <p>© 2027 Cipher. All rights reserved.</p>
           <nav className="flex flex-wrap gap-x-6 gap-y-2">
             {links.map(([t, h]) => (
               <Link key={t} href={h} className="hover:text-white">

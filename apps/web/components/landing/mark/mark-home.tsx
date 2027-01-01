@@ -2,6 +2,7 @@ import Link from "next/link";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { AuthButton } from "@/components/auth/auth-button";
+import { EnterButton } from "@/components/auth/enter-button";
 import { Logo } from "@/components/brand/logo";
 import { Closing, Costs } from "../sections";
 import { Ticker } from "../ticker";
@@ -63,12 +64,11 @@ export function MarkHome() {
             </p>
             {/* One button, under the paragraph (31 Dec 2026): Explore traders
                 is gone from here; the nav's Copy trading leads there. */}
-            <Link
-              href="/trade"
+            <EnterButton
               className="mt-8 inline-flex h-12 items-center rounded-full bg-[#f8f9fc] px-6 text-[17.5px] font-[450] tracking-[0.012em] text-[#121317] transition-colors hover:bg-white"
             >
               Start trading
-            </Link>
+            </EnterButton>
           </div>
           </div>
           {/* The moving coin strip lives on the first screen, along its foot
