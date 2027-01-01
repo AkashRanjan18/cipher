@@ -389,11 +389,13 @@ function ProfileTop({
       {/* The cover: plain for now, the slot a picture of their own goes in. */}
       <div className="h-[150px] rounded-2xl border border-line bg-panel" />
       <div className="relative z-10 -mt-12 flex flex-wrap items-end justify-between gap-4 px-2">
-        <div className="flex items-end gap-4">
+        <div className="flex items-start gap-4">
           <div className="rounded-full bg-ground p-1.5">
             <Avatar who={handle ?? "you"} size={92} />
           </div>
-          <div className="pb-1.5">
+          {/* Starts below the cover's bottom edge (the row overlaps it by
+              48px), so the name never sits on the rectangle (2 Jan 2027). */}
+          <div className="pt-[60px]">
             <div className="font-sans text-[22px] font-semibold text-champagne">{!ready ? "…" : authenticated ? (display ?? "…") : "Your profile"}</div>
             <div className="font-sans text-[17px] text-ash">{authenticated ? (handle ? `@${handle}` : "…") : "Log in to see it"}</div>
           </div>

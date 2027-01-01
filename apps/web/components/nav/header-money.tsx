@@ -10,7 +10,7 @@ import { fetchBalance, type WalletBalance } from "@/lib/wallet/client";
 import { money } from "@/lib/format";
 
 /**
- * Cash with "Deposit more", and Portfolio: the two boxes on the right of the
+ * Cash and Portfolio on one line, and a Deposit button: the two boxes on the right of the
  * top bar, the SAME on every page (31 Dec 2026, the user: the bar "should
  * remain the same at every click no matter where I click"). They were on the
  * home page only, and the trading page showed a different cash pill.
@@ -48,21 +48,27 @@ export function HeaderMoney() {
 
   return (
     <>
+      {/* One line, one box for the two figures, and a plain Deposit button
+          beside it (2 Jan 2027, the user: not the stacked "Deposit more"
+          boxes, and the word is just "Deposit"). */}
       <div className="hidden items-center gap-2 lg:flex">
-        <div className="rounded-xl border border-line px-3 py-1.5 leading-tight">
-          <div className={`whitespace-nowrap text-[13px] text-champagne ${NUM}`} data-private>
-            {held ? money(held.solUsd) : "…"} <span className="font-sans text-[12px] font-normal text-ash">cash</span>
-          </div>
-          <button onClick={() => setDeposit(true)} disabled={!address} className="font-sans text-[12px] font-semibold text-action hover:brightness-125 disabled:opacity-40">
-            Deposit more
-          </button>
+        <div className="flex h-9 items-center divide-x divide-line rounded-xl border border-line font-sans text-[13px]" data-private>
+          <span className="flex items-baseline gap-1.5 whitespace-nowrap px-3">
+            <span className="text-[12px] text-ash">Cash</span>
+            <span className={`text-champagne ${NUM}`}>{held ? money(held.solUsd) : "…"}</span>
+          </span>
+          <span className="flex items-baseline gap-1.5 whitespace-nowrap px-3">
+            <span className="text-[12px] text-ash">Portfolio</span>
+            <span className={`text-champagne ${NUM}`}>{held?.totalUsd != null ? money(held.totalUsd) : "…"}</span>
+          </span>
         </div>
-        <div className="rounded-xl border border-line px-3 py-1.5 leading-tight">
-          <div className={`whitespace-nowrap text-[13px] text-champagne ${NUM}`} data-private>
-            {held?.totalUsd != null ? money(held.totalUsd) : "…"}
-          </div>
-          <div className="font-sans text-[12px] text-ash">Portfolio</div>
-        </div>
+        <button
+          onClick={() => setDeposit(true)}
+          disabled={!address}
+          className="h-9 rounded-xl bg-[#f8f9fc] px-4 font-sans text-[13px] font-semibold text-[#121317] hover:bg-white disabled:opacity-40"
+        >
+          Deposit
+        </button>
       </div>
       {deposit && address && <DepositDialog address={address} onClose={() => setDeposit(false)} />}
     </>
