@@ -336,7 +336,7 @@ export function Costs({ calculator }: { calculator?: React.ReactNode }) {
 
 /* ── the way in, and the footer ────────────────────────────────────────── */
 
-export function Closing({ title = "From thoughts to trade." }: { title?: React.ReactNode }) {
+export function Closing({ title = "From thoughts to trade.", stage }: { title?: React.ReactNode; stage?: React.ReactNode }) {
   const links: [string, string][] = [
     ["Terminal", "/trade"],
     ["Discover", "/discover"],
@@ -347,12 +347,14 @@ export function Closing({ title = "From thoughts to trade." }: { title?: React.R
   return (
     <section className="home-frame">
       <div className="mx-auto max-w-[1280px] border-t border-(--line) px-6 pb-9 pt-14 sm:px-10">
+        {stage ?? (
         <div className="flex flex-wrap items-end justify-between gap-8">
           <h2 className="text-balance text-[clamp(34px,4vw,56px)] font-light leading-[1] tracking-[-0.045em]">{title}</h2>
           <Btn href="/trade" solid>
             Launch terminal
           </Btn>
         </div>
+        )}
         <footer className="mt-12 flex flex-wrap items-baseline justify-between gap-x-10 gap-y-5 border-t border-(--line) pt-7 text-[13.5px] text-(--soft)">
           <p>© 2027 Cipher Labs. Digital assets are volatile and can lose all value. Nothing on this site is financial advice.</p>
           <nav className="flex flex-wrap gap-x-6 gap-y-2">

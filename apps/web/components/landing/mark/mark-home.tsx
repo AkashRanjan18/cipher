@@ -7,6 +7,7 @@ import { Closing, Costs } from "../sections";
 import { Ticker } from "../ticker";
 import { FeeSlider } from "./fee-slider";
 import { GlowC } from "./glow-c";
+import { ClosingMark } from "./closing-mark";
 import { CopyTrading } from "./copy-trading";
 import { Product } from "./product";
 import { Story } from "./story";
@@ -91,16 +92,9 @@ export function MarkHome() {
         <Costs calculator={<FeeSlider />} />
       </main>
       <div className="m-close relative isolate overflow-hidden">
-        {/* "Cipher" as the drawn logo, its C the symbol and bold
-            (2 Jan 2027, the user). */}
-        <Closing
-          title={
-            <>
-              Start trading on{" "}
-              <Logo bold className="inline-block h-[0.74em] w-auto translate-y-[0.02em] align-baseline" />
-            </>
-          }
-        />
+        {/* "Start trading on" top left, the Cipher logo bottom centre,
+            lighting up under the pointer (closing-mark.tsx). */}
+        <Closing stage={<ClosingMark />} />
       </div>
     </div>
   );
