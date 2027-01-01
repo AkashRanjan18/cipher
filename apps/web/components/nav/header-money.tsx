@@ -18,20 +18,34 @@ import { money } from "@/lib/format";
  * Signed out it renders nothing, so the bar is Log in and nothing else.
  * Figures are the wallet's own (/api/wallet/balance), read every 30 seconds.
  */
+/* The last figures read, kept across pages. Every page mounts its own top
+   bar, so without this each click began at "…" and widened a beat later
+   when the balance arrived, which pushed the search box sideways
+   (2 Jan 2027, the user: the bar must not move as they click). */
+let last: WalletBalance | null = null;
+
 export function HeaderMoney() {
   const { authenticated, user } = usePrivy();
   const liveToken = useLiveToken();
-  const [held, setHeld] = useState<WalletBalance | null>(null);
+  const [held, setHeld] = useState<WalletBalance | null>(() => last);
   const [deposit, setDeposit] = useState(false);
 
   useEffect(() => {
-    if (!authenticated) return;
+    /* Signed out: forget them, so the next person in this tab never sees them. */
+    if (!authenticated) {
+      last = null;
+      return;
+    }
     let alive = true;
     const read = () =>
       void liveToken()
         .then(fetchBalance)
         /* A failed read keeps the last good figures rather than blanking. */
-        .then((r) => alive && r && setHeld(r));
+        .then((r) => {
+          if (!r) return;
+          last = r;
+          if (alive) setHeld(r);
+        });
     read();
     const stop = poll(read, 30_000);
     return () => {
@@ -55,11 +69,11 @@ export function HeaderMoney() {
         <div className="flex h-9 items-center divide-x divide-line rounded-xl border border-line font-sans text-[13px]" data-private>
           <span className="flex items-baseline gap-1.5 whitespace-nowrap px-3">
             <span className="text-[12px] text-ash">Cash</span>
-            <span className={`text-champagne ${NUM}`}>{held ? money(held.solUsd) : "…"}</span>
+            <span className={`min-w-[4.5rem] text-right text-champagne ${NUM}`}>{held ? money(held.solUsd) : "…"}</span>
           </span>
           <span className="flex items-baseline gap-1.5 whitespace-nowrap px-3">
             <span className="text-[12px] text-ash">Portfolio</span>
-            <span className={`text-champagne ${NUM}`}>{held?.totalUsd != null ? money(held.totalUsd) : "…"}</span>
+            <span className={`min-w-[4.5rem] text-right text-champagne ${NUM}`}>{held?.totalUsd != null ? money(held.totalUsd) : "…"}</span>
           </span>
         </div>
         <button
