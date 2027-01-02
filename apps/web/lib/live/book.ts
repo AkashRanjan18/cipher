@@ -22,7 +22,7 @@ export async function bookAndReport(a: {
   mint: string;
   side: "buy" | "sell";
   result: { inAmount: string | null; outAmount: string | null };
-  body: { quotedOut?: unknown; feeBps?: unknown; cipherFee?: unknown; startedAt?: unknown };
+  body: { quotedOut?: unknown; feeBps?: unknown; cipherFee?: unknown; startedAt?: unknown; route?: string };
 }): Promise<void> {
   const { inAmount, outAmount } = a.result;
   if (!inAmount || !outAmount || !/^\d+$/.test(inAmount) || !/^\d+$/.test(outAmount)) return;
@@ -39,7 +39,8 @@ export async function bookAndReport(a: {
   const feeBps = typeof a.body.feeBps === "number" ? a.body.feeBps : null;
   const feeUsd = feeBps != null ? (usd * feeBps) / 10_000 : 0;
   /* cipher's share and Jupiter's (lib/live/fee-split.ts). */
-  const split = feeSplit(feeUsd, a.body.cipherFee === true);
+  /* On /build the fee is cipher's own transfer and nobody takes a share. */
+  const split = a.body.route === "build" ? { cipher: feeUsd, jupiter: 0 } : feeSplit(feeUsd, a.body.cipherFee === true);
 
   if (solUsd > 0 && qty > BigInt(0)) {
     await bookLiveFill({ userId: a.userId, wallet: a.wallet, mint: a.mint, decimals, side: a.side, qty, usd, feeUsd, at: now });

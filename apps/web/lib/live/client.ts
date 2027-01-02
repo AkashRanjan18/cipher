@@ -83,6 +83,7 @@ export async function liveSwap(req: {
     error?: string;
     transaction?: string;
     requestId?: string;
+    ticket?: string;
     usd?: number;
     out?: number;
     outDecimals?: number;
@@ -108,7 +109,7 @@ export async function liveSwap(req: {
     return { kind: "refused", message: "I couldn't reach cipher just now. Nothing was traded." };
   }
   if (order.refusal) return { kind: "refused", message: order.refusal };
-  if (!order.transaction || !order.requestId) {
+  if (!order.transaction || (!order.requestId && !order.ticket)) {
     return { kind: "refused", message: `Not placed (${order.error ?? "no order came back"}). Nothing was traded.` };
   }
 
@@ -128,6 +129,7 @@ export async function liveSwap(req: {
       body: JSON.stringify({
         signedTransaction: toB64(signed),
         requestId: order.requestId,
+        ticket: order.ticket,
         mint: req.mint,
         side: req.side,
         usd: order.usd,

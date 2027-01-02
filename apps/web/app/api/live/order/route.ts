@@ -1,17 +1,11 @@
 import { NextResponse } from "next/server";
 import { liveDiscount } from "@/lib/social/referrals";
 import { getSession } from "@/lib/auth/session";
-import {
-  isLive,
-  maxUsd,
-  sizeTrade,
-  fromBase,
-  referralAccount,
-  referralBps,
-  type LiveAmount,
-} from "@/lib/live/gate";
+import { isLive, maxUsd, sizeTrade, fromBase, type LiveAmount } from "@/lib/live/gate";
 import { walletOf } from "@/lib/live/wallet";
-import { holdings, liveOrder } from "@/lib/live/jupiter";
+import { holdings } from "@/lib/live/jupiter";
+import { fetchBuild, assemble, sealTicket, messageHash } from "@/lib/live/build";
+import { buyFee, sellFee } from "@/lib/live/cipher-fee";
 import { fetchPrices } from "@/lib/chain/prices";
 import { SOL_MINT } from "@/lib/chain/jupiter";
 import { checkBuy } from "@/lib/live/safety-check";
@@ -90,35 +84,58 @@ export async function POST(request: Request) {
     });
     if ("refusal" in sized) return NextResponse.json({ refusal: sized.refusal });
 
-    const order = await liveOrder({
+    /* cipher's fee is its own SOL transfer inside the swap's transaction
+       (lib/live/build.ts): the schedule exactly, nothing to Jupiter. */
+    const solUsd = prices.get(SOL_MINT)?.usd ?? 0;
+    const bought = side === "buy" ? buyFee({ totalLamports: sized.amount, solUsd, discount }) : null;
+    if (side === "buy" && !bought) {
+      return NextResponse.json({ refusal: "That is too small to cover the $1 fee. Nothing was traded." });
+    }
+    const swapIn = bought ? bought.swapLamports : sized.amount;
+    const slippage = typeof body.slippageBps === "number" ? Math.round(body.slippageBps) : undefined;
+    const { build, error } = await fetchBuild({
       inputMint: side === "buy" ? SOL_MINT : mint,
       outputMint: side === "buy" ? mint : SOL_MINT,
-      amount: sized.amount.toString(),
+      amount: swapIn.toString(),
       taker: address,
-      slippageBps: typeof body.slippageBps === "number" ? Math.round(body.slippageBps) : undefined,
-      referralAccount: referralAccount(),
-      referralFeeBps: referralBps(sized.usd, mint, discount),
+      slippageBps: slippage,
     });
-    if (!order.transaction || !order.requestId) {
-      return NextResponse.json({
-        refusal: `Not placed: ${order.error ?? "no route for that trade right now"}. Nothing was traded.`,
-      });
+    if (!build) {
+      return NextResponse.json({ refusal: `Not placed: ${error ?? "no route for that trade right now"}. Nothing was traded.` });
     }
+    const fee = bought
+      ? { feeLamports: bought.feeLamports, feeUsd: bought.feeUsd }
+      : sellFee({ usd: sized.usd, solUsd, discount, minOutLamports: BigInt(build.otherAmountThreshold) });
+    const { transaction, message } = assemble(build, address, fee.feeLamports);
+    const feeBps = sized.usd > 0 ? Math.round((fee.feeUsd / sized.usd) * 10_000) : 0;
+    const ticket = sealTicket({
+      msg: messageHash(message),
+      wallet: address,
+      mint,
+      side,
+      swapIn: swapIn.toString(),
+      quotedOut: build.outAmount,
+      feeLamports: fee.feeLamports.toString(),
+      feeBps,
+      usd: sized.usd,
+      lastValidBlockHeight: build.blockhashWithMetadata.lastValidBlockHeight,
+      exp: Date.now() + 90_000,
+    });
 
     const outDecimals = side === "buy" ? coinDecimals : 9;
     return NextResponse.json({
-      transaction: order.transaction,
-      requestId: order.requestId,
+      transaction: Buffer.from(transaction).toString("base64"),
+      ticket,
       wallet: address,
       usd: sized.usd,
       /* What the quote says will arrive, in human units, for the receipt. */
-      out: fromBase(order.outAmount, outDecimals),
-      outBase: order.outAmount,
+      out: fromBase(build.outAmount, outDecimals),
+      outBase: build.outAmount,
       outDecimals,
-      feeBps: order.feeBps,
-      /* The fee in dollars, all of it: cipher's and Jupiter's together. */
-      feeUsd: (sized.usd * order.feeBps) / 10_000,
-      cipherFee: order.referralApplied,
+      feeBps,
+      /* cipher's fee in dollars: the whole fee, nobody takes a share. */
+      feeUsd: fee.feeUsd,
+      cipherFee: fee.feeLamports > BigInt(0),
     });
   } catch (e) {
     console.error("[cipher] live order failed:", e);
