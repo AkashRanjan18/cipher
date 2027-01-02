@@ -87,6 +87,9 @@ export interface PoolState {
   /** Amounts to subtract from each vault before the ratio (fees or PnL owed out of it). */
   owedA: bigint;
   owedB: bigint;
+  /** Concentrated pools only: the raw square-root price (x 2^64) and the active liquidity. */
+  sqrtX64?: bigint;
+  liquidity?: bigint;
 }
 
 /**
@@ -100,16 +103,18 @@ export function decodePool(kind: Kind, d: Uint8Array, decimals: Record<string, n
         if (d.length < 245) return null;
         const mintA = key(d, 101), vaultA = key(d, 133), mintB = key(d, 181), vaultB = key(d, 213);
         const decA = decimals[mintA] ?? null, decB = decimals[mintB] ?? null;
-        const raw = sqrtX64ToRatio(u128(d, 65));
+        const sqrtX64 = u128(d, 65);
+        const raw = sqrtX64ToRatio(sqrtX64);
         const priceAinB = decA === null || decB === null ? null : raw * 10 ** (decA - decB);
-        return { kind, mintA, mintB, priceAinB, vaultA, vaultB, decA, decB, owedA: 0n, owedB: 0n };
+        return { kind, mintA, mintB, priceAinB, vaultA, vaultB, decA, decB, owedA: 0n, owedB: 0n, sqrtX64, liquidity: u128(d, 49) };
       }
       case "clmm": {
         if (d.length < 273) return null;
         const mintA = key(d, 73), mintB = key(d, 105), vaultA = key(d, 137), vaultB = key(d, 169);
         const decA = u8(d, 233), decB = u8(d, 234);
-        const priceAinB = sqrtX64ToRatio(u128(d, 253)) * 10 ** (decA - decB);
-        return { kind, mintA, mintB, priceAinB, vaultA, vaultB, decA, decB, owedA: 0n, owedB: 0n };
+        const sqrtX64 = u128(d, 253);
+        const priceAinB = sqrtX64ToRatio(sqrtX64) * 10 ** (decA - decB);
+        return { kind, mintA, mintB, priceAinB, vaultA, vaultB, decA, decB, owedA: 0n, owedB: 0n, sqrtX64, liquidity: u128(d, 237) };
       }
       case "dlmm": {
         if (d.length < 216) return null;
@@ -176,4 +181,42 @@ export function coinPrice(s: PoolState, priceAinB: number | null, coin: string, 
   if (s.mintA === coin && s.mintB === quote) return priceAinB;
   if (s.mintB === coin && s.mintA === quote) return 1 / priceAinB;
   return null;
+}
+
+/**
+ * One swap on a concentrated pool, from the pool account before and after.
+ *
+ * Inside one tick range the pool is a curve with constant liquidity L, and
+ * a move of the square-root price from s0 to s1 moves exactly
+ *     token B:  L x |s1 - s0|            (s in units of 2^64)
+ *     token A:  L x |1/s1 - 1/s0|
+ * A swap that crosses a tick changes L part-way; the L after the swap is
+ * used, so such a swap is measured approximately. Every Jupiter read
+ * replaces these figures with its own (web lib/beads/live-flow.ts).
+ *
+ * Returns the amount of the QUOTE coin that changed hands, in whole units,
+ * and which way the coin went. Null when nothing was traded (a liquidity
+ * change moves L, not the price).
+ */
+export function concentratedSwap(
+  before: PoolState,
+  after: PoolState,
+  coin: string,
+  quote: string,
+): { side: "buy" | "sell"; quoteAmount: number } | null {
+  const s0 = before.sqrtX64, s1 = after.sqrtX64, L = after.liquidity;
+  if (s0 === undefined || s1 === undefined || L === undefined || s0 === s1 || s0 === 0n || s1 === 0n) return null;
+  if (after.decA === null || after.decB === null) return null;
+  const Q = 2n ** 64n;
+  const d = s1 > s0 ? s1 - s0 : s0 - s1;
+  const rawB = (L * d) / Q;
+  const rawA = (L * d * Q) / (s0 * s1);
+  const coinIsA = after.mintA === coin && after.mintB === quote;
+  const coinIsB = after.mintB === coin && after.mintA === quote;
+  if (!coinIsA && !coinIsB) return null;
+  /* The price of A in B rises with s. The coin is bought when its own price rises. */
+  const aUp = s1 > s0;
+  const side: "buy" | "sell" = coinIsA === aUp ? "buy" : "sell";
+  const quoteAmount = coinIsA ? Number(rawB) / 10 ** after.decB : Number(rawA) / 10 ** after.decA;
+  return Number.isFinite(quoteAmount) && quoteAmount > 0 ? { side, quoteAmount } : null;
 }

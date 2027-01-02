@@ -1122,6 +1122,7 @@ function TerminalBody({
             mint={mintFor(symbol)}
             holders={onChain ? tokenTabs : null}
             holderCount={onChain ? (token?.holderCount ?? null) : null}
+            coin={market.base}
           />
         </div>
 

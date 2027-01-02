@@ -27,7 +27,7 @@
  */
 import { createServer, type ServerResponse } from "node:http";
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
-import { connectHelius, probeHelius, rpc, readMany } from "./helius.ts";
+import { connectHelius, probeHelius, rpc, readMany, useBackup } from "./helius.ts";
 import { connectLaunches } from "./pumpportal.ts";
 import { connectSolUsd } from "./sol-usd.ts";
 import { Board } from "./board.ts";
@@ -53,6 +53,15 @@ const MAX_PER_SCREEN = 60;     // matches sol-prices.tsx's MAX_MINTS
 const FLUSH_MS = 50;
 
 const key = env("HELIUS_API_KEY");
+/* Optional: Alchemy as the backup when Helius's allowance runs out (helius.ts). */
+const alchemy = (() => {
+  try {
+    return env("ALCHEMY_API_KEY");
+  } catch {
+    return "";
+  }
+})();
+if (alchemy) useBackup(`https://solana-mainnet.g.alchemy.com/v2/${alchemy}`, `wss://solana-mainnet.g.alchemy.com/v2/${alchemy}`);
 const log = (l: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${l}`);
 const sol = connectSolUsd((l) => log(`[sol-usd] ${l}`));
 const board = new Board();
@@ -282,11 +291,18 @@ function publish(mint: string, priceSol: number, slot: number, liqSol: number | 
   for (const s of screens) if (s.mints.has(mint)) enqueue(s, mint, trade);
 }
 
-/* No trade counts or liquidity for these yet: only the price is read. */
+/* The swap's size travels in SOL, as every other trade the screens add up;
+   a USDC/USDT pool's dollars are turned into SOL at today's rate. No
+   liquidity figure yet for these pools. */
 function publishDex(p: DexPrice): void {
   const usd = sol.usd;
-  if (p.priceUsd !== null) return publish(p.mint, usd ? p.priceUsd / usd : 0, p.slot, null, undefined, p.priceUsd);
-  if (p.priceSol !== null) publish(p.mint, p.priceSol, p.slot, null);
+  let trade: Seen | undefined;
+  if (p.trade) {
+    const solAmount = p.priceUsd !== null ? (usd ? p.trade.quoteAmount / usd : 0) : p.trade.quoteAmount;
+    if (solAmount > 0) trade = { side: p.trade.side, sol: solAmount };
+  }
+  if (p.priceUsd !== null) return publish(p.mint, usd ? p.priceUsd / usd : 0, p.slot, null, trade, p.priceUsd);
+  if (p.priceSol !== null) publish(p.mint, p.priceSol, p.slot, null, trade);
 }
 
 function enqueue(s: Screen, mint: string, trade?: Seen): void {

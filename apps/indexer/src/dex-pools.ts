@@ -1,7 +1,7 @@
 import type { Watcher } from "./helius.ts";
 import { readMany } from "./helius.ts";
 import { tokenAmount } from "./pumpswap.ts";
-import { coinPrice, decodePool, KIND_OF_TYPE, reservesPriceAinB, type Kind, type PoolState } from "./dex.ts";
+import { coinPrice, concentratedSwap, decodePool, KIND_OF_TYPE, reservesPriceAinB, type Kind, type PoolState } from "./dex.ts";
 
 /**
  * Live prices for coins that trade on Orca, Raydium or Meteora rather than
@@ -46,6 +46,8 @@ export interface DexPrice {
   priceSol: number | null;
   priceUsd: number | null;
   slot: number;
+  /** The swap that moved it, in the QUOTE coin (SOL, or dollars for USDC/USDT). Absent on the first read. */
+  trade?: { side: "buy" | "sell"; quoteAmount: number };
 }
 
 interface Found {
@@ -65,6 +67,9 @@ interface Watched {
   /** The slot each vault balance was last seen at. */
   slotA: number;
   slotB: number;
+  /** Constant-product only: the balances at the last price, to measure the next swap from. */
+  settledA: bigint | null;
+  settledB: bigint | null;
   price: DexPrice | null;
 }
 
@@ -126,7 +131,7 @@ export class DexPools {
       const state = decodePool(f.kind, acc.data, { [mint]: f.baseDecimals, [f.quote]: QUOTE_DECIMALS[f.quote] });
       /* The pool must be this coin against this quote, whichever way round. */
       if (!state || coinPrice(state, 1, mint, f.quote) === null) return;
-      const w: Watched = { mint, found: f, state, a: null, b: null, slotA: 0, slotB: 0, price: null };
+      const w: Watched = { mint, found: f, state, a: null, b: null, slotA: 0, slotB: 0, settledA: null, settledB: null, price: null };
       this.byMint.set(mint, w);
       on.add(mint);
       if (state.priceAinB !== null) {
@@ -149,18 +154,21 @@ export class DexPools {
         w.a = a ? tokenAmount(a.data) : null;
         w.b = b ? tokenAmount(b.data) : null;
         w.slotA = w.slotB = Math.min(a?.slot ?? 0, b?.slot ?? 0);
+        w.settledA = w.a;
+        w.settledB = w.b;
         if (w.a !== null && w.b !== null) this.setPrice(w, reservesPriceAinB(w.state, w.a, w.b), Math.min(a!.slot, b!.slot));
       });
     }
     return on;
   }
 
-  private setPrice(w: Watched, priceAinB: number | null, slot: number): DexPrice | null {
+  private setPrice(w: Watched, priceAinB: number | null, slot: number, trade?: DexPrice["trade"]): DexPrice | null {
     const p = coinPrice(w.state, priceAinB, w.mint, w.found.quote);
     if (p === null) return null;
     if (w.price && slot < w.price.slot) return null;
     const usdQuote = w.found.quote in USD_QUOTES;
     w.price = { mint: w.mint, pool: w.found.pool, kind: w.found.kind, priceSol: usdQuote ? null : p, priceUsd: usdQuote ? p : null, slot };
+    if (trade) w.price.trade = trade;
     return w.price;
   }
 
@@ -173,7 +181,10 @@ export class DexPools {
       const s = decodePool(w.found.kind, data, { [w.mint]: w.found.baseDecimals, [w.found.quote]: QUOTE_DECIMALS[w.found.quote] });
       if (!s) return null;
       const before = w.price;
-      const p = this.setPrice(w, s.priceAinB, slot);
+      /* Orca and Raydium CLMM carry enough to size the swap; Meteora's bins do not. */
+      const swap = concentratedSwap(w.state, s, w.mint, w.found.quote) ?? undefined;
+      w.state = s;
+      const p = this.setPrice(w, s.priceAinB, slot, swap);
       /* An account rewrite that did not move the price (fees, rewards) is not news. */
       if (!p || (before && before.priceSol === p.priceSol && before.priceUsd === p.priceUsd)) return null;
       return p;
@@ -182,10 +193,30 @@ export class DexPools {
     if (amount === null) return null;
     if (hit.role === "a") (w.a = amount), (w.slotA = slot);
     else (w.b = amount), (w.slotB = slot);
-    if (w.a === null || w.b === null || w.slotA !== w.slotB) return null;
     /* A swap moves both vaults in one slot, as two updates; the first alone
        is half a swap and would print a spike. Only once both carry the slot. */
-    return this.setPrice(w, reservesPriceAinB(w.state, w.a, w.b), slot);
+    if (w.a === null || w.b === null || w.slotA !== w.slotB) return null;
+    const trade = this.vaultSwap(w);
+    w.settledA = w.a;
+    w.settledB = w.b;
+    return this.setPrice(w, reservesPriceAinB(w.state, w.a, w.b), slot, trade);
+  }
+
+  /**
+   * A constant-product swap is the vaults moving in OPPOSITE directions:
+   * quote in and coin out is a buy. Both moving the same way is liquidity
+   * being added or removed, not a trade.
+   */
+  private vaultSwap(w: Watched): DexPrice["trade"] {
+    if (w.settledA === null || w.settledB === null || w.a === null || w.b === null) return undefined;
+    const dA = w.a - w.settledA, dB = w.b - w.settledB;
+    if (dA === 0n || dB === 0n || (dA > 0n) === (dB > 0n)) return undefined;
+    const quoteIsB = w.state.mintB === w.found.quote;
+    const dQuote = quoteIsB ? dB : dA;
+    const dec = quoteIsB ? w.state.decB : w.state.decA;
+    if (dec === null) return undefined;
+    const quoteAmount = Math.abs(Number(dQuote)) / 10 ** dec;
+    return { side: dQuote > 0n ? "buy" : "sell", quoteAmount };
   }
 
   has(mint: string): boolean {

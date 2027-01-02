@@ -117,6 +117,9 @@
 .deck-tape__head { padding-top: 10px; font-size: 11px; color: var(--d-muted); }
 .deck-tape__row { font-family: var(--font-mono), monospace; transition: background 120ms; }
 .deck-tape__row:hover { background: rgba(107, 133, 255, 0.08); }
+/* The same tape as a tab under the chart: as tall as the Positions list
+   beside it would be, scrolling inside rather than pushing the page. */
+.deck-trades__rows { max-height: 360px; }
 .deck-tape__foot {
   border-top: 1px solid var(--d-line);
   padding: 10px 12px;

@@ -29,8 +29,18 @@ import { keep } from "./keeper.ts";
  *   every ten minutes Helius is asked once, and when its allowance resets
  *   the relay moves back.
  */
-const PUBLIC_HTTP = "https://api.mainnet-beta.solana.com";
-const PUBLIC_WS = "wss://api.mainnet-beta.solana.com";
+let PUBLIC_HTTP = "https://api.mainnet-beta.solana.com";
+let PUBLIC_WS = "wss://api.mainnet-beta.solana.com";
+/**
+ * A better backup than Solana's public node, when there is one (2 Jan 2027):
+ * Alchemy's Solana endpoint, same JSON-RPC and accountSubscribe, a far larger
+ * free allowance and no shared public rate limit. Called once at start when
+ * ALCHEMY_API_KEY is set; without it the public node stays the backup.
+ */
+export function useBackup(http: string, ws: string): void {
+  PUBLIC_HTTP = http;
+  PUBLIC_WS = ws;
+}
 let spent = false;
 export const heliusSpent = () => spent;
 const httpUrl = (key: string) => (spent || !key ? PUBLIC_HTTP : `https://mainnet.helius-rpc.com/?api-key=${key}`);

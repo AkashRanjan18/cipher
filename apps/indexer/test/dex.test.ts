@@ -68,3 +68,22 @@ test("the deepest pool we can read wins; unreadable kinds and odd quotes are ski
   assert.equal(chosen.get("COIN")?.pool, "best");
   assert.equal(chosen.get("COIN")?.kind, "dlmm");
 });
+
+test("a concentrated swap's size follows from the price move and the liquidity", async () => {
+  const { concentratedSwap } = await import("../src/dex.ts");
+  const Q = 2n ** 64n;
+  const base = { kind: "whirlpool" as const, mintA: "COIN", mintB: "QUOTE", priceAinB: 1, vaultA: "", vaultB: "", decA: 6, decB: 6, owedA: 0n, owedB: 0n, liquidity: 10n ** 12n };
+  const before = { ...base, sqrtX64: Q };
+  const after = { ...base, sqrtX64: (Q * 101n) / 100n }; // sqrt price +1%
+  const buy = concentratedSwap(before, after, "COIN", "QUOTE")!;
+  /* L x ds = 1e12 x 0.01 = 1e10 raw = 10,000 quote units; the coin's price rose, so a buy. */
+  assert.equal(buy.side, "buy");
+  assert.ok(Math.abs(buy.quoteAmount - 10_000) < 1, String(buy.quoteAmount));
+  /* The same move seen from the other side of the pair: the coin is B, and its price fell. */
+  const flipped = (s: typeof before) => ({ ...s, mintA: "QUOTE", mintB: "COIN" });
+  const sell = concentratedSwap(flipped(before), flipped(after), "COIN", "QUOTE")!;
+  assert.equal(sell.side, "sell");
+  assert.ok(Math.abs(sell.quoteAmount - 1e12 * (1 - 1 / 1.01) / 1e6) < 1, String(sell.quoteAmount));
+  /* No price move, no trade. */
+  assert.equal(concentratedSwap(before, before, "COIN", "QUOTE"), null);
+});
