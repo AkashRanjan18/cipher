@@ -27,6 +27,8 @@ export const PROGRAMS = {
   dlmm: "LBUZKhRxPF3XUpBCjp4YzTKgLccjZhTSDM9YuVaPwxo",
   ammV4: "675kPX9MHTjS2zt1qfr1NYHuzeLXfQM9H24wFSUt1Mp8",
   cpmm: "CPMMoo8L3F4NbTegBCKVNunggL7H1ZpdTHKxQB5qKP1C",
+  dammV2: "cpamdpZCGKUy5JxQXB4dcpGPiikHawvSWAd6mEn1sGG",
+  pumpAmm: "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA",
 } as const;
 export type Kind = keyof typeof PROGRAMS;
 
@@ -38,6 +40,10 @@ export const KIND_OF_TYPE: Record<string, Kind> = {
   "meteora-dlmm": "dlmm",
   raydium: "ammV4",
   "raydium-cp-swaps": "cpmm",
+  "meteora-damm-v2": "dammV2",
+  /* PumpSwap pools quoted in SOL are read by pool-prices.ts first; this
+     catches the rest, the USDC ones (PUMP itself trades there). */
+  "pumpfun-amm": "pumpAmm",
 };
 
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -124,6 +130,38 @@ export function decodePool(kind: Kind, d: Uint8Array, decimals: Record<string, n
         const raw = (1 + binStep / 10_000) ** activeId;
         const priceAinB = decA === null || decB === null ? null : raw * 10 ** (decA - decB);
         return { kind, mintA, mintB, priceAinB, vaultA, vaultB, decA, decB, owedA: 0n, owedB: 0n };
+      }
+      case "dammV2": {
+        /* Meteora DAMM v2, where most launchpad coins graduate (2 Jan 2027).
+           Offsets found on two live pools (MET/USDC, a SOL pair) and checked
+           against Jupiter's price to 0.2%: mints @168/@200, vaults @232/@264,
+           liquidity @360, sqrt price @456. Its liquidity carries 64 more
+           fractional bits than Orca's, so it is shifted to Orca's scale for
+           concentratedSwap. Decimals are not stored. */
+        if (d.length < 472) return null;
+        const mintA = key(d, 168), mintB = key(d, 200), vaultA = key(d, 232), vaultB = key(d, 264);
+        const decA = decimals[mintA] ?? null, decB = decimals[mintB] ?? null;
+        const sqrtX64 = u128(d, 456);
+        const priceAinB = decA === null || decB === null ? null : sqrtX64ToRatio(sqrtX64) * 10 ** (decA - decB);
+        return { kind, mintA, mintB, priceAinB, vaultA, vaultB, decA, decB, owedA: 0n, owedB: 0n, sqrtX64, liquidity: u128(d, 360) >> 64n };
+      }
+      case "pumpAmm": {
+        /* The same layout pumpswap.ts reads: base @43, quote @75, vaults
+           @139/@171. Constant product on the vault balances; no decimals stored. */
+        if (d.length < 203) return null;
+        const mintA = key(d, 43), mintB = key(d, 75);
+        return {
+          kind,
+          mintA,
+          mintB,
+          priceAinB: null,
+          vaultA: key(d, 139),
+          vaultB: key(d, 171),
+          decA: decimals[mintA] ?? null,
+          decB: decimals[mintB] ?? null,
+          owedA: 0n,
+          owedB: 0n,
+        };
       }
       case "ammV4": {
         if (d.length < 464) return null;

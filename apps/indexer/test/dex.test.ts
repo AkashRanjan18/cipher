@@ -87,3 +87,16 @@ test("a concentrated swap's size follows from the price move and the liquidity",
   /* No price move, no trade. */
   assert.equal(concentratedSwap(before, before, "COIN", "QUOTE"), null);
 });
+
+test("Meteora DAMM v2: a real MET/USDC pool reads within 1% of Jupiter's price", async () => {
+  const { decodePool, coinPrice } = await import("../src/dex.ts");
+  const { readFileSync } = await import("node:fs");
+  const data = readFileSync(new URL("./fixtures/damm-v2-met.bin", import.meta.url));
+  const MET = "METvsvVRapdj9cFLzq4Tr43xK4tAjQfwX76z3n6mWQL", USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+  const s = decodePool("dammV2", data, { [MET]: 6, [USDC]: 6 })!;
+  assert.equal(s.mintB, USDC);
+  const p = coinPrice(s, s.priceAinB!, s.mintA, USDC)!;
+  /* Jupiter had MET at $0.156428 when the account was read. */
+  assert.ok(Math.abs(p / 0.15642824409350078 - 1) < 0.01, String(p));
+  assert.equal(decodePool("dammV2", data.subarray(0, 400), {}), null);
+});
