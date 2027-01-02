@@ -54,7 +54,7 @@ test("a truncated account is refused", () => {
   for (const f of FX) assert.equal(decodePool(f.kind, Buffer.from(f.data, "base64").subarray(0, 100), {}), null);
 });
 
-test("the deepest pool we can read wins; unreadable kinds and odd quotes are skipped", () => {
+test("with no volume figures the deepest readable pool wins; unreadable kinds and odd quotes are skipped", () => {
   const pool = (id: string, type: string, quote: string, liquidity: number) => ({ id, type, quoteAsset: quote, liquidity, baseAsset: { id: "COIN", decimals: 6 } });
   const chosen = choosePools(
     [
@@ -67,6 +67,14 @@ test("the deepest pool we can read wins; unreadable kinds and odd quotes are ski
   );
   assert.equal(chosen.get("COIN")?.pool, "best");
   assert.equal(chosen.get("COIN")?.kind, "dlmm");
+});
+
+test("the busiest pool wins among those at least a tenth as deep as the deepest", () => {
+  const pool = (id: string, liquidity: number, volume24h: number) => ({ id, type: "raydium-clmm", quoteAsset: SOL, liquidity, volume24h, baseAsset: { id: "COIN", decimals: 6 } });
+  const pick = (...p: ReturnType<typeof pool>[]) => choosePools(p, ["COIN"]).get("COIN")?.pool;
+  assert.equal(pick(pool("deep-quiet", 1_000_000, 10_000), pool("busy", 200_000, 900_000)), "busy");
+  /* Busy but too thin to trust with the price. */
+  assert.equal(pick(pool("deep-quiet", 1_000_000, 10_000), pool("thin-busy", 50_000, 900_000)), "deep-quiet");
 });
 
 test("a concentrated swap's size follows from the price move and the liquidity", async () => {

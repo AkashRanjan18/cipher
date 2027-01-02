@@ -23,7 +23,7 @@ import type { RelayLine } from "@/lib/beads/live-flow";
  */
 const RELAY = process.env.NEXT_PUBLIC_PRICE_RELAY ?? "";
 /** The relay refuses more per screen (relay.ts MAX_PER_SCREEN). */
-export const RELAY_MAX = 60;
+export const RELAY_MAX = 100;
 /* A busy coin trades several times a frame; paint the newest each 100ms. */
 const BATCH_MS = 100;
 

@@ -74,18 +74,39 @@ interface Watched {
 }
 
 /** Jupiter's pool list for these coins -> the deepest readable pool of each. Pure, so it is tested. */
+/*
+ * THE BUSIEST POOL, NOT THE DEEPEST (2 Jan 2027). The deepest pool is often
+ * a quiet one: TRUMP's deepest showed 3 trades in 45 seconds while Jupiter
+ * counted about 25 across its pools, so the row sat still. So the pool with
+ * the most 24h volume is followed — but only among pools holding at least
+ * MIN_DEPTH_SHARE of the deepest one's liquidity, because a thin pool is
+ * cheap to push around and would then set the price on screen.
+ */
+export const MIN_DEPTH_SHARE = 0.1;
+
 export function choosePools(pools: any[], mints: string[]): Map<string, Found> {
   const want = new Set(mints);
-  const best = new Map<string, Found & { liq: number }>();
+  const readable = new Map<string, { f: Found; liq: number; vol: number }[]>();
   for (const p of pools ?? []) {
     const mint = p?.baseAsset?.id;
     const kind = KIND_OF_TYPE[p?.type];
     if (!want.has(mint) || !kind || !(p.quoteAsset in QUOTE_DECIMALS)) continue;
-    const liq = Number(p.liquidity) || 0;
-    if ((best.get(mint)?.liq ?? -1) >= liq) continue;
-    best.set(mint, { pool: p.id, kind, quote: p.quoteAsset, baseDecimals: Number(p.baseAsset.decimals), liq });
+    const list = readable.get(mint) ?? [];
+    list.push({
+      f: { pool: p.id, kind, quote: p.quoteAsset, baseDecimals: Number(p.baseAsset.decimals) },
+      liq: Number(p.liquidity) || 0,
+      vol: Number(p.volume24h) || 0,
+    });
+    readable.set(mint, list);
   }
-  return new Map([...best].map(([m, { liq: _, ...f }]) => [m, f]));
+  const out = new Map<string, Found>();
+  for (const [mint, list] of readable) {
+    const deepest = Math.max(...list.map((x) => x.liq));
+    const deepEnough = list.filter((x) => x.liq >= deepest * MIN_DEPTH_SHARE);
+    deepEnough.sort((a, b) => b.vol - a.vol || b.liq - a.liq);
+    out.set(mint, deepEnough[0].f);
+  }
+  return out;
 }
 
 export class DexPools {
@@ -138,6 +159,22 @@ export class DexPools {
         this.byAccount.set(f.pool, { w, role: "pool" });
         this.watcher.watch(f.pool);
         this.setPrice(w, state.priceAinB, acc.slot);
+        /*
+         * METEORA DLMM ALSO WATCHES ITS RESERVES (2 Jan 2027). Its price is
+         * the active bin's, fixed until a swap crosses into the next bin, so
+         * most trades leave the pool account's price untouched and were never
+         * seen: TRUMP showed no movement for 40 seconds while 166 trades went
+         * through it in five minutes. Every swap does move both reserves, in
+         * opposite directions, and that is measured the same way as a
+         * constant-product pool's vaults (vaultSwap). The price stays the bin's.
+         */
+        if (f.kind === "dlmm") {
+          this.byAccount.set(state.vaultA, { w, role: "a" });
+          this.byAccount.set(state.vaultB, { w, role: "b" });
+          this.watcher.watch(state.vaultA);
+          this.watcher.watch(state.vaultB);
+          needVaults.push(w);
+        }
       } else {
         this.byAccount.set(state.vaultA, { w, role: "a" });
         this.byAccount.set(state.vaultB, { w, role: "b" });
@@ -156,7 +193,7 @@ export class DexPools {
         w.slotA = w.slotB = Math.min(a?.slot ?? 0, b?.slot ?? 0);
         w.settledA = w.a;
         w.settledB = w.b;
-        if (w.a !== null && w.b !== null) this.setPrice(w, reservesPriceAinB(w.state, w.a, w.b), Math.min(a!.slot, b!.slot));
+        if (w.a !== null && w.b !== null && w.state.priceAinB === null) this.setPrice(w, reservesPriceAinB(w.state, w.a, w.b), Math.min(a!.slot, b!.slot));
       });
     }
     return on;
@@ -181,7 +218,7 @@ export class DexPools {
       const s = decodePool(w.found.kind, data, { [w.mint]: w.found.baseDecimals, [w.found.quote]: QUOTE_DECIMALS[w.found.quote] });
       if (!s) return null;
       const before = w.price;
-      /* Orca and Raydium CLMM carry enough to size the swap; Meteora's bins do not. */
+      /* Orca, Raydium CLMM and DAMM v2 carry enough to size the swap; DLMM's trades come from its reserves. */
       const swap = concentratedSwap(w.state, s, w.mint, w.found.quote) ?? undefined;
       w.state = s;
       const p = this.setPrice(w, s.priceAinB, slot, swap);
@@ -199,6 +236,8 @@ export class DexPools {
     const trade = this.vaultSwap(w);
     w.settledA = w.a;
     w.settledB = w.b;
+    /* A pool that prices itself (DLMM) keeps its own price; the reserves add only the trade. */
+    if (w.state.priceAinB !== null) return trade ? this.setPrice(w, w.state.priceAinB, slot, trade) : null;
     return this.setPrice(w, reservesPriceAinB(w.state, w.a, w.b), slot, trade);
   }
 

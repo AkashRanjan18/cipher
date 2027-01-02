@@ -49,7 +49,7 @@ function env(name: string): string {
 const PORT = Number(process.env.PORT ?? 8787);
 const NEW_WATCHED = 40;        // newest launches priced live (100 measured at ~1.9M credits a month)
 const GRADUATED_WATCHED = 20;  // most recent graduations priced live
-const MAX_PER_SCREEN = 60;     // matches sol-prices.tsx's MAX_MINTS
+const MAX_PER_SCREEN = 100;    // Discover asks for 100 coins; every row it shows is streamed
 const FLUSH_MS = 50;
 
 const key = env("HELIUS_API_KEY");
