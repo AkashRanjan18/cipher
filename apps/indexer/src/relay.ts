@@ -33,6 +33,7 @@ import { connectSolUsd } from "./sol-usd.ts";
 import { Board } from "./board.ts";
 import { LivePrices } from "./live-prices.ts";
 import { PoolPrices } from "./pool-prices.ts";
+import { DexPools, type DexPrice } from "./dex-pools.ts";
 import { health, shouldRestart, type Health } from "./health.ts";
 import { Pulse, jupiter } from "./pulse.ts";
 import { LaunchBoardCache } from "./launch-board.ts";
@@ -137,7 +138,10 @@ refreshLaunches();
 setInterval(refreshLaunches, 5_000).unref();
 
 /* ---- what is known: the latest price of every watched mint, in SOL ---- */
-const latest = new Map<string, { sol: number; slot: number; liqSol: number | null }>();
+/* usd is set only for a coin priced against USDC/USDT (src/dex-pools.ts):
+   that price is a dollar figure, and converting it to SOL and back would
+   drift with SOL. Everything else is priced in SOL and converted on send. */
+const latest = new Map<string, { sol: number; slot: number; liqSol: number | null; usd?: number }>();
 
 /* A trade the relay just saw, for the screens' volume and trade counts. */
 type Seen = { side: "buy" | "sell"; sol: number };
@@ -149,10 +153,15 @@ const watcher = connectHelius(key, (u) => {
   const c = curves.onCurve(u.account, u.data, u.slot);
   if (c) return publish(c.mint, c.priceSol, c.slot, c.realSol, c.trade);
   const p = pools.onAccount(u.account, u.data, u.slot);
-  if (p) publish(p.mint, p.priceSol, p.slot, p.liqSol ?? null, p.last ? { side: p.last.side, sol: p.last.sol } : undefined);
+  if (p) return publish(p.mint, p.priceSol, p.slot, p.liqSol ?? null, p.last ? { side: p.last.side, sol: p.last.sol } : undefined);
+  const x = dex.onAccount(u.account, u.data, u.slot);
+  if (x) publishDex(x);
 }, (l) => log(`[helius] ${l}`));
 const curves = new LivePrices(watcher);
 const pools = new PoolPrices(watcher, key);
+/* Orca, Raydium and Meteora coins (2 Jan 2027). */
+const dex = new DexPools(watcher, key);
+const followed = (m: string) => curves.has(m) || pools.has(m) || dex.has(m);
 
 const recentGraduations: string[] = [];
 const launches = connectLaunches((e) => {
@@ -264,11 +273,20 @@ interface Screen {
 }
 const screens = new Set<Screen>();
 
-function publish(mint: string, priceSol: number, slot: number, liqSol: number | null, trade?: Seen): void {
+function publish(mint: string, priceSol: number, slot: number, liqSol: number | null, trade?: Seen, priceUsd?: number): void {
   const prev = latest.get(mint);
   if (prev && slot < prev.slot) return;
-  latest.set(mint, { sol: priceSol, slot, liqSol: liqSol ?? prev?.liqSol ?? null });
+  const next: { sol: number; slot: number; liqSol: number | null; usd?: number } = { sol: priceSol, slot, liqSol: liqSol ?? prev?.liqSol ?? null };
+  if (priceUsd !== undefined) next.usd = priceUsd;
+  latest.set(mint, next);
   for (const s of screens) if (s.mints.has(mint)) enqueue(s, mint, trade);
+}
+
+/* No trade counts or liquidity for these yet: only the price is read. */
+function publishDex(p: DexPrice): void {
+  const usd = sol.usd;
+  if (p.priceUsd !== null) return publish(p.mint, usd ? p.priceUsd / usd : 0, p.slot, null, undefined, p.priceUsd);
+  if (p.priceSol !== null) publish(p.mint, p.priceSol, p.slot, null);
 }
 
 function enqueue(s: Screen, mint: string, trade?: Seen): void {
@@ -276,7 +294,7 @@ function enqueue(s: Screen, mint: string, trade?: Seen): void {
   const usd = sol.usd;
   if (!p || !usd) return;
   const was = s.queue.get(mint);
-  const line: Line = { m: mint, usd: p.sol * usd, sol: p.sol, slot: p.slot };
+  const line: Line = p.usd !== undefined ? { m: mint, usd: p.usd, sol: p.usd / usd, slot: p.slot } : { m: mint, usd: p.sol * usd, sol: p.sol, slot: p.slot };
   if (p.liqSol !== null) line.l = p.liqSol;
   const b = (was?.b ?? 0) + (trade?.side === "buy" ? 1 : 0);
   const sl = (was?.s ?? 0) + (trade?.side === "sell" ? 1 : 0);
@@ -324,7 +342,7 @@ async function readAccount(account: string) {
 }
 
 function follow(mint: string): Promise<void> {
-  if (curves.has(mint) || pools.has(mint)) return Promise.resolve();
+  if (followed(mint)) return Promise.resolve();
   if ((notOurs.get(mint) ?? 0) > Date.now() - 10 * 60_000) return Promise.resolve();
   const busy = following.get(mint);
   if (busy) return busy;
@@ -339,7 +357,12 @@ function follow(mint: string): Promise<void> {
         if (p) publish(mint, p.priceSol, p.slot, pools.liqSol(mint));
         return;
       }
-      /* Not Pump.fun and not PumpSwap: the screen keeps Jupiter's price. */
+      if ((await dex.addMany([mint])).has(mint)) {
+        const p = dex.get(mint);
+        if (p) publishDex(p);
+        return;
+      }
+      /* No pool we can read: the screen keeps Jupiter's price. */
       notOurs.set(mint, Date.now());
     } catch (e) {
       log(`follow ${mint} failed: ${(e as Error).message}`);
@@ -362,7 +385,7 @@ const pending = new Set<string>();
 let batching: Promise<void> | null = null;
 function followMany(mints: string[]): void {
   for (const m of mints) {
-    if (curves.has(m) || pools.has(m)) continue;
+    if (followed(m)) continue;
     if ((notOurs.get(m) ?? 0) > Date.now() - 10 * 60_000) continue;
     pending.add(m);
   }
@@ -384,6 +407,9 @@ function followMany(mints: string[]): void {
         const onCurve = await curves.trackMany(batch, (a) => readMany(key, a));
         const rest = batch.filter((m) => !onCurve.has(m));
         const inPool = rest.length ? await pools.addMany(rest) : new Set<string>();
+        const rest2 = rest.filter((m) => !inPool.has(m));
+        /* A Jupiter outage here must not fail the Pump.fun coins with it. */
+        const inDex = rest2.length ? await dex.addMany(rest2).catch((e) => (log(`dex pools: ${(e as Error).message}`), new Set<string>())) : new Set<string>();
         for (const m of batch) {
           if (onCurve.has(m)) {
             const p = curves.get(m);
@@ -391,9 +417,12 @@ function followMany(mints: string[]): void {
           } else if (inPool.has(m)) {
             const p = pools.get(m);
             if (p) publish(m, p.priceSol, p.slot, pools.liqSol(m));
+          } else if (inDex.has(m)) {
+            const p = dex.get(m);
+            if (p) publishDex(p);
           } else notOurs.set(m, Date.now());
         }
-        log(`followed ${batch.length}: ${onCurve.size} on a curve, ${inPool.size} in a pool, the rest left to Jupiter`);
+        log(`followed ${batch.length}: ${onCurve.size} on a curve, ${inPool.size} in a pool, ${inDex.size} on Orca/Raydium/Meteora, the rest left to Jupiter`);
       } catch (e) {
         log(`batch of ${batch.length} failed, retrying: ${(e as Error).message}`);
         for (const m of batch) pending.add(m);
@@ -426,8 +455,10 @@ setInterval(() => {
   const keepPools = new Set([...recentGraduations, ...wanted]);
   for (const m of [...latest.keys()]) {
     if (pools.has(m) && !keepPools.has(m)) pools.remove(m);
-    if (!curves.has(m) && !pools.has(m) && !wanted.has(m)) latest.delete(m);
+    if (!followed(m) && !wanted.has(m)) latest.delete(m);
   }
+  /* Nobody is looking at it: stop paying for its stream. */
+  for (const m of dex.mints()) if (!wanted.has(m)) dex.remove(m);
 }, 10_000);
 
 /* ---- http ---- */
@@ -518,7 +549,7 @@ createServer((req, res) => {
     res.writeHead(current.ok ? 200 : 503, { ...cors, "content-type": "application/json", "cache-control": "no-store" });
     res.end(JSON.stringify({
       ...current,
-      screens: screens.size, boardStreams: boardStreams.size, priced: latest.size, curves: curves.all().length, pools: pools.size,
+      screens: screens.size, boardStreams: boardStreams.size, priced: latest.size, curves: curves.all().length, pools: pools.size, dex: dex.size,
       watching: watcher.watching, solUsd: sol.usd, board: board.size, mb: +(watcher.bytes / 1e6).toFixed(2), uptimeS: Math.round(process.uptime()),
     }));
     return;
