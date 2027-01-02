@@ -17,6 +17,12 @@ export interface Price extends CurveState {
   /** When cipher received it, ms. */
   at: number;
   updates: number;
+  /**
+   * The trade this update is, read from the SOL in the curve moving: up is a
+   * buy, down a sell. Only on updates with a known line before them — the
+   * launch message's zero is a placeholder, not a balance.
+   */
+  trade?: { side: "buy" | "sell"; sol: number };
 }
 
 export class LivePrices {
@@ -56,7 +62,16 @@ export class LivePrices {
     const prev = this.byMint.get(mint);
     /* Never let an older slot overwrite a newer one. */
     if (prev && slot < prev.slot) return null;
-    const next = { ...s, mint, slot, at: Date.now(), updates: (prev?.updates ?? 0) + 1 };
+    const next: Price = { ...s, mint, slot, at: Date.now(), updates: (prev?.updates ?? 0) + 1 };
+    const known = prev && !(prev.updates === 0 && prev.slot === 0);
+    const d = known ? s.realSol - prev.realSol : 0;
+    /* A trade moves the curve's real and virtual SOL by the same amount, so
+       their gap never changes. An update that changes it is not a trade —
+       measured 2 Jan 2027, one read as a 453 SOL round trip on a curve
+       holding 0.14 — and is not counted. */
+    const gap = (c: CurveState) => (c.virtualSol ?? NaN) - c.realSol;
+    const sameGap = known && Math.abs(gap(s) - gap(prev)) < 1e-6;
+    if (d !== 0 && sameGap) next.trade = { side: d > 0 ? "buy" : "sell", sol: Math.abs(d) };
     this.byMint.set(mint, next);
     if (s.complete) this.drop(mint, false);
     return next;

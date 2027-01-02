@@ -1,4 +1,5 @@
 import { displayCap, type TokenInfo, type TokenWindow } from "../chain/tokens.ts";
+import { poolLiquidityUsd, shown, type Flow } from "./live-flow.ts";
 
 /**
  * What /api/beads adds to Jupiter's token: fields Jupiter returns that
@@ -155,6 +156,8 @@ export interface Sources {
   /** Live USD prices from the relay, by mint. */
   live: Record<string, number>;
   solUsd: number | null;
+  /** The relay's trades since Jupiter's last read, by mint (live-flow.ts). */
+  flow?: Record<string, Flow>;
   /** The clock, passed in so this file stays pure. */
   now: number;
 }
@@ -173,10 +176,10 @@ const ms = (iso: string | null): number | null => {
 
 /* The longest window with any trading in it: a two-minute-old coin has a 5m
    block and nothing else, and its 24h figure would be null, not zero. */
-type Activity = Pick<Bead, "volumeUsd" | "netBuyUsd" | "buys" | "sells" | "window">;
+export type Activity = Pick<Bead, "volumeUsd" | "netBuyUsd" | "buys" | "sells" | "window">;
 const NO_ACTIVITY: Activity = { volumeUsd: null, netBuyUsd: null, buys: null, sells: null, window: null };
 
-function activity(t: TokenInfo): Activity {
+export function activity(t: TokenInfo): Activity {
   for (const k of ["24h", "1h", "5m"] as const) {
     const w: TokenWindow | null = t.windows[k];
     if (w && w.buys + w.sells > 0) {
@@ -235,7 +238,11 @@ function bead(mint: string, s: Sources, relay: RelayNew | undefined, grad: Relay
 
   const launchpad = j?.launchpad ?? (relay || grad ? "pump.fun" : null);
   const graduatedAt = grad?.graduatedAt ?? ms(j?.graduatedAt ?? null);
-  const a = j ? activity(j) : NO_ACTIVITY;
+  const a0 = j ? activity(j) : NO_ACTIVITY;
+  const f = s.flow?.[mint];
+  const a = f ? { ...a0, ...shown(a0, f, s.now) } : a0;
+  /* A graduated coin's pool is read live; a curve keeps Jupiter's figure. */
+  const poolLiq = graduatedAt || j?.lifecycle === "graduated" ? poolLiquidityUsd(f, j ? j.liquidityUsd : null) : null;
 
   return {
     mint,
@@ -251,7 +258,7 @@ function bead(mint: string, s: Sources, relay: RelayNew | undefined, grad: Relay
        price-derived Pump.fun figure covers a launch it has not read yet. */
     progress: graduatedAt ? 1 : (j?.bonding ?? bondingProgress(priceUsd, s.solUsd, launchpad)),
     holders: j ? j.holderCount : null,
-    liquidityUsd: j ? j.liquidityUsd : null,
+    liquidityUsd: poolLiq ?? (j ? j.liquidityUsd : null),
     ...a,
     topHoldersPct: j?.audit?.topHoldersPercentage ?? null,
     devPct: j?.audit?.devBalancePercentage ?? null,

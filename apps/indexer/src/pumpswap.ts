@@ -62,6 +62,11 @@ export class PoolTracker {
     this.baseDecimals = baseDecimals;
   }
 
+  /** SOL in the pool after the last settled slot, or null before the first read. */
+  quoteSol(): number | null {
+    return this.settled ? Number(this.settled.quote) / 1e9 : null;
+  }
+
   /** The balances read when watching starts: the line later trades are measured from. */
   start(base: bigint, quote: bigint, slot: number): void {
     /* Watching starts before this read returns; a live update may already be newer. */

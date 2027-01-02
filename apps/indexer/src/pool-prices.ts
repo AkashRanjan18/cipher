@@ -20,6 +20,8 @@ export interface PoolPrice {
   last: Trade | null;
   /** True while the price is the pool's balance ratio, before any trade is known. */
   fromReserves?: boolean;
+  /** SOL in the pool now: half its liquidity. */
+  liqSol?: number | null;
 }
 
 /*
@@ -187,7 +189,7 @@ export class PoolPrices {
     const trade = hit.w.tracker.update(hit.which, amount, slot);
     if (!trade) return null;
     const prev = hit.w.price;
-    hit.w.price = { mint: hit.w.mint, pool: hit.w.pool, priceSol: trade.priceSol, slot, at: Date.now(), trades: (prev?.trades ?? 0) + 1, last: trade };
+    hit.w.price = { mint: hit.w.mint, pool: hit.w.pool, priceSol: trade.priceSol, slot, at: Date.now(), trades: (prev?.trades ?? 0) + 1, last: trade, liqSol: hit.w.tracker.quoteSol() };
     return hit.w.price;
   }
 
@@ -203,6 +205,11 @@ export class PoolPrices {
     this.byVault.delete(w.quoteVault);
     this.watcher.unwatch(w.baseVault);
     this.watcher.unwatch(w.quoteVault);
+  }
+
+  /** SOL in this token's pool as last settled, or null before the first read. */
+  liqSol(mint: string): number | null {
+    return this.byMint.get(mint)?.tracker.quoteSol() ?? null;
   }
 
   get(mint: string): PoolPrice | null {

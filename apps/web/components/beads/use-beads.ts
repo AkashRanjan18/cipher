@@ -8,6 +8,8 @@ import type { BeadToken } from "@/lib/beads/rows";
 import { beadToken, mergeToken } from "@/lib/beads/jupiter";
 import { columns, type Columns, type RelayGraduated, type RelayNew } from "@/lib/beads/rows";
 import { recall, remember } from "@/lib/cache/screen-cache";
+import { activity } from "@/lib/beads/rows";
+import { addLine, rebase, type Flow, type RelayLine } from "@/lib/beads/live-flow";
 
 /**
  * Everything Beads shows, kept live.
@@ -94,6 +96,8 @@ export function useBeads(): BeadsState {
   const [graduations, setGraduations] = useState<RelayGraduated[]>(() => recall("beads:grads", RECALL_MS) ?? []);
   const [jupiter, setJupiter] = useState<Record<string, BeadToken>>(() => recall("beads:jupiter", RECALL_MS) ?? {});
   const [livePrices, setLivePrices] = useState<Record<string, number>>({});
+  /* Trades the relay saw since Jupiter's last read, by mint (live-flow.ts). */
+  const [flow, setFlow] = useState<Record<string, Flow>>({});
   const [solUsd, setSolUsd] = useState<number | null>(() => recall("beads:sol", RECALL_MS));
   const [trusted, setTrusted] = useState(() => recall<boolean>("beads:trusted", RECALL_MS) ?? false);
   /* True once this visit has its own board, not only the remembered one. */
@@ -173,8 +177,8 @@ export function useBeads(): BeadsState {
 
   /* Drop live prices for mints that left the screen, and bound the map. */
   const raw = useMemo(
-    () => columns({ launches: trusted ? launches : [], graduations: trusted ? graduations : [], jupiter, live: livePrices, solUsd, now: Date.now() }),
-    [launches, graduations, jupiter, livePrices, solUsd, trusted],
+    () => columns({ launches: trusted ? launches : [], graduations: trusted ? graduations : [], jupiter, live: livePrices, flow, solUsd, now: Date.now() }),
+    [launches, graduations, jupiter, livePrices, flow, solUsd, trusted],
   );
 
   /* ---- details for every coin on screen, from Jupiter, every 5s ---- */
@@ -235,6 +239,26 @@ export function useBeads(): BeadsState {
     return () => clearTimeout(t);
   }, [unknown]);
 
+  /* A new Jupiter read of a coin: what its row showed becomes the floor and
+     the trade count starts again from the read (live-flow.ts). */
+  const lastJupiter = useRef(jupiter);
+  useEffect(() => {
+    const before = lastJupiter.current;
+    lastJupiter.current = jupiter;
+    const now = Date.now();
+    setFlow((prev) => {
+      let next: Record<string, Flow> | null = null;
+      for (const m of Object.keys(prev)) {
+        const was = before[m];
+        if (!jupiter[m] || jupiter[m] === was) continue;
+        next ??= { ...prev };
+        const r = rebase(prev[m], was ? activity(was) : { volumeUsd: null, netBuyUsd: null, buys: null, sells: null }, now);
+        if (r) next[m] = r;
+      }
+      return next ?? prev;
+    });
+  }, [jupiter]);
+
   /* ---- live prices for the top rows, pushed by the relay ---- */
   const wantedNow = useMemo(
     () =>
@@ -259,20 +283,33 @@ export function useBeads(): BeadsState {
   useEffect(() => {
     if (!RELAY || !wanted) return;
     let pending: Record<string, number> = {};
+    let lines: RelayLine[] = [];
     let timer: ReturnType<typeof setTimeout> | null = null;
     const close = openRelay(RELAY, `/prices?mints=${wanted}`, {
       onHealth: () => {},
       on: {
         message: (d) => {
           if (!Array.isArray(d)) return;
-          for (const p of d as { m: string; usd: number }[]) {
-            if (typeof p?.m === "string" && typeof p.usd === "number" && Number.isFinite(p.usd) && p.usd > 0) pending[p.m] = p.usd;
+          for (const p of d as RelayLine[]) {
+            if (typeof p?.m === "string" && typeof p.usd === "number" && Number.isFinite(p.usd) && p.usd > 0) {
+              pending[p.m] = p.usd;
+              lines.push(p);
+            }
           }
           /* Batched: a busy coin can trade several times a frame. */
           timer ??= setTimeout(() => {
             timer = null;
             const batch = pending;
             pending = {};
+            const got = lines;
+            lines = [];
+            setFlow((prev) => {
+              const keep = new Set(wanted.split(","));
+              const next: Record<string, Flow> = {};
+              for (const [m, v] of Object.entries(prev)) if (keep.has(m)) next[m] = v;
+              for (const l of got) next[l.m] = addLine(next[l.m], l);
+              return next;
+            });
             setLivePrices((prev) => {
               const keep = new Set(wanted.split(","));
               const next: Record<string, number> = {};

@@ -58,3 +58,15 @@ test("a starting read older than what the stream already showed is ignored", () 
   const trade = t.update("base", 490n * TOK, 21) ?? t.update("quote", 51n * SOL, 21);
   assert.ok(Math.abs(trade!.priceSol - 1 / 10) < 1e-12);
 });
+
+test("the pool's SOL is what its quote vault held after the last settled slot", () => {
+  const t = new PoolTracker();
+  assert.equal(t.quoteSol(), null);
+  t.start(1_000_000_000n, 85_000_000_000n, 100);
+  assert.equal(t.quoteSol(), 85);
+  t.update("base", 990_000_000n, 101);
+  assert.equal(t.quoteSol(), 85, "half a slot is not settled");
+  const trade = t.update("quote", 86_000_000_000n, 101)!;
+  assert.equal(trade.side, "buy");
+  assert.equal(t.quoteSol(), 86);
+});

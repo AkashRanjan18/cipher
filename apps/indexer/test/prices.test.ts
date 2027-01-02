@@ -80,3 +80,22 @@ test("a sold-out curve or a graduation stops the watch; falling off the board fo
   assert.deepEqual([...set], ["C3"]);
   assert.equal(p.get("M2"), undefined);
 });
+
+test("each curve update is read as the trade it is: SOL in is a buy, SOL out a sell", () => {
+  const { w } = fakeWatcher();
+  const p = new LivePrices(w);
+  p.apply(parse(CREATE)!);
+  /* The launch message's zero is a placeholder, so the first update sets the
+     line and is not counted as a trade of the whole curve. */
+  const first = p.onCurve("CURVE", curve(1_000_000_000, 32, 2), 10)!;
+  assert.equal(first.trade, undefined);
+  const buy = p.onCurve("CURVE", curve(990_000_000, 32.5, 2.5), 11)!;
+  assert.deepEqual(buy.trade, { side: "buy", sol: 0.5 });
+  const sell = p.onCurve("CURVE", curve(995_000_000, 32.2, 2.2), 12)!;
+  assert.equal(sell.trade!.side, "sell");
+  assert.ok(Math.abs(sell.trade!.sol - 0.3) < 1e-9);
+  /* No SOL moved: no trade. */
+  assert.equal(p.onCurve("CURVE", curve(995_000_000, 32.2, 2.2), 13)!.trade, undefined);
+  /* Real SOL moved but virtual SOL did not keep step: a misread, not a trade. */
+  assert.equal(p.onCurve("CURVE", curve(995_000_000, 32.2, 226), 14)!.trade, undefined);
+});

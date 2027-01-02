@@ -30,6 +30,8 @@ export interface CurveState {
   marketCapSol: number;
   /** SOL actually paid in by buyers: how much money is in this token. */
   realSol: number;
+  /** The curve's virtual SOL: real SOL plus the fixed amount it starts with. */
+  virtualSol?: number;
   complete: boolean;
 }
 
@@ -43,5 +45,5 @@ export function decodeCurve(data: Uint8Array): CurveState | null {
   /* An account that decodes to nonsense is a different account, not a price. */
   if (!(vTok > 0) || !(vSol > 0) || !(supply > 0)) return null;
   const priceSol = vSol / vTok;
-  return { priceSol, marketCapSol: priceSol * supply, realSol: u64(32) / 1e9, complete: data[48] === 1 };
+  return { priceSol, marketCapSol: priceSol * supply, realSol: u64(32) / 1e9, virtualSol: vSol, complete: data[48] === 1 };
 }

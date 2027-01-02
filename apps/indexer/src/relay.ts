@@ -137,16 +137,19 @@ refreshLaunches();
 setInterval(refreshLaunches, 5_000).unref();
 
 /* ---- what is known: the latest price of every watched mint, in SOL ---- */
-const latest = new Map<string, { sol: number; slot: number }>();
+const latest = new Map<string, { sol: number; slot: number; liqSol: number | null }>();
+
+/* A trade the relay just saw, for the screens' volume and trade counts. */
+type Seen = { side: "buy" | "sell"; sol: number };
 
 /* Before the first dial, so a spent allowance goes public from the start. */
 await probeHelius(key, (l) => log(`[helius] ${l}`));
 setInterval(() => void probeHelius(key, (l) => log(`[helius] ${l}`)), 10 * 60_000).unref();
 const watcher = connectHelius(key, (u) => {
   const c = curves.onCurve(u.account, u.data, u.slot);
-  if (c) return publish(c.mint, c.priceSol, c.slot);
+  if (c) return publish(c.mint, c.priceSol, c.slot, c.realSol, c.trade);
   const p = pools.onAccount(u.account, u.data, u.slot);
-  if (p) publish(p.mint, p.priceSol, p.slot);
+  if (p) publish(p.mint, p.priceSol, p.slot, p.liqSol ?? null, p.last ? { side: p.last.side, sol: p.last.sol } : undefined);
 }, (l) => log(`[helius] ${l}`));
 const curves = new LivePrices(watcher);
 const pools = new PoolPrices(watcher, key);
@@ -160,7 +163,7 @@ const launches = connectLaunches((e) => {
   curves.apply(e);
   if (e.kind === "launch") {
     const p = curves.get(e.mint);
-    if (p) publish(e.mint, p.priceSol, p.slot);
+    if (p) publish(e.mint, p.priceSol, p.slot, null);
     return;
   }
   recentGraduations.unshift(e.mint);
@@ -232,26 +235,56 @@ for (const sig of ["SIGTERM", "SIGINT"] as const) {
 }
 
 /* ---- screens ---- */
+/*
+ * One coin's line in a batch. m/usd/sol/slot are what every screen has read
+ * since December; the rest were added 2 Jan 2027 and old screens ignore them.
+ *   l        SOL in its pool or curve now (pool liquidity is twice this)
+ *   b, s     buys and sells seen in this batch
+ *   bv, sv   SOL bought and sold in this batch
+ * The trade fields are SUMMED across the batch, never replaced: three trades
+ * inside one 50ms window are three trades, though only the newest price.
+ * cipher: per-slot, as PoolTracker reads it, so trades sharing a slot count as one.
+ */
+interface Line {
+  m: string;
+  usd: number;
+  sol: number;
+  slot: number;
+  l?: number;
+  b?: number;
+  s?: number;
+  bv?: number;
+  sv?: number;
+}
 interface Screen {
   res: ServerResponse;
   mints: Set<string>;
-  queue: Map<string, { m: string; usd: number; sol: number; slot: number }>;
+  queue: Map<string, Line>;
   solUsdSent: number | null;
 }
 const screens = new Set<Screen>();
 
-function publish(mint: string, priceSol: number, slot: number): void {
+function publish(mint: string, priceSol: number, slot: number, liqSol: number | null, trade?: Seen): void {
   const prev = latest.get(mint);
   if (prev && slot < prev.slot) return;
-  latest.set(mint, { sol: priceSol, slot });
-  for (const s of screens) if (s.mints.has(mint)) enqueue(s, mint);
+  latest.set(mint, { sol: priceSol, slot, liqSol: liqSol ?? prev?.liqSol ?? null });
+  for (const s of screens) if (s.mints.has(mint)) enqueue(s, mint, trade);
 }
 
-function enqueue(s: Screen, mint: string): void {
+function enqueue(s: Screen, mint: string, trade?: Seen): void {
   const p = latest.get(mint);
   const usd = sol.usd;
   if (!p || !usd) return;
-  s.queue.set(mint, { m: mint, usd: p.sol * usd, sol: p.sol, slot: p.slot });
+  const was = s.queue.get(mint);
+  const line: Line = { m: mint, usd: p.sol * usd, sol: p.sol, slot: p.slot };
+  if (p.liqSol !== null) line.l = p.liqSol;
+  const b = (was?.b ?? 0) + (trade?.side === "buy" ? 1 : 0);
+  const sl = (was?.s ?? 0) + (trade?.side === "sell" ? 1 : 0);
+  const bv = (was?.bv ?? 0) + (trade?.side === "buy" ? trade.sol : 0);
+  const sv = (was?.sv ?? 0) + (trade?.side === "sell" ? trade.sol : 0);
+  if (b) (line.b = b), (line.bv = bv);
+  if (sl) (line.s = sl), (line.sv = sv);
+  s.queue.set(mint, line);
 }
 
 /* Batched every 50ms: a busy token can change several times in that window
@@ -299,11 +332,11 @@ function follow(mint: string): Promise<void> {
     try {
       if (await curves.track(mint, readAccount)) {
         const p = curves.get(mint)!;
-        return publish(mint, p.priceSol, p.slot);
+        return publish(mint, p.priceSol, p.slot, p.realSol);
       }
       if (await pools.add(mint)) {
         const p = pools.get(mint);
-        if (p) publish(mint, p.priceSol, p.slot);
+        if (p) publish(mint, p.priceSol, p.slot, pools.liqSol(mint));
         return;
       }
       /* Not Pump.fun and not PumpSwap: the screen keeps Jupiter's price. */
@@ -354,10 +387,10 @@ function followMany(mints: string[]): void {
         for (const m of batch) {
           if (onCurve.has(m)) {
             const p = curves.get(m);
-            if (p) publish(m, p.priceSol, p.slot);
+            if (p) publish(m, p.priceSol, p.slot, p.realSol);
           } else if (inPool.has(m)) {
             const p = pools.get(m);
-            if (p) publish(m, p.priceSol, p.slot);
+            if (p) publish(m, p.priceSol, p.slot, pools.liqSol(m));
           } else notOurs.set(m, Date.now());
         }
         log(`followed ${batch.length}: ${onCurve.size} on a curve, ${inPool.size} in a pool, the rest left to Jupiter`);
@@ -378,7 +411,7 @@ setInterval(() => {
   for (const p of pools.all()) {
     const prev = latest.get(p.mint);
     /* Same slot, new number: the last trade replacing the balance ratio. */
-    if (!prev || p.slot > prev.slot || (p.slot === prev.slot && p.priceSol !== prev.sol)) publish(p.mint, p.priceSol, p.slot);
+    if (!prev || p.slot > prev.slot || (p.slot === prev.slot && p.priceSol !== prev.sol)) publish(p.mint, p.priceSol, p.slot, pools.liqSol(p.mint));
   }
 }, 1000);
 
