@@ -11,5 +11,9 @@
     "prices": "node --experimental-strip-types src/watch-prices.ts",
     "pools": "node --experimental-strip-types src/watch-pools.ts",
     "relay": "node --experimental-strip-types src/relay.ts"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1"
   }
 }

@@ -1,0 +1,51 @@
+// cipher (3 Jan 2027): the subset of Yellowstone's SubscribeUpdate that the
+// swap reader uses, with the SAME field numbers as geyser.proto and
+// solana-storage.proto. Protobuf skips fields a message does not declare, so
+// decoding with these types never builds instructions, rewards, signatures or
+// inner instructions, which are most of each message. Used ONLY to decode the
+// stream's replies; requests are still encoded with geyser.proto.
+syntax = "proto3";
+package cipherlean;
+
+message Update {
+  repeated string filters = 1;
+  Tx transaction = 4;
+  Empty ping = 6;
+  Pong pong = 9;
+}
+message Empty {}
+message Pong { int32 id = 1; }
+message Tx {
+  Info transaction = 1;
+  uint64 slot = 2;
+}
+message Info {
+  bytes signature = 1;
+  bool is_vote = 2;
+  Transaction transaction = 3;
+  Meta meta = 4;
+}
+message Transaction { Message message = 2; }
+message Message { repeated bytes account_keys = 2; }
+message Meta {
+  Err err = 1;
+  repeated uint64 pre_balances = 3;
+  repeated uint64 post_balances = 4;
+  repeated string log_messages = 6;
+  bool log_messages_none = 11;
+  repeated Balance pre_token_balances = 7;
+  repeated Balance post_token_balances = 8;
+  repeated bytes loaded_writable_addresses = 12;
+  repeated bytes loaded_readonly_addresses = 13;
+}
+message Err { bytes err = 1; }
+message Balance {
+  uint32 account_index = 1;
+  string mint = 2;
+  Amount ui_token_amount = 3;
+  string owner = 4;
+}
+message Amount {
+  uint32 decimals = 2;
+  string amount = 3;
+}

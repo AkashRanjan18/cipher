@@ -37,6 +37,16 @@ import { DexPools, type DexPrice } from "./dex-pools.ts";
 import { health, shouldRestart, type Health } from "./health.ts";
 import { Pulse, jupiter } from "./pulse.ts";
 import { LaunchBoardCache } from "./launch-board.ts";
+import { startStream } from "./stream/hookup.ts";
+
+/** A variable that may be absent: the stream is off until it is bought. */
+function optionalEnv(name: string): string {
+  try {
+    return env(name);
+  } catch {
+    return "";
+  }
+}
 
 function env(name: string): string {
   if (process.env[name]) return process.env[name]!;
@@ -171,6 +181,10 @@ const pools = new PoolPrices(watcher, key);
 /* Orca, Raydium and Meteora coins (2 Jan 2027). */
 const dex = new DexPools(watcher, key);
 const followed = (m: string) => curves.has(m) || pools.has(m) || dex.has(m);
+
+/* The whole-chain stream (3 Jan 2027): on only once GRPC_URL is set. */
+const grpcUrl = optionalEnv("GRPC_URL");
+const stream = grpcUrl ? startStream(grpcUrl, optionalEnv("GRPC_TOKEN"), publish, () => sol.usd, (l) => log(`[stream] ${l}`)) : null;
 
 const recentGraduations: string[] = [];
 const launches = connectLaunches((e) => {
@@ -560,6 +574,31 @@ createServer((req, res) => {
     return;
   }
 
+  /* Every coin's live numbers from the stream, for up to 100 mints at once. 503 while it is off. */
+  if (url.pathname === "/stats") {
+    if (!stream) {
+      res.writeHead(503, cors);
+      res.end();
+      return;
+    }
+    const mints = (url.searchParams.get("mints") ?? "").split(",").filter((m) => MINT.test(m)).slice(0, MAX_PER_SCREEN);
+    res.writeHead(200, { ...cors, "content-type": "application/json", "cache-control": "no-store" });
+    res.end(JSON.stringify(mints.map((m) => stream.market.stats(m, sol.usd)).filter(Boolean)));
+    return;
+  }
+
+  /* The newest launches from every launchpad the stream watches, newest first. */
+  if (url.pathname === "/new") {
+    if (!stream) {
+      res.writeHead(503, cors);
+      res.end();
+      return;
+    }
+    res.writeHead(200, { ...cors, "content-type": "application/json", "cache-control": "no-store" });
+    res.end(JSON.stringify(stream.market.newest(Math.min(200, Number(url.searchParams.get("limit")) || 50))));
+    return;
+  }
+
   if (url.pathname === "/health") {
     /* 503 when anything is wrong: an outside monitor needs nothing but the code. */
     res.writeHead(current.ok ? 200 : 503, { ...cors, "content-type": "application/json", "cache-control": "no-store" });
@@ -567,6 +606,7 @@ createServer((req, res) => {
       ...current,
       screens: screens.size, boardStreams: boardStreams.size, priced: latest.size, curves: curves.all().length, pools: pools.size, dex: dex.size,
       watching: watcher.watching, solUsd: sol.usd, board: board.size, mb: +(watcher.bytes / 1e6).toFixed(2), uptimeS: Math.round(process.uptime()),
+      stream: stream ? { ...stream.stats, coins: stream.market.size, swaps: stream.market.swapsSeen, launches: stream.launchesSeen() } : null,
     }));
     return;
   }
