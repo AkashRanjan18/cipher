@@ -11,6 +11,8 @@ import { cipherVerified, merge, trending } from "@/lib/discover/rank";
 import { gainers, majorList, trendingNow } from "@/lib/discover/lists";
 import { FRAMES, line, matches, type Frame } from "@/lib/discover/view";
 import { Table } from "./table";
+import { useRelayMarks, RELAY_MAX } from "@/components/live-prices/use-relay-marks";
+import { liveToken } from "@/lib/live/overlay";
 
 type List = (typeof DISCOVER_LISTS)[number]["key"];
 
@@ -112,11 +114,22 @@ export function Discover() {
   const loading = list === "major" ? !majors.loaded : !pool.loaded;
   const at = list === "major" ? majors.at : pool.at;
 
-  const lines = useMemo(() => {
+  const base = useMemo(() => {
     let all = source.map((t, i) => line(t, i + 1, frame));
     if (list === "top") all = all.sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0)).map((l, i) => ({ ...l, rank: i + 1 }));
     return all.filter((l) => matches(l.token, find));
   }, [source, frame, find, list]);
+
+  /* Live prices for the rows at the top, the moment a trade lands
+     (components/live-prices/use-relay-marks.ts). The ORDER stays the one
+     Jupiter's figures gave, so rows do not jump about every second; only
+     the price, the cap and the change move. */
+  const shownMints = useMemo(() => base.slice(0, RELAY_MAX).map((l) => l.token.mint), [base]);
+  const live = useRelayMarks(shownMints);
+  const lines = useMemo(
+    () => base.map((l) => (live[l.token.mint] === undefined ? l : { ...line(liveToken(l.token, live[l.token.mint]), l.rank, frame) })),
+    [base, live, frame],
+  );
 
   return (
     <div className="min-h-dvh">
@@ -182,7 +195,7 @@ export function Discover() {
         />
 
         <p className="px-1 pb-6 font-sans text-[12.5px] text-mute">
-          Prices and figures from Jupiter. Change, volume and buys / sells follow the timeframe; the rest is the coin now.
+          Price, market cap and change move with each trade for coins on Pump.fun and PumpSwap; everything else is from Jupiter. Change, volume and buys / sells follow the timeframe; the rest is the coin now.
         </p>
       </div>
     </div>

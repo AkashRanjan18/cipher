@@ -23,6 +23,7 @@ import { displayCap, type TokenInfo } from "@/lib/chain/tokens";
 import { cipherVerified, merge, trending } from "@/lib/discover/rank";
 import { marketByMint } from "@/lib/chain/markets";
 import { compactUsd, money, pct, usd } from "@/lib/format";
+import { useLiveRows } from "@/components/live-prices/use-relay-marks";
 
 /**
  * HOME: what a trader sees the moment they log in (27 Dec 2026).
@@ -342,11 +343,14 @@ function Movers({ tokens }: { tokens: TokenInfo[] }) {
         .slice(0, 8),
     [tokens],
   );
+  /* Chosen on Jupiter's 1h figure, then shown at the live price. */
+  const liveT = useLiveRows(useMemo(() => movers.map((m) => m.t), [movers]));
+  const shown = movers.map((m, i) => ({ t: liveT[i], c: liveT[i].windows?.["1h"]?.priceChangePct ?? m.c }));
   if (movers.length === 0) return null;
   return (
     <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none]">
       <span className="shrink-0 pl-1 font-sans text-[11px] font-bold uppercase tracking-[0.1em] text-mute">Moving · 1h</span>
-      {movers.map(({ t, c }) => (
+      {shown.map(({ t, c }) => (
         <Link
           key={t.mint}
           href={`/trade?mint=${t.mint}`}
@@ -370,12 +374,13 @@ type CoinTab = "trending" | "gainers" | "verified";
 
 function Coins({ pool }: { pool: { tokens: TokenInfo[]; loaded: boolean; failed: boolean } }) {
   const [tab, setTab] = useState<CoinTab>("trending");
-  const rows = useMemo(() => {
+  const chosen = useMemo(() => {
     const t = trending(pool.tokens);
     if (tab === "verified") return cipherVerified(pool.tokens).slice(0, 10);
     if (tab === "gainers") return [...t].sort((a, b) => (b.change24h ?? -1e9) - (a.change24h ?? -1e9)).slice(0, 10);
     return t.slice(0, 10);
   }, [pool.tokens, tab]);
+  const rows = useLiveRows(chosen);
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3">

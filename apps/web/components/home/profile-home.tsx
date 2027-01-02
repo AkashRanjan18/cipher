@@ -24,6 +24,7 @@ import { useTraders } from "@/lib/people/source";
 import { displayCap, type TokenInfo } from "@/lib/chain/tokens";
 import { cipherVerified, merge, trending } from "@/lib/discover/rank";
 import { compactUsd, money, pct, since, usd } from "@/lib/format";
+import { useLiveRows } from "@/components/live-prices/use-relay-marks";
 
 /**
  * HOME, the profile layout (31 Dec 2026, drawn from the user's reference).
@@ -214,25 +215,34 @@ export function ProfileHome() {
 
 /* Shared with the trading page (31 Dec 2026, the user): the same left panel
    there. `onPick` opens a coin in place; `onCollapse` adds a close button. */
+/** One empty list, so an empty panel does not open a new relay line each render. */
+const NONE: TokenInfo[] = [];
+
 export function CoinPanel({ onPick, onCollapse, className = "" }: { onPick?: (mint: string) => void; onCollapse?: () => void; className?: string } = {}) {
   const [tab, setTab] = useState<"tokens" | "leaders" | "feed">("tokens");
   const [lane, setLane] = useState<Lane>("trending");
   const pool = usePool();
 
+  /* Chosen and ordered on Jupiter's figures; then the live price laid over
+     the chosen rows (use-relay-marks.ts), so rows move but do not reorder. */
+  const chosen = useMemo<TokenInfo[] | null>(() => {
+    if (!pool) return null;
+    if (lane === "volume") return trending(pool).sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0)).slice(0, 60);
+    if (lane === "verified") return cipherVerified(pool).slice(0, 60);
+    return trending(pool).slice(0, 60);
+  }, [lane, pool]);
+  const live = useLiveRows(chosen ?? NONE);
   const rows = useMemo<Row[] | null>(() => {
-    const fromInfo = (t: TokenInfo): Row => ({
+    if (!chosen) return null;
+    return live.map((t) => ({
       mint: t.mint,
       symbol: t.symbol,
       icon: t.icon,
       price: t.priceUsd,
       cap: displayCap(t),
       sub: moveOf(t.change24h),
-    });
-    if (!pool) return null;
-    if (lane === "volume") return trending(pool).sort((a, b) => (b.volume24hUsd ?? 0) - (a.volume24hUsd ?? 0)).slice(0, 60).map(fromInfo);
-    if (lane === "verified") return cipherVerified(pool).slice(0, 60).map(fromInfo);
-    return trending(pool).slice(0, 60).map(fromInfo);
-  }, [lane, pool]);
+    }));
+  }, [chosen, live]);
 
   return (
     <aside className={`hidden min-h-0 flex-col rounded-2xl border border-line bg-panel lg:flex ${className}`}>

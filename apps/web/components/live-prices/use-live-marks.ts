@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Mark } from "@/components/trade/sol-prices";
 import { openRelay } from "./relay-stream";
+import { liveRatio, movedChange } from "@/lib/live/overlay";
 
 /**
  * Live prices from cipher's relay, laid over the five-second Jupiter poll.
@@ -77,7 +78,11 @@ export function useLiveMarks<C extends { marks: Record<string, Mark> }>(base: C,
          at; a relay price older than Jupiter's (a quiet token, a lagging
          line) gives way rather than paint over a fresher one. */
       if (b && b.blockId > p.slot) continue;
-      marks[mint] = { usd: p.usd, change24h: b?.change24h ?? 0, blockId: p.slot, liquidityUsd: b?.liquidityUsd ?? null };
+      /* The 24h change moves with the price: it is measured from a fixed
+         opening price, so it scales by the same ratio (lib/live/overlay.ts). */
+      const r = b ? liveRatio(b.usd, p.usd) : null;
+      const change24h = b ? (r === null ? b.change24h : (movedChange(b.change24h, r) ?? b.change24h)) : 0;
+      marks[mint] = { usd: p.usd, change24h, blockId: p.slot, liquidityUsd: b?.liquidityUsd ?? null };
     }
     return { ...base, marks };
   }, [base, live, trusted, wanted]);
