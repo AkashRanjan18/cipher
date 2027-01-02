@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { AppHeader } from "@/components/nav/app-header";
 import { useLaunchFeed } from "./use-launch-feed";
 import { useNow } from "@/components/trade/use-now";
@@ -65,7 +65,16 @@ function LaunchesBody() {
   const [toast, setToast] = useState<string | null>(null);
   /* Rows drawn per lane. Hundreds of coins arrive; drawing them all, each
      ticking every second, would stall a phone. More load as you scroll. */
-  const [limit, setLimit] = useState<[number, number, number]>([PAGE, PAGE, PAGE]);
+  /* The first paint draws a screenful per lane and the rest a moment later:
+     drawing all 180 rows before showing anything held every switch to this
+     page for half a second (measured 2 Jan 2027). */
+  const [limit, setLimit] = useState<[number, number, number]>([FIRST, FIRST, FIRST]);
+  useEffect(() => {
+    const id = requestAnimationFrame(() =>
+      startTransition(() => setLimit((p) => p.map((v) => Math.max(v, PAGE)) as typeof p)),
+    );
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const say = (t: string) => setToast(t);
   useEffect(() => {
@@ -147,6 +156,9 @@ function LaunchesBody() {
 
   const buy = async (b: Bead) => {
     if (busy.has(b.mint) || b.priceUsd === null) return;
+    /* The lanes open with the board from a moment ago (screen-cache.ts);
+       a buy waits for this visit's own read, never a remembered price. */
+    if (!feed.current) return say("Prices are updating. Tap again in a second.");
     setBusy((p) => new Set(p).add(b.mint));
     try {
       const qty = qtyForBudget(s.size, fillPrice(b.priceUsd, "buy"), account.feeDiscount ?? 0, b.mint);
@@ -441,6 +453,7 @@ function LaunchesBody() {
 }
 
 const PAGE = 60;
+const FIRST = 12;
 
 /** Loads the next page when it scrolls into view; a button for keyboards and old browsers. */
 function More({ onSeen, children }: { onSeen: () => void; children: React.ReactNode }) {

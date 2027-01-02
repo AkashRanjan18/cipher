@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { Avatar } from "@/components/trade/avatar";
 import { useLoginModal } from "@/components/auth/login-modal";
@@ -9,6 +9,7 @@ import { useLiveToken } from "@/lib/auth/use-live-token";
 import { compactUsd, pct, since } from "@/lib/format";
 import type { Comment, Post } from "@/lib/social/posts";
 import { emitPosted, POSTED_EVENT } from "@/lib/social/traded";
+import { recall, remember } from "@/lib/cache/screen-cache";
 
 /**
  * WHERE A TRADER WRITES (31 Dec 2026, after a read of fomo's writing places).
@@ -29,8 +30,9 @@ type Load = Post[] | null | "off";
 
 /** Posts for one coin, one person, or everyone; refreshed when `bump` changes. */
 export function usePosts(q: { mint?: string | null; handle?: string | null; skip?: boolean }, bump = 0): Load {
-  const [posts, setPosts] = useState<Load>(null);
   const key = q.mint ? `mint=${q.mint}` : q.handle ? `handle=${q.handle}` : "";
+  /* Opens with the list from the last visit, then re-reads it (lib/cache/screen-cache.ts). */
+  const [posts, setPosts] = useState<Load>(() => recall<Post[]>(`posts:${key}`, 5 * 60_000));
   /* Anything written, deleted or reposted anywhere on the page refreshes
      every list, so the chart faces and the cards never disagree. */
   const [heard, setHeard] = useState(0);
@@ -40,14 +42,24 @@ export function usePosts(q: { mint?: string | null; handle?: string | null; skip
     return () => window.removeEventListener(POSTED_EVENT, on);
   }, []);
   const skip = q.skip === true;
+  const shownKey = useRef(key);
   useEffect(() => {
     if (skip) return setPosts([]);
+    /* A new list (another person, another coin) opens with its own remembered
+       posts or none, never the previous list's. */
+    if (shownKey.current !== key) {
+      shownKey.current = key;
+      setPosts(recall<Post[]>(`posts:${key}`, 5 * 60_000));
+    }
     let alive = true;
     fetch(`/api/social/posts${key ? `?${key}` : ""}`, { cache: "no-store" })
       .then(async (r) => {
         if (!alive) return;
         if (r.status === 503) return setPosts("off");
-        setPosts(r.ok ? ((await r.json()) as { posts: Post[] }).posts : []);
+        if (!r.ok) return setPosts([]);
+        const list = ((await r.json()) as { posts: Post[] }).posts;
+        remember(`posts:${key}`, list);
+        setPosts(list);
       })
       .catch(() => alive && setPosts([]));
     return () => {

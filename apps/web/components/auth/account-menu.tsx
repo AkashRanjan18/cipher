@@ -1,5 +1,6 @@
 "use client";
 
+import { forgetAll } from "@/lib/cache/screen-cache";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { usePrivy } from "@privy-io/react-auth";
@@ -310,6 +311,7 @@ export function AccountMenu() {
               onClick={async () => {
                 setOpen(false);
                 await logout();
+                forgetAll();
                 /* logout() ends the session but does not navigate: land where sign-in started. */
                 router.push("/");
               }}

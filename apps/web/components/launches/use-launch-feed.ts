@@ -5,6 +5,7 @@ import { useBeads } from "@/components/beads/use-beads";
 import { poll } from "@/components/trade/poll";
 import type { Bead } from "@/lib/beads/rows";
 import type { LaunchBoard } from "@/lib/launches/board";
+import { recall, remember } from "@/lib/cache/screen-cache";
 
 /**
  * The Launches page's coins: two feeds, merged.
@@ -29,30 +30,47 @@ const get = (url: string) =>
     .then((r) => (r.ok ? (r.json() as Promise<LaunchBoard>) : null))
     .catch(() => null);
 
+const readLaunches = () => (RELAY ? get(`${RELAY}/launches`) : Promise.resolve(null)).then((b) => b ?? get("/api/launches/board"));
+
+/* Started when this file loads, so the board is on its way before the page
+   has finished drawing (see the same in components/beads/use-beads.ts). */
+let early: { at: number; p: Promise<LaunchBoard | null> } | null =
+  typeof window !== "undefined" ? { at: Date.now(), p: readLaunches() } : null;
+
 export interface LaunchFeed {
   fresh: Bead[];
   stretch: Bead[];
   migrated: Bead[];
   live: boolean;
   failed: boolean;
+  /** This visit has read a live board; before that the lanes are the remembered one. */
+  current: boolean;
 }
 
 export function useLaunchFeed(): LaunchFeed {
   const beads = useBeads();
-  const [board, setBoard] = useState<LaunchBoard | null>(null);
+  const [board, setBoard] = useState<LaunchBoard | null>(() => recall("launches:board", 60_000));
   const [failed, setFailed] = useState(false);
+  const [current, setCurrent] = useState(false);
+  useEffect(() => void (board && remember("launches:board", board)), [board]);
 
   useEffect(() => {
     let alive = true;
-    const load = () =>
-      (RELAY ? get(`${RELAY}/launches`) : Promise.resolve(null))
-        .then((b) => b ?? get("/api/launches/board"))
-        .then((b) => {
+    const load = () => {
+      let p: Promise<LaunchBoard | null>;
+      if (early && Date.now() - early.at < 3_000) p = early.p;
+      else p = readLaunches();
+      early = null;
+      return p.then((b) => {
           if (!alive) return;
           /* A failed read keeps the last good board on screen. */
-          if (b) setBoard(b);
+          if (b) {
+            setBoard(b);
+            setCurrent(true);
+          }
           setFailed(!b);
         });
+    };
     void load();
     const stop = poll(load, 8_000);
     return () => {
@@ -75,13 +93,17 @@ export function useLaunchFeed(): LaunchFeed {
     beads.fresh.forEach((b) => put(b, 0, true));
     beads.stretch.forEach((b) => put(b, 1, true));
     beads.migrated.forEach((b) => put(b, 2, true));
-    for (const { lane, b } of at.values()) lanes[lane]!.push(b);
+    /* A coin with no name yet is a graduation heard a moment before anyone
+       has described it. It waits off screen for its name (use-beads.ts asks
+       at once) rather than sitting in the lane as "?" (2 Jan 2027). */
+    for (const { lane, b } of at.values()) if (b.symbol) lanes[lane]!.push(b);
     return {
       fresh: lanes[0],
       stretch: lanes[1],
       migrated: lanes[2],
       live: beads.live || !!board,
       failed: failed && beads.failed,
+      current: current || beads.current,
     };
-  }, [board, beads, failed]);
+  }, [board, beads, failed, current]);
 }

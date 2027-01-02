@@ -1,5 +1,6 @@
 "use client";
 
+import { forgetAll } from "@/lib/cache/screen-cache";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -210,6 +211,7 @@ function Sections({ wallet }: { wallet: string | null }) {
           <button
             onClick={async () => {
               await logout();
+              forgetAll();
               router.push("/");
             }}
             className={small}
@@ -356,6 +358,7 @@ function DeleteAccount({ handle, onClose }: { handle: string; onClose: () => voi
       return setError(r.error);
     }
     await logout();
+    forgetAll();
     router.push("/");
   }
   function hold() {

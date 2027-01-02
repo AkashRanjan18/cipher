@@ -14,6 +14,7 @@ import { RewardsDialog } from "@/components/account/rewards-dialog";
 import { TradeRow } from "@/components/social/trade-row";
 import { PostBox, PostList, usePosts } from "@/components/social/posts";
 import { poll } from "@/components/trade/poll";
+import { forgetAll, recall, remember } from "@/lib/cache/screen-cache";
 import { useTokenMeta } from "@/components/trade/use-token-meta";
 import { useLiveToken } from "@/lib/auth/use-live-token";
 import { fetchBalance, fetchHistory, solscanTx, type HistoryItem, type WalletBalance } from "@/lib/wallet/client";
@@ -72,8 +73,17 @@ interface Row {
 
 /* ───────────────────────────── data ───────────────────────────── */
 
+/* How long each remembered figure may open the page (lib/cache/screen-cache.ts).
+   Display only: every one of them is re-read as soon as the page is up. */
+const POOL_MS = 2 * 60_000;
+const MINE_MS = 30 * 60_000;
+
 function usePool() {
-  const [tokens, set] = useState<TokenInfo[] | null>(null);
+  const [tokens, setTokens] = useState<TokenInfo[] | null>(() => recall("home:pool", POOL_MS));
+  const set = (t: TokenInfo[]) => {
+    remember("home:pool", t);
+    setTokens(t);
+  };
   useEffect(() => {
     let alive = true;
     const get = (feed: string) =>
@@ -95,23 +105,33 @@ function usePool() {
   return tokens;
 }
 
-function useWallet(enabled: boolean) {
+function useWallet(enabled: boolean, uid: string | null) {
   const liveToken = useLiveToken();
-  const [b, setB] = useState<WalletBalance | null | "failed">(null);
+  const [b, setB] = useState<WalletBalance | null | "failed">(() => (uid ? recall(`home:wallet:${uid}`, MINE_MS) : null));
+  /* A different person signing in, in the same tab, never sees the last one's. */
+  const [forUid, setForUid] = useState(uid);
+  if (uid !== forUid) {
+    setForUid(uid);
+    setB(uid ? recall(`home:wallet:${uid}`, MINE_MS) : null);
+  }
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
     const read = () =>
       void liveToken()
         .then(fetchBalance)
-        .then((r) => alive && setB((was) => r ?? (was && was !== "failed" ? was : "failed")));
+        .then((r) => {
+          if (!alive) return;
+          if (r && uid) remember(`home:wallet:${uid}`, r);
+          setB((was) => r ?? (was && was !== "failed" ? was : "failed"));
+        });
     read();
     const stop = poll(read, 30_000);
     return () => {
       alive = false;
       stop();
     };
-  }, [enabled, liveToken]);
+  }, [enabled, liveToken, uid]);
   return b;
 }
 
@@ -120,19 +140,42 @@ const moveOf = (n: number | null) => (n == null ? null : { text: pct(n), cls: n 
 /* ───────────────────────────── page ───────────────────────────── */
 
 export function ProfileHome() {
-  const { ready, authenticated, user } = usePrivy();
+  const { ready, authenticated: signedIn, user } = usePrivy();
   const { open: openLogin } = useLoginModal();
   /* Bumped by the Post button: opens the Posts tab with the box focused. */
   const [write, setWrite] = useState(0);
   const liveToken = useLiveToken();
-  const wallet = useWallet(authenticated);
-  const [me, setMe] = useState<Me | null>(null);
+
+  /* Privy takes about a second and a half to say who is signed in (measured
+     2 Jan 2027), and the profile, balance and posts each waited on it and
+     then on each other. The last signed-in person in this tab is remembered,
+     so their page opens at once with what it showed last time; Privy's answer
+     then confirms it, or clears it all if they have signed out. */
+  const [lastUid] = useState<string | null>(() => recall("home:uid", MINE_MS));
+  const uid = ready ? (signedIn ? (user?.id ?? null) : null) : lastUid;
+  const authenticated = ready ? signedIn : !!lastUid;
+  useEffect(() => {
+    if (!ready) return;
+    if (signedIn && user?.id) remember("home:uid", user.id);
+    else if (!signedIn && lastUid) forgetAll();
+  }, [ready, signedIn, user?.id, lastUid]);
+
+  const wallet = useWallet(ready && signedIn, uid);
+  const [me, setMe] = useState<Me | null>(() => (uid ? recall(`home:me:${uid}`, MINE_MS) : null));
   const [dialog, setDialog] = useState<"deposit" | "withdraw" | "rewards" | null>(null);
 
   useEffect(() => {
-    if (!authenticated) return;
-    void liveToken().then(fetchMe).then(setMe);
-  }, [authenticated, liveToken]);
+    if (!ready || !signedIn) return;
+    void liveToken()
+      .then(fetchMe)
+      .then((m) => {
+        if (m && user?.id) remember(`home:me:${user.id}`, m);
+        setMe((was) => m ?? was);
+      });
+  }, [ready, signedIn, liveToken, user?.id]);
+  useEffect(() => {
+    if (ready && !signedIn) setMe(null);
+  }, [ready, signedIn]);
 
   const address =
     (user?.linkedAccounts.find((a) => a.type === "wallet" && a.chainType === "solana" && a.walletClientType === "privy") as
@@ -148,14 +191,14 @@ export function ProfileHome() {
         <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)]">
           <CoinPanel />
           <main className="min-h-0 overflow-y-auto rounded-2xl">
-            <ProfileTop ready={ready} authenticated={authenticated} me={me} name={user?.google?.name ?? null} onLogin={openLogin} onRewards={() => setDialog("rewards")} onPost={() => setWrite((n) => n + 1)} />
+            <ProfileTop ready={ready || !!lastUid} authenticated={authenticated} me={me} name={user?.google?.name ?? null} onLogin={openLogin} onRewards={() => setDialog("rewards")} onPost={() => setWrite((n) => n + 1)} />
             <div className="mt-4 grid gap-4 border-t border-line pt-4 xl:grid-cols-2">
               <div className="flex flex-col gap-3">
                 <PortfolioValue held={held} authenticated={authenticated} />
                 <Cash held={held} authenticated={authenticated} address={address} onDeposit={() => setDialog("deposit")} onWithdraw={() => setDialog("withdraw")} onLogin={openLogin} />
                 <Positions held={held} authenticated={authenticated} />
               </div>
-              <Activity authenticated={authenticated} handle={me?.profile.handle ?? null} write={write} />
+              <Activity authenticated={authenticated} uid={uid} handle={me?.profile.handle ?? null} write={write} />
             </div>
           </main>
         </div>
@@ -541,7 +584,7 @@ function Positions({ held, authenticated }: { held: WalletBalance | null; authen
 
 /* ───────────────────────────── main: activity ───────────────────────────── */
 
-function Activity({ authenticated, handle, write }: { authenticated: boolean; handle: string | null; write: number }) {
+function Activity({ authenticated, uid, handle, write }: { authenticated: boolean; uid: string | null; handle: string | null; write: number }) {
   const liveToken = useLiveToken();
   /* Posts first: it is the one place on home where you write. */
   const [tab, setTab] = useState<"posts" | "feed" | "tx">("posts");
@@ -550,7 +593,7 @@ function Activity({ authenticated, handle, write }: { authenticated: boolean; ha
   useEffect(() => {
     if (write > 0) setTab("posts");
   }, [write]);
-  const [trades, setTrades] = useState<PublicTrade[] | null>(null);
+  const [trades, setTrades] = useState<PublicTrade[] | null>(() => (uid ? recall(`home:trades:${uid}`, MINE_MS) : null));
   const [txs, setTxs] = useState<HistoryItem[] | null>(null);
   const [now, setNow] = useState<number | null>(null);
 
@@ -559,8 +602,12 @@ function Activity({ authenticated, handle, write }: { authenticated: boolean; ha
     if (!authenticated || !handle) return;
     void liveToken()
       .then((t) => fetchProfile(handle, t))
-      .then((p) => setTrades(p && p !== "missing" ? p.trades : []));
-  }, [authenticated, handle, liveToken]);
+      .then((p) => {
+        const t = p && p !== "missing" ? p.trades : [];
+        if (p && uid) remember(`home:trades:${uid}`, t);
+        setTrades(t);
+      });
+  }, [authenticated, handle, liveToken, uid]);
   useEffect(() => {
     if (!authenticated || tab !== "tx" || txs) return;
     void liveToken()

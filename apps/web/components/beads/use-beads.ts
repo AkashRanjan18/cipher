@@ -7,6 +7,7 @@ import { readBoard } from "@/lib/chain/launches";
 import type { BeadToken } from "@/lib/beads/rows";
 import { beadToken, mergeToken } from "@/lib/beads/jupiter";
 import { columns, type Columns, type RelayGraduated, type RelayNew } from "@/lib/beads/rows";
+import { recall, remember } from "@/lib/cache/screen-cache";
 
 /**
  * Everything Beads shows, kept live.
@@ -33,6 +34,21 @@ const RELAY = process.env.NEXT_PUBLIC_PRICE_RELAY ?? "";
 const LIVE_PER_COLUMN = 20;
 /* The stream is reopened when the watched set changes, but no more often. */
 const REOPEN_MS = 4_000;
+/* How old a remembered board may be and still open the page (screen-cache.ts). */
+const RECALL_MS = 60_000;
+
+/* The first board read starts the moment this file loads, not after the page
+   has drawn and every hook has run: on the live site that was a second of
+   nothing on screen before the first request left (measured 2 Jan 2027). */
+let early: { at: number; p: Promise<BeadToken[] | null> } | null = null;
+function firstBoard(): Promise<BeadToken[] | null> {
+  if (early && Date.now() - early.at < 3_000) {
+    const p = early.p;
+    early = null;
+    return p;
+  }
+  return readBoard3();
+}
 
 
 type Item = { baseAsset?: Record<string, unknown>; bondingCurve?: unknown };
@@ -61,20 +77,32 @@ async function readBoard3(): Promise<BeadToken[] | null> {
   return r ? ([...(r.fresh ?? []), ...(r.stretch ?? []), ...(r.migrated ?? [])] as BeadToken[]) : null;
 }
 
+if (typeof window !== "undefined") early = { at: Date.now(), p: readBoard3() };
+
 export interface BeadsState extends Columns {
   /** The relay's launch line is up and vouching for itself. */
   live: boolean;
   /** Something failed to load and nothing is on screen because of it. */
   failed: boolean;
+  /** This visit has read the board itself; until then it shows the remembered one. */
+  current: boolean;
 }
 
 export function useBeads(): BeadsState {
-  const [launches, setLaunches] = useState<RelayNew[]>([]);
-  const [graduations, setGraduations] = useState<RelayGraduated[]>([]);
-  const [jupiter, setJupiter] = useState<Record<string, BeadToken>>({});
+  /* Opened with the last board seen, if it is under a minute old. */
+  const [launches, setLaunches] = useState<RelayNew[]>(() => recall("beads:launches", RECALL_MS) ?? []);
+  const [graduations, setGraduations] = useState<RelayGraduated[]>(() => recall("beads:grads", RECALL_MS) ?? []);
+  const [jupiter, setJupiter] = useState<Record<string, BeadToken>>(() => recall("beads:jupiter", RECALL_MS) ?? {});
   const [livePrices, setLivePrices] = useState<Record<string, number>>({});
-  const [solUsd, setSolUsd] = useState<number | null>(null);
-  const [trusted, setTrusted] = useState(false);
+  const [solUsd, setSolUsd] = useState<number | null>(() => recall("beads:sol", RECALL_MS));
+  const [trusted, setTrusted] = useState(() => recall<boolean>("beads:trusted", RECALL_MS) ?? false);
+  /* True once this visit has its own board, not only the remembered one. */
+  const [current, setCurrent] = useState(false);
+  useEffect(() => remember("beads:launches", launches), [launches]);
+  useEffect(() => remember("beads:grads", graduations), [graduations]);
+  useEffect(() => remember("beads:jupiter", jupiter), [jupiter]);
+  useEffect(() => void (solUsd !== null && remember("beads:sol", solUsd)), [solUsd]);
+  useEffect(() => void (trusted && remember("beads:trusted", true)), [trusted]);
   const [failed, setFailed] = useState(false);
 
   /* ---- the relay's board: launches and graduations, pushed ---- */
@@ -117,11 +145,14 @@ export function useBeads(): BeadsState {
   /* ---- Jupiter's board: the three columns, filtered by Axiom's rules ---- */
   useEffect(() => {
     let alive = true;
+    let first = true;
     const load = async () => {
-      const got = await readBoard3();
+      const got = await (first ? firstBoard() : readBoard3());
+      first = false;
       if (!alive) return;
       setFailed(!got);
       if (!got) return;
+      setCurrent(true);
       /* Rebuilt every pass from what is on screen plus what just arrived, so
          the map cannot grow for as long as the tab stays open. */
       const keep = new Set(shownRef.current);
@@ -153,10 +184,11 @@ export function useBeads(): BeadsState {
   );
   const shownRef = useRef<string[]>([]);
   shownRef.current = shown;
+  const detailsNow = useRef<(only?: string[]) => void>(() => {});
   useEffect(() => {
     let alive = true;
-    const load = async () => {
-      const mints = shownRef.current;
+    const load = async (only?: string[]) => {
+      const mints = only ?? shownRef.current;
       if (mints.length === 0) return;
       const chunks: string[][] = [];
       for (let i = 0; i < mints.length; i += 99) chunks.push(mints.slice(i, i + 99));
@@ -177,14 +209,31 @@ export function useBeads(): BeadsState {
           return next;
         });
     };
-    const first = setTimeout(() => void load(), 500);
+    detailsNow.current = (only) => void load(only);
     const stop = poll(() => void load(), 5_000);
     return () => {
       alive = false;
-      clearTimeout(first);
+      detailsNow.current = () => {};
       stop();
     };
   }, []);
+
+  /* A coin on screen Jupiter's board has not described yet — a graduation
+     heard on the relay a second ago — is asked about at once, not at the
+     next five-second pass. That wait was the "?" in Graduation. */
+  const unknown = useMemo(() => shown.filter((m) => !jupiter[m]).sort().join(","), [shown, jupiter]);
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!unknown) return;
+    const todo = unknown.split(",").filter((m) => !asked.current.has(m));
+    if (todo.length === 0) return;
+    const t = setTimeout(() => {
+      for (const m of todo) asked.current.add(m);
+      if (asked.current.size > 2_000) asked.current.clear();
+      detailsNow.current(todo);
+    }, 150);
+    return () => clearTimeout(t);
+  }, [unknown]);
 
   /* ---- live prices for the top rows, pushed by the relay ---- */
   const wantedNow = useMemo(
@@ -240,5 +289,5 @@ export function useBeads(): BeadsState {
     };
   }, [wanted]);
 
-  return { ...raw, live: trusted, failed };
+  return { ...raw, live: trusted, failed, current };
 }

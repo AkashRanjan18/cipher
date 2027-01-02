@@ -112,6 +112,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       className={`${display.variable} ${sans.variable} ${head.variable} h-full`}
       suppressHydrationWarning
     >
+      {/* The live relay is asked for prices and boards on most pages; opening
+          its connection while the page's code is still downloading takes the
+          handshake off the first request (2 Jan 2027). */}
+      {process.env.NEXT_PUBLIC_PRICE_RELAY && (
+        <head>
+          <link rel="preconnect" href={process.env.NEXT_PUBLIC_PRICE_RELAY} crossOrigin="anonymous" />
+        </head>
+      )}
       <body className="min-h-full antialiased">
         <Privy>
           <LoginModalProvider>
